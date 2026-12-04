@@ -88,7 +88,7 @@ Checks:
 - [x] `go test -race ./internal/signaling/...` verde (ou registro da impossibilidade). Sem cgo neste ambiente: `-race` indisponível; `go test ./...` e o smoke verdes.
 
 ### T5806 — Join: 403 de ban e de tranca, auditoria, lista de salas
-[ ] T5806
+[x] T5806
 Depends On: T5805
 Allowed Paths: `apps/backend/internal/room/handler.go`, `apps/backend/internal/room/store.go`,
 `apps/backend/internal/room/model.go`, `apps/backend/internal/room/room_test.go`
@@ -96,10 +96,10 @@ Prohibited Paths: `apps/backend/internal/room/files.go`, `mdns*.go`, `network.go
 `apps/backend/internal/{ops,auth,signaling,webrtc}/**`, `apps/backend/cmd/**`, `apps/web/**`, `apps/desktop/**`,
 `packages/**`
 Checks:
-- [ ] `SetModerationChecker`: banido → `403` remoção; trancada → `403` entrada fechada; ordem do contrato (RF-5822,
+- [x] `SetModerationChecker`: banido → `403` remoção; trancada → `403` entrada fechada; ordem do contrato (RF-5822,
   RF-5825).
-- [ ] `SetJoinAudit` chamado só no `join` aceito, com IP e UA; `SetClientIP` para o IP.
-- [ ] `ListActiveRooms` devolve cópias das salas não encerradas.
+- [x] `SetJoinAudit` chamado só no `join` aceito, com IP e UA; `SetClientIP` para o IP.
+- [x] `ListActiveRooms` devolve cópias das salas não encerradas.
 
 ### T5807 — SFU: métricas por aluno e fechamento do subscriber
 [ ] T5807

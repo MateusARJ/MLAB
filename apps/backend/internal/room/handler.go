@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"regexp"
@@ -34,6 +35,18 @@ type StudentConnectedFunc func(roomID, studentID string) bool
 // errStudentIDInUse é a mensagem do 409 do join para matrícula já conectada (027/C-2703).
 const errStudentIDInUse = "Esta matrícula já está conectada nesta transmissão."
 
+// Mensagens dos 403 do join definidos pelo painel de diagnóstico (058/RF-5822, RF-5825, C-5805).
+const (
+	errRemovedByModerator = "Você foi removido pelo moderador da transmissão."
+	errRoomLocked         = "A entrada nesta transmissão está fechada no momento."
+)
+
+// ModerationFunc informa ao join se a matrícula ou o IP estão banidos e se a sala está trancada (058).
+type ModerationFunc func(roomID, studentID, ip string) (banned, locked bool)
+
+// JoinAuditFunc recebe cada entrada aceita, para a auditoria do painel (058/RF-5817).
+type JoinAuditFunc func(roomID, name, studentID, ip, userAgent string)
+
 // Handler agrupa os endpoints HTTP do módulo room.
 type Handler struct {
 	store                Store
@@ -42,6 +55,9 @@ type Handler struct {
 	fileBroadcaster      FileBroadcasterFunc
 	roomCloseBroadcaster RoomCloseBroadcasterFunc
 	studentConnected     StudentConnectedFunc
+	moderation           ModerationFunc
+	joinAudit            JoinAuditFunc
+	clientIP             func(r *http.Request) string
 }
 
 func getWebPort() string {
@@ -96,6 +112,32 @@ func (h *Handler) SetRoomCloseBroadcaster(fn RoomCloseBroadcasterFunc) {
 // já conectada na sala (027/RF-2701).
 func (h *Handler) SetStudentConnectedChecker(fn StudentConnectedFunc) {
 	h.studentConnected = fn
+}
+
+// SetModerationChecker define a consulta de ban e tranca usada pelo join (058/RF-5822, RF-5825).
+func (h *Handler) SetModerationChecker(fn ModerationFunc) {
+	h.moderation = fn
+}
+
+// SetJoinAudit define quem recebe as entradas aceitas (058/RF-5817).
+func (h *Handler) SetJoinAudit(fn JoinAuditFunc) {
+	h.joinAudit = fn
+}
+
+// SetClientIP define como obter o IP de quem faz o join (058/RF-5814). Sem ele, vale o host do RemoteAddr.
+func (h *Handler) SetClientIP(fn func(r *http.Request) string) {
+	h.clientIP = fn
+}
+
+func (h *Handler) resolveClientIP(r *http.Request) string {
+	if h.clientIP != nil {
+		return h.clientIP(r)
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }
 
 // mdnsClaim e mdnsHost escolhem/anunciam e leem o nome mDNS deste backend; mdnsStop encerra o anúncio no
@@ -420,6 +462,21 @@ func (h *Handler) handleJoin(w http.ResponseWriter, r *http.Request, identifier 
 		return
 	}
 
+	// Painel de diagnóstico: matrícula ou IP banidos e sala trancada recusam a entrada, antes da matrícula em uso
+	// (058/RF-5822, RF-5825).
+	ip := h.resolveClientIP(r)
+	if h.moderation != nil {
+		banned, locked := h.moderation(room.ID, req.StudentID, ip)
+		if banned {
+			writeError(w, http.StatusForbidden, errRemovedByModerator)
+			return
+		}
+		if locked {
+			writeError(w, http.StatusForbidden, errRoomLocked)
+			return
+		}
+	}
+
 	// Sessão única (RN-04, ADR 0010): a matrícula com WebSocket ativo na sala recusa a nova
 	// entrada, antes da regra de sala cheia (027/RF-2701, RF-2702).
 	if h.studentConnected != nil && h.studentConnected(room.ID, req.StudentID) {
@@ -458,6 +515,10 @@ func (h *Handler) handleJoin(w http.ResponseWriter, r *http.Request, identifier 
 		log.Printf("room: AddParticipant: %v", err)
 		writeError(w, http.StatusInternalServerError, "erro ao registrar participante")
 		return
+	}
+
+	if h.joinAudit != nil {
+		h.joinAudit(room.ID, req.Name, req.StudentID, ip, r.UserAgent())
 	}
 
 	// 2. Gera JWT do aluno com o ID canônico da sala (room.ID)
