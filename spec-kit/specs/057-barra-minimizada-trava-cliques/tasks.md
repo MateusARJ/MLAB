@@ -2,7 +2,7 @@
 
 Feature: `057-barra-minimizada-trava-cliques`
 Prerequisites: spec/clarify/plan/checklist/analyze aprovados
-Status: IN PROGRESS
+Status: DONE
 
 Regras:
 - `npx vitest run` e lint de tipos em `apps/desktop` verdes antes de marcar `[x]`;
@@ -35,10 +35,10 @@ Checks:
 - [x] `npm run spec:check -- spec-kit/specs/057-barra-minimizada-trava-cliques` com PASS.
 
 ### T5703 — Versão
-[ ] T5703
+[x] T5703
 Depends On: T5702
 Allowed Paths: `package.json`, `package-lock.json`, `apps/*/package.json`, `packages/*/package.json`,
 `spec-kit/specs/057-barra-minimizada-trava-cliques/tasks.md`
 Prohibited Paths: `apps/**/src/**`, `packages/**/src/**`, `.github/**`
 Checks:
-- [ ] `npm run bump -- patch` e `npm run version:check`; commit `chore(release): versao 2.3.4`.
+- [x] `npm run bump -- patch` e `npm run version:check`; commit `chore(release): versao 2.3.4`.
