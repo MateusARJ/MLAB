@@ -233,6 +233,7 @@ ADRs aprovadas existentes (fonte: `spec-kit/docs/adrs/`; manter esta lista sincr
 - `spec-kit/docs/adrs/0010-sessao-unica-recusa-nova-entrada.md` — matrícula já conectada recusa a nova entrada (`409`/`4002`); substitui a ADR 0004 §2.1.C.
 - `spec-kit/docs/adrs/0011-fluxo-de-entrega-somente-main.md` — fim da `development`: branches e PRs partem da `main` e voltam a ela; release só pela tag.
 - `spec-kit/docs/adrs/0012-licenca-apache-2-0.md` — Apache 2.0 a partir da 2.3.1; releases antigas (MIT) apagadas do GitHub, tags mantidas.
+- `spec-kit/docs/adrs/0013-painel-de-diagnostico.md` — painel de diagnóstico com papel `admin`, credencial em hash num arquivo local, endereço aleatório por instalação, cadastro só pelo app do professor e moderação (remover, banir, silenciar, apagar mensagem); exceções pontuais às ADRs 0005 e 0006.
 
 Fluxo:
 
