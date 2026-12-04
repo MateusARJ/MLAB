@@ -83,6 +83,10 @@
         "to": "web"
       },
       {
+        "from": "../web/dist-ops",
+        "to": "web-ops"
+      },
+      {
         "from": "../../LICENSE",
         "to": "LICENSE"
       },

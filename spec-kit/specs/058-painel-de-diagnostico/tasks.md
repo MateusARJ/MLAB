@@ -194,7 +194,7 @@ Checks:
 - [x] Nenhuma menção ao painel na saída de aluno removido (RN-5804).
 
 ### T5813 — App do professor: atalho, janela de cadastro e empacotamento
-[ ] T5813
+[x] T5813
 Depends On: T5808
 Allowed Paths: `apps/desktop/src/main/opsShortcut.ts`, `apps/desktop/src/main/opsShortcut.test.ts`,
 `apps/desktop/src/main/main.ts`, `apps/desktop/src/main/backendManager.ts`,
@@ -202,10 +202,10 @@ Allowed Paths: `apps/desktop/src/main/opsShortcut.ts`, `apps/desktop/src/main/op
 Prohibited Paths: `apps/desktop/src/main/preload.ts`, `hostKey.ts`, `annotationOverlayWindow.ts`,
 `apps/desktop/src/renderer/**`, `apps/backend/**`, `apps/web/**`, `packages/**`
 Checks:
-- [ ] `isOpsShortcut` só para `Ctrl+Shift+Alt+F12` em `keyDown` (RF-5805, C-5813).
-- [ ] Janela sem preload, `sandbox`, `contextIsolation`, sem `nodeIntegration`, navegação e `window.open` restritos.
-- [ ] Chave de host e token nunca em log (teste como o dos segredos do `backendManager`).
-- [ ] `buildBackendEnv` com `MLAB_OPS_FILE` e `OPS_WEB_DIR`; `extraResources` com `web-ops`.
+- [x] `isOpsShortcut` só para `Ctrl+Shift+Alt+F12` em `keyDown` (RF-5805, C-5813).
+- [x] Janela sem preload, `sandbox`, `contextIsolation`, sem `nodeIntegration`, navegação e `window.open` restritos.
+- [x] Chave de host e token nunca em log (teste como o dos segredos do `backendManager`).
+- [x] `buildBackendEnv` com `MLAB_OPS_FILE` e `OPS_WEB_DIR`; `extraResources` com `web-ops`.
 
 ### T5814 — Bundle do painel e telas de cadastro e entrada
 [ ] T5814
