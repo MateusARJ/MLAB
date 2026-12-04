@@ -139,6 +139,10 @@ export type WsMessageType =
   | 'raise-hand'
   | 'lower-hand'
   | 'hand-updated'
+  | 'chat-message-deleted'
+  | 'chat-muted'
+  | 'chat-paused'
+  | 'moderator-notice'
   | 'error';
 
 export interface RaiseHandPayload {
@@ -190,6 +194,8 @@ export interface ChatMessagePayload {
   sentAt?: string;
   sent_at?: string;
   pinned?: boolean;
+  /** Mensagem apagada pelo painel de diagnóstico: o conteúdo chega vazio (058/RF-5824). */
+  deleted?: boolean;
 }
 
 export interface PinMessagePayload {
@@ -210,6 +216,114 @@ export interface ChatMessagePinnedPayload {
   is_private?: boolean;
   targetId?: string;
   target_id?: string;
+}
+
+// ── Moderação pelo painel de diagnóstico (058 — contracts/signaling-moderation.md) ─────────────────────────────
+
+/** Close code do aluno removido ou banido pelo moderador: não reconecta (058/RF-5820, RF-5829). */
+export const CLOSE_REMOVED_BY_MODERATOR = 4003;
+
+/** Textos exibidos ao aluno e ao professor (058/C-5805). */
+export const MODERATION_TEXT = {
+  removed: 'Você foi removido pelo moderador da transmissão',
+  deletedMessage: 'Mensagem apagada pelo moderador da transmissão',
+  muted: 'Você está silenciado pelo moderador da transmissão',
+  chatPaused: 'O chat está pausado pelo moderador da transmissão',
+  noticeLabel: 'Aviso do moderador da transmissão',
+  chatPausedForProfessor: 'O chat dos alunos está pausado',
+} as const;
+
+export interface ChatMessageDeletedPayload {
+  message_id: string;
+}
+
+export interface ChatMutedPayload {
+  muted: boolean;
+  /** RFC 3339; ausente com muted = até a sala fechar. */
+  until?: string;
+}
+
+export interface ChatPausedPayload {
+  paused: boolean;
+}
+
+export interface ModeratorNoticePayload {
+  /** Texto já sanitizado pelo servidor; vazio remove o aviso. */
+  text: string;
+}
+
+// ── API do painel de diagnóstico (058 — contracts/ops-api.md) ─────────────────────────────────────────────────
+
+export interface OpsRoom {
+  room_id: string;
+  title: string;
+  professor_name: string;
+  status: string;
+  created_at: string;
+  students_connected: number;
+  locked: boolean;
+  chat_paused: boolean;
+  notice: string;
+}
+
+export interface OpsSubscriberMetrics {
+  connection_state: string;
+  rtt_ms: number;
+  bitrate_kbps: number;
+  packet_loss: number;
+  jitter_ms: number;
+}
+
+export interface OpsParticipant {
+  participant_id: string;
+  role: 'professor' | 'aluno';
+  name: string;
+  student_id: string;
+  ip: string;
+  user_agent: string;
+  browser: string;
+  os: string;
+  connected_at: string;
+  muted: boolean;
+  muted_until: string;
+  metrics: OpsSubscriberMetrics | null;
+}
+
+export interface OpsMessage {
+  message_id: string;
+  name: string;
+  student_id: string;
+  role: string;
+  content: string;
+  sent_at: string;
+  pinned: boolean;
+  deleted: boolean;
+}
+
+export interface OpsRoomDetail {
+  room: OpsRoom;
+  participants: OpsParticipant[];
+  messages: OpsMessage[];
+  bans: { student_ids: string[]; ips: string[] };
+}
+
+export type OpsAuditKind =
+  | 'join' | 'connect' | 'disconnect' | 'refused' | 'kick' | 'ban' | 'unban' | 'mute' | 'unmute'
+  | 'delete' | 'lock' | 'unlock' | 'pause' | 'resume' | 'notice';
+
+export interface OpsAuditEvent {
+  at: string;
+  kind: OpsAuditKind;
+  actor: 'aluno' | 'professor' | 'ops';
+  name?: string;
+  student_id?: string;
+  ip?: string;
+  detail?: string;
+}
+
+export interface OpsLogLine {
+  seq: number;
+  text: string;
 }
 
 export interface IceServer {

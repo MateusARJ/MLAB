@@ -159,14 +159,14 @@ Checks:
   WS com token antigo recebe `4003`.
 
 ### T5810 — Tipos compartilhados
-[ ] T5810
+[x] T5810
 Depends On: T5801
 Allowed Paths: `packages/types/src/index.ts`
 Prohibited Paths: `apps/**`, `packages/ui/**`, `package.json`
 Checks:
-- [ ] `WsMessageType` com `chat-message-deleted`, `chat-muted`, `chat-paused`, `moderator-notice`; payloads tipados;
+- [x] `WsMessageType` com `chat-message-deleted`, `chat-muted`, `chat-paused`, `moderator-notice`; payloads tipados;
   `deleted?` em `ChatMessagePayload`; constante do close `4003`.
-- [ ] `npm run lint` dos apps verde.
+- [x] `npm run lint` dos apps verde.
 
 ### T5811 — Web do aluno: remoção, mensagem apagada, silêncio, pausa e aviso
 [ ] T5811
