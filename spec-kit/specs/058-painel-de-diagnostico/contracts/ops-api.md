@@ -125,7 +125,12 @@ Header `Authorization: Bearer <JWT admin>` com `sid` igual à geração atual. S
 `Content-Disposition: attachment; filename="log-<source>-<AAAAMMDD-HHMM>.txt"`: as linhas da fonte, uma por linha
 (`\n`). Fonte sem linhas: corpo vazio. `source` inválido: `400` (RF-5838).
 
-### GET /\<painel\>/api/rooms/{roomId}/export?kind=presence|chat|audit&format=csv|json
+### GET /\<painel\>/api/rooms/{roomId}/export?kind=presence|chat|audit|students&format=csv|json
+
+`students` (RF-5841): eventos dos alunos (`join`, `connect`, `disconnect`, `refused`) e as ações do painel sobre
+eles, ordenados por aluno e hora: aluno, matrícula, quando, evento, motivo, IP. `detail` de `disconnect` e `refused`
+traz o motivo (RF-5839, RF-5840).
+
 
 `Content-Disposition: attachment; filename="<kind>-<roomId>-<AAAAMMDD-HHMM>.<ext>"`. CSV UTF-8 com BOM, separador `;`.
 Parâmetros inválidos: `400`.

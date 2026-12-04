@@ -188,6 +188,16 @@ e baixar o log do backend ou do app do professor em texto.
   `GET /<painel>/api/logs/export?source=backend|app` devolve todas as linhas guardadas (backend) ou lidas (app) em texto
   UTF-8, uma por linha, com `Content-Disposition: attachment; filename="log-<source>-<AAAAMMDD-HHMM>.txt"`. Sem
   linhas, o arquivo vem vazio.
+- RF-5839: cada saída de participante entra na auditoria com o motivo: "saiu da transmissão" (o navegador fechou a
+  conexão: fechou a aba, recarregou, saiu), "sem resposta do navegador (provável queda de rede)" (o servidor deixou de
+  receber o ping), "conexão interrompida" (erro de rede sem fechamento), "sessão substituída por outra conexão do
+  mesmo aluno" (4001), "removido pelo moderador" (4003) e "sala encerrada". O detalhe guarda também o código de
+  fechamento, quando houver.
+- RF-5840: as entradas recusadas no `join` entram na auditoria como `refused`, com o motivo: matrícula ou IP banidos,
+  sala trancada, matrícula já conectada, sala cheia.
+- RF-5841: log dos alunos. O painel mostra a linha do tempo de cada aluno da sala (entrada, conexões, saídas com o
+  motivo, recusas e ações do moderador sobre ele), com filtro por aluno. `GET
+  /<painel>/api/rooms/{roomId}/export?kind=students&format=csv|json` baixa esse log, ordenado por aluno e hora.
 - RF-5817: auditoria em memória por sala (até 2.000 eventos, descartada quando a sala fecha): entrada (join), conexão
   e desconexão do WebSocket, recusa por ban ou tranca, e cada ação do painel, com data/hora, IP e alvo.
   `GET /<painel>/api/rooms/{roomId}/audit` a devolve.
@@ -319,4 +329,4 @@ e baixar o log do backend ou do app do professor em texto.
 
 ## 12. Perguntas que bloqueiam a implementação
 
-- [x] Nenhuma. Respondidas em `clarify.md` (C-5801 a C-5817).
+- [x] Nenhuma. Respondidas em `clarify.md` (C-5801 a C-5818).

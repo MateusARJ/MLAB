@@ -223,7 +223,7 @@ Checks:
 
 ### T5815 — Telas do painel
 [ ] T5815
-Depends On: T5809, T5814, T5818
+Depends On: T5809, T5814, T5818, T5819
 Allowed Paths: `apps/web/src/ops/**`
 Prohibited Paths: tudo fora de `apps/web/src/ops/**`
 Checks:
@@ -233,6 +233,7 @@ Checks:
 - [ ] Polling de 2 s só com a aba visível; sessão vencida volta ao login (RF-5819).
 - [ ] Log com a seletora "Backend | App do professor" e filtro por texto (RF-5837).
 - [ ] Botão "Baixar log" da fonte selecionada (RF-5838).
+- [ ] Aba "Log dos alunos" com a linha do tempo por aluno, o motivo das saídas, filtro por aluno e exportação (RF-5841).
 - [ ] Tempo restante e "Renovar sessão" no cabeçalho; alerta a 5 min (adiado para 1 min ao fechar) com nome, senha e
   PIN; JWT trocado sem perder a sala aberta, filtros nem o log; erro mantém a sessão atual (RF-5834).
 - [ ] Testes de componentes das ações principais verdes.
@@ -266,9 +267,25 @@ Checks:
 - [x] `GET /api/logs/export?source=backend|app` baixa o log em `.txt` com o nome do contrato; `source` inválido →
   `400` (RF-5838).
 
+### T5819 — Log dos alunos: motivo da saída, recusas e exportação
+[ ] T5819
+Depends On: T5818
+Allowed Paths: `apps/backend/internal/signaling/client.go`, `apps/backend/internal/signaling/hub.go`,
+`apps/backend/internal/signaling/moderation.go`, `apps/backend/internal/signaling/*_test.go`,
+`apps/backend/internal/room/handler.go`, `apps/backend/internal/room/room_test.go`,
+`apps/backend/internal/ops/export.go`, `apps/backend/internal/ops/service_test.go`,
+`apps/backend/cmd/server/main.go`, `apps/backend/cmd/server/smoke_test.go`
+Prohibited Paths: `apps/backend/internal/{auth,webrtc,chat}/**`, `apps/web/**`, `apps/desktop/**`, `packages/**`
+Checks:
+- [ ] Saída com o motivo: navegador fechou (com o código), sem resposta do ping, erro de rede, 4001, 4003, sala
+  encerrada (RF-5839).
+- [ ] Recusas do `join` auditadas com o motivo: banido, trancada, matrícula em uso, sala cheia (RF-5840).
+- [ ] `export?kind=students` em CSV e JSON, ordenado por aluno e hora (RF-5841).
+- [ ] `go test ./...` e o smoke verdes.
+
 ### T5816 — Converge, validação manual e versão
 [ ] T5816
-Depends On: T5811, T5812, T5813, T5815, T5817, T5818
+Depends On: T5811, T5812, T5813, T5815, T5817, T5818, T5819
 Allowed Paths: `spec-kit/specs/058-painel-de-diagnostico/**`, `package.json`, `package-lock.json`,
 `apps/*/package.json`, `packages/*/package.json`
 Prohibited Paths: `apps/**/src/**`, `apps/backend/internal/**`, `apps/backend/cmd/**`, `packages/**/src/**`, `.github/**`

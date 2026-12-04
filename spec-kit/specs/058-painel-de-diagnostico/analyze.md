@@ -23,6 +23,9 @@ Nenhuma bloqueante.
 - RF-5835 a RF-5837 (log do app do professor, C-5816) entraram depois da T5812; viram as tasks novas T5817 e T5818, e a
   T5815 (ainda pendente) ganha a seletora. A rota de logs muda só por adição (`source`); nada concluído é refeito.
 - RF-5838 (baixar o log, C-5817) é rota nova do painel; cai nas tasks pendentes T5818 e T5815.
+- RF-5839 a RF-5841 (log dos alunos, C-5818) mexem em arquivos de tasks já concluídas (T5805, T5806, T5809); viram a
+  task nova T5819, só com adições (motivo no `detail`, `refused` no join, `kind=students`), sem mudar o que essas
+  tasks entregaram.
 
 ## 2. Cobertura
 
@@ -53,6 +56,8 @@ Nenhuma bloqueante.
 | RF-5836 | T5817 (variável), T5818 |
 | RF-5837 | T5815 |
 | RF-5838 | T5818, T5815 |
+| RF-5839, RF-5840 | T5819 |
+| RF-5841 | T5819, T5815 |
 | RNF-5801, RNF-5802 | T5808, T5813 |
 | RNF-5803 | T5805 |
 | RNF-5804 | T5802 |

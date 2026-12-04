@@ -79,6 +79,15 @@ qualquer outro caminho/recusa ──► fallback (spaHandler ou redirecionamento
 - `internal/ops/applog.go`: lê o fim do arquivo (até 1 MiB) e devolve as últimas 2.000 linhas numeradas;
   `service.go` escolhe a fonte por `source`.
 
+### Log dos alunos (C-5818)
+
+- `signaling/client.go`: o `readPump` classifica o fim da leitura (fechamento pelo navegador com o código, tempo
+  esgotado do ping, erro de rede) em `leaveReason` antes de avisar o hub.
+- `signaling/hub.go`/`moderation.go`: o `disconnect` da auditoria leva o motivo (4001, 4003 e o `leaveReason`); a
+  conexão substituída e o encerramento da sala também são registrados.
+- `room/handler.go`: o `JoinAuditFunc` passa a receber o tipo (`join` ou `refused`) e o motivo da recusa.
+- `ops/export.go`: `kind=students`.
+
 ### Desktop (`apps/desktop`)
 
 15. `src/main/opsShortcut.ts`: `isOpsShortcut(input)` puro + `openOpsSetup({port, hostKey})` (fetch do token no main,
@@ -236,3 +245,4 @@ qualquer outro caminho/recusa ──► fallback (spaHandler ou redirecionamento
 | 2026-12-04 | Renovação da sessão com alerta a 5 min, credencial pedida de novo | C-5815 |
 | 2026-12-04 | Log do app do professor com os eventos da transmissão no painel | C-5816 |
 | 2026-12-04 | Baixar o log (backend ou app) em .txt | C-5817 |
+| 2026-12-04 | Log dos alunos com o motivo de cada saída e as recusas, exportável | C-5818 |

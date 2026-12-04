@@ -131,6 +131,17 @@ registradas abaixo, levadas ao responsável no fechamento do `analyze.md`.
   app). O log não depende de sala, então não entra na exportação por sala.
 - **Impacto em spec:** RF-5838, US-5806.
 
+## C-5818 — Log separado dos alunos
+
+- **Pedido do responsável (2026-12-04):** "queria o log separado dos alunos também, para ter o controle do que
+  aconteceu e se algum saiu ou foi removido da transmissão por bug etc.; também deve ser exportável".
+- **Contexto:** a auditoria registra conexões e desconexões, mas sem o motivo, e não registra as entradas recusadas.
+- **Decisão:** o servidor registra o motivo de cada saída (lido do fechamento do WebSocket, do tempo esgotado do ping
+  ou da ação que a causou) e as recusas do `join`; o painel monta a linha do tempo por aluno, com filtro, e a
+  exporta em CSV/JSON (`kind=students`). Só dados que o servidor observa: erros dentro do navegador do aluno não são
+  enviados ao servidor (seria outro contrato e outra feature).
+- **Impacto em spec:** RF-5839 a RF-5841.
+
 ## Resultado
 
-CLOSED — C-5801 a C-5817 respondidas; nenhuma ambiguidade em aberto.
+CLOSED — C-5801 a C-5818 respondidas; nenhuma ambiguidade em aberto.
