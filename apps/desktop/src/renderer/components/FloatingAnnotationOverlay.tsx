@@ -226,6 +226,8 @@ export const FloatingAnnotationOverlay: React.FC = () => {
   const isHoveringToolbarRef = useRef<boolean>(false);
   const isDraggingToolbarRef = useRef<boolean>(false);
   const lastIgnoreMouseRef = useRef<boolean | null>(null);
+  /** 057: última posição conhecida do ponteiro no overlay, para recalcular o hover da barra (RF-5701). */
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
   const toolbarPosRef = useRef<{ x: number; y: number }>(toolbarPos);
   toolbarPosRef.current = toolbarPos;
 
@@ -409,6 +411,36 @@ export const FloatingAnnotationOverlay: React.FC = () => {
     lastIgnoreMouseRef.current = nextIgnore;
     window.electronAPI.setAnnotationOverlayIgnoreMouse(nextIgnore).catch(() => {});
   }, []);
+
+  /**
+   * 057/RF-5701, RF-5702: recalcula o hover da barra (e do popover de cores) pela posição do ponteiro. O `onMouseLeave`
+   * do React não dispara quando o elemento sob o ponteiro sai do DOM (ex.: o botão Minimizar), e o hover preso deixaria
+   * o overlay capturando o mouse da tela inteira. Só pede click-through de novo quando o hover muda (RNF-5702).
+   */
+  const syncToolbarHover = useCallback(
+    (x: number, y: number) => {
+      if (isDraggingToolbarRef.current) return;
+      const inside = (r: DOMRect | undefined) =>
+        Boolean(r && r.width > 0 && r.height > 0 && x >= r.left && x < r.right && y >= r.top && y < r.bottom);
+      const visible = !mlabFocusedRef.current;
+      const over =
+        visible &&
+        (inside(toolbarRef.current?.getBoundingClientRect()) || inside(paletteRef.current?.getBoundingClientRect()));
+      if (over === isHoveringToolbarRef.current) return;
+      isHoveringToolbarRef.current = over;
+      updateIgnoreMouse(stateRef.current.activeTool);
+    },
+    [updateIgnoreMouse]
+  );
+
+  useEffect(() => {
+    const handleWindowPointerMove = (e: MouseEvent) => {
+      lastPointerRef.current = { x: e.clientX, y: e.clientY };
+      syncToolbarHover(e.clientX, e.clientY);
+    };
+    window.addEventListener('mousemove', handleWindowPointerMove);
+    return () => window.removeEventListener('mousemove', handleWindowPointerMove);
+  }, [syncToolbarHover]);
 
   const handleSelectTool = useCallback(
     (tool: AnnotationTool) => {
@@ -1071,6 +1103,7 @@ export const FloatingAnnotationOverlay: React.FC = () => {
   // Chamado pelo botão Minimizar quando a barra está expandida
   const handleMinimizeToolbar = (e: React.MouseEvent) => {
     e.stopPropagation();
+    lastPointerRef.current = { x: e.clientX, y: e.clientY };
     const cur = stateRef.current;
     dragStartOffsetRef.current.moved = false;
     setShowPalettePopover(false);
@@ -1080,6 +1113,7 @@ export const FloatingAnnotationOverlay: React.FC = () => {
   // Chamado ao clicar no ícone redondo compacto quando a barra está minimizada
   const handleExpandToolbar = (e: React.MouseEvent) => {
     e.stopPropagation();
+    lastPointerRef.current = { x: e.clientX, y: e.clientY };
     const cur = stateRef.current;
     if (dragStartOffsetRef.current.moved) {
       dragStartOffsetRef.current.moved = false;
@@ -1323,6 +1357,13 @@ export const FloatingAnnotationOverlay: React.FC = () => {
     saveExpandedLayout,
     pushStateToMain,
   ]);
+
+  // 057/RF-5701: depois de minimizar/expandir (e da posição final medida acima), recalcula o hover pela última posição
+  // do ponteiro, sem esperar movimento: a barra pode ter saído de baixo do ponteiro.
+  useLayoutEffect(() => {
+    const p = lastPointerRef.current;
+    if (p) syncToolbarHover(p.x, p.y);
+  }, [collapsed, toolbarPos, syncToolbarHover]);
 
   useEffect(() => {
     const el = toolbarRef.current;

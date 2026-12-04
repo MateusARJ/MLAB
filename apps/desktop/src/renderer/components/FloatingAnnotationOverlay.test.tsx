@@ -740,3 +740,150 @@ describe('FloatingAnnotationOverlay Component & Adaptive Orientation', () => {
     });
   });
 });
+
+// 057: com o botão Minimizar (sob o ponteiro) removido do DOM, o React não emite o onMouseLeave da barra. O overlay não
+// pode ficar capturando o mouse da tela inteira com o Cursor selecionado.
+describe('FloatingAnnotationOverlay — hover da barra depois de minimizar/expandir (057)', () => {
+  const box = (left: number, top: number, width: number, height: number) =>
+    ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+
+  const setViewport = (w: number, h: number) => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: w });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: h });
+  };
+
+  const toolbar = () => screen.getByTestId('external-floating-toolbar');
+  const posOf = () => ({ x: parseFloat(toolbar().style.left), y: parseFloat(toolbar().style.top) });
+  const ignoreCalls = () => (window.electronAPI.setAnnotationOverlayIgnoreMouse as any).mock.calls.map((c: any[]) => c[0]);
+  const lastIgnore = () => ignoreCalls()[ignoreCalls().length - 1];
+
+  const drag = (el: HTMLElement, from: { x: number; y: number }, to: { x: number; y: number }) => {
+    act(() => {
+      el.dispatchEvent(
+        new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: from.x, clientY: from.y })
+      );
+    });
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: to.x, clientY: to.y, buttons: 0 }));
+    });
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mouseup'));
+    });
+  };
+
+  const clickAt = (el: HTMLElement, x: number, y: number) => {
+    act(() => {
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+    });
+  };
+
+  const moveWindowTo = (x: number, y: number) => {
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y, buttons: 0 }));
+    });
+  };
+
+  /** Bolinha em (1500, 900) e barra aberta em (100, 100), com o ponteiro sobre o botão Minimizar. */
+  const setupBubbleAwayFromBar = () => {
+    render(<FloatingAnnotationOverlay />);
+    fireEvent.click(screen.getByTestId('external-collapse-btn'));
+    const start = posOf();
+    drag(screen.getByTestId('external-collapsed-btn'), { x: start.x + 10, y: start.y + 10 }, { x: 1510, y: 910 });
+    fireEvent.click(screen.getByTestId('external-collapsed-btn'));
+    expect(posOf()).toEqual({ x: 1500, y: 900 });
+    clickAt(screen.getByTestId('external-collapsed-btn'), 1520, 920);
+    expect(toolbar()).toHaveAttribute('data-collapsed', 'false');
+    const open = posOf();
+    drag(screen.getByTestId('external-drag-handle'), { x: open.x + 10, y: open.y + 10 }, { x: 110, y: 110 });
+    expect(posOf()).toEqual({ x: 100, y: 100 });
+    fireEvent.mouseEnter(toolbar());
+    expect(lastIgnore()).toBe(false);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    try {
+      window.sessionStorage?.clear();
+    } catch {}
+    setViewport(1920, 1080);
+    window.electronAPI = {
+      ...window.electronAPI,
+      syncAnnotationState: vi.fn().mockResolvedValue(undefined),
+      setAnnotationOverlayIgnoreMouse: vi.fn().mockResolvedValue(undefined),
+      onAnnotationStateSync: vi.fn().mockReturnValue(() => {}),
+      onCursorState: vi.fn().mockReturnValue(() => {}),
+      onAnnotationShortcutCommand: vi.fn().mockReturnValue(() => {}),
+      onAnnotationRaisedHands: vi.fn().mockReturnValue(() => {}),
+      setAnnotationToolbarRect: vi.fn().mockResolvedValue(undefined),
+    } as any;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const el = this as HTMLElement;
+      if (el.getAttribute('data-testid') !== 'external-floating-toolbar') return box(0, 0, 0, 0);
+      const left = parseFloat(el.style.left) || 0;
+      const top = parseFloat(el.style.top) || 0;
+      if (el.getAttribute('data-collapsed') === 'true') return box(left, top, 52, 52);
+      return el.getAttribute('data-orientation') === 'horizontal' ? box(left, top, 460, 54) : box(left, top, 54, 480);
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setViewport(1024, 768);
+  });
+
+  it('minimizar com a bolinha longe do ponteiro devolve o click-through sem mouseLeave (RF-5701)', () => {
+    setupBubbleAwayFromBar();
+    clickAt(screen.getByTestId('external-collapse-btn'), 112, 112);
+    expect(toolbar()).toHaveAttribute('data-collapsed', 'true');
+    expect(posOf()).toEqual({ x: 1500, y: 900 });
+    expect(lastIgnore()).toBe(true);
+  });
+
+  it('movimento do mouse fora da barra corrige o hover preso (RF-5702) e não repete o pedido (RNF-5702)', () => {
+    render(<FloatingAnnotationOverlay />);
+    const p = posOf();
+    fireEvent.mouseEnter(toolbar());
+    expect(lastIgnore()).toBe(false);
+    moveWindowTo(p.x + 5, p.y + 5);
+    expect(lastIgnore()).toBe(false);
+    const before = ignoreCalls().length;
+    moveWindowTo(1800, 1000);
+    expect(lastIgnore()).toBe(true);
+    moveWindowTo(1810, 1010);
+    expect(ignoreCalls().length).toBe(before + 1);
+  });
+
+  it('V depois de minimizar mantém o click-through (RF-5703)', () => {
+    setupBubbleAwayFromBar();
+    clickAt(screen.getByTestId('external-collapse-btn'), 112, 112);
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v' }));
+    });
+    expect(lastIgnore()).toBe(true);
+  });
+
+  it('com ferramenta de desenho, minimizar continua capturando o mouse', () => {
+    setupBubbleAwayFromBar();
+    fireEvent.click(screen.getByTestId('external-tool-pen'));
+    clickAt(screen.getByTestId('external-collapse-btn'), 112, 112);
+    expect(lastIgnore()).toBe(false);
+  });
+
+  it('expandir longe do ponteiro devolve o click-through; sob o ponteiro continua capturando (RF-5701)', () => {
+    setupBubbleAwayFromBar();
+    clickAt(screen.getByTestId('external-collapse-btn'), 112, 112);
+    expect(lastIgnore()).toBe(true);
+
+    // Ponteiro entra na bolinha e clica: a barra aberta volta para (100, 100), longe do ponteiro.
+    fireEvent.mouseEnter(toolbar());
+    expect(lastIgnore()).toBe(false);
+    clickAt(screen.getByTestId('external-collapsed-btn'), 1520, 920);
+    expect(posOf()).toEqual({ x: 100, y: 100 });
+    expect(lastIgnore()).toBe(true);
+
+    // Minimizar com o ponteiro na barra e reexpandir com o clique na bolinha em (1500, 900): o ponteiro está em
+    // (1520, 920), fora da barra aberta; ao mover para dentro da barra aberta, volta a capturar.
+    moveWindowTo(150, 120);
+    expect(lastIgnore()).toBe(false);
+  });
+});
