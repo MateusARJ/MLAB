@@ -4,6 +4,7 @@ Status: APROVADA
 Data: 2026-11-01
 Feature impactada: `001-screen-share-core`, `002-security-hardening`
 Supersede parcialmente: clarify C-01 (autenticação do professor por credenciais), ADR 0004 §2.1.A ("Hash de Senha: bcrypt"), US-01, RF-12, RN-01
+Exceção: ADR 0013 (2026-12-04) — o painel de diagnóstico tem credencial própria (nome, senha e PIN em hash argon2id) e papel `admin`; professor e aluno continuam sem login.
 
 ## Contexto
 

@@ -11,7 +11,7 @@ Regras:
 - Um commit atômico por task, com `Ref: T58xx`. Marcar `[x]` só depois dos checks.
 
 ### T5801 — Contratos, notas e espelho
-[ ] T5801
+[x] T5801
 Allowed Paths: `spec-kit/specs/058-painel-de-diagnostico/contracts/**`,
 `spec-kit/specs/001-screen-share-core/contracts/signaling.md`,
 `spec-kit/specs/001-screen-share-core/contracts/room-api.md`, `spec-kit/specs/003-classroom-interaction/spec.md`,
@@ -20,10 +20,10 @@ Allowed Paths: `spec-kit/specs/058-painel-de-diagnostico/contracts/**`,
 `docs/requirements/functionals/RF009-chat-de-texto-em-tempo-real.md`
 Prohibited Paths: `apps/**`, `packages/**`, `spec-kit/docs/adrs/0013-*.md`, `package.json`
 Checks:
-- [ ] `signaling.md` da 001: `4003` na tabela de close codes e referência a `signaling-moderation.md`.
-- [ ] `room-api.md` da 001: os dois `403` do `join`, na ordem do contrato; só adições (RNF-5805).
-- [ ] Nota cruzada na 003 (banimento e silenciamento passam à 058) e nas ADRs 0004/0005/0006 (exceções da 0013).
-- [ ] `RF009`: nota sobre mensagem apagada, silêncio e pausa, apontando para a 058.
+- [x] `signaling.md` da 001: `4003` na tabela de close codes e referência a `signaling-moderation.md`.
+- [x] `room-api.md` da 001: os dois `403` do `join`, na ordem do contrato; só adições (RNF-5805).
+- [x] Nota cruzada na 003 (banimento e silenciamento passam à 058) e nas ADRs 0004/0005/0006 (exceções da 0013).
+- [x] `RF009`: nota sobre mensagem apagada, silêncio e pausa, apontando para a 058.
 
 ### T5802 — Credencial em arquivo (argon2id)
 [ ] T5802

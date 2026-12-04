@@ -34,7 +34,9 @@ contratos, testes e tarefas rastreáveis.
 - persistência de chat ou arquivos após o encerramento da sala ou o reinício do app (ADR 0005);
 - upload de arquivos por alunos;
 - anotações feitas por alunos;
-- moderação automática além da máscara de palavrões (banimento, silenciamento);
+- moderação automática além da máscara de palavrões (banimento, silenciamento). Banimento e silenciamento **manuais**
+  passaram a existir pelo painel de diagnóstico (`058-painel-de-diagnostico`, ADR 0013); a moderação automática segue
+  fora de escopo;
 - histórico de mensagens privadas para quem entra depois.
 
 ## 3. Atores

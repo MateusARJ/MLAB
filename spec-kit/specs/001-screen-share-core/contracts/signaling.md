@@ -112,12 +112,17 @@ Credenciais TURN são temporárias e geradas pelo backend; nunca hardcoded.
 
 ## Close codes
 
-Fechamentos sem código próprio usam frame vazio. Códigos definidos (RN-04, ADR 0010):
+Fechamentos sem código próprio usam frame vazio. Códigos definidos (RN-04, ADR 0010; `4003`: ADR 0013, feature 058):
 
 | Código | Motivo | Quando | Cliente |
 |---|---|---|---|
 | `4001` | `Duplicate Session` | o mesmo participante (mesmo token) abriu uma conexão nova; a anterior é fechada | não reconecta; volta à tela de entrada |
 | `4002` | `Student ID In Use` | outro aluno com a mesma matrícula já está conectado; a conexão nova é recusada e não entra na sala | não reconecta; volta à tela de entrada com "Esta matrícula já está conectada nesta transmissão." |
+| `4003` | `Removed By Moderator` | aluno removido ou banido pelo painel de diagnóstico; aluno banido que reconecta com o token antigo é recusado | não reconecta; volta à tela de entrada com "Você foi removido pelo moderador da transmissão" |
+
+Os eventos e erros da moderação (`chat-message-deleted`, `chat-muted`, `chat-paused`, `moderator-notice`,
+`CHAT_MUTED`, `CHAT_PAUSED`, campo `deleted`) e a recusa do handshake com papel diferente de `professor`/`aluno` (`403`)
+estão em `spec-kit/specs/058-painel-de-diagnostico/contracts/signaling-moderation.md`.
 
 ### Conexão a sala encerrada
 
