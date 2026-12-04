@@ -29,9 +29,9 @@ Branch: `fix/barra-minimizada-trava-cliques`, a partir da `main` @ `19ee0ad` (2.
 
 ## 4. Trabalho restante
 
-- Verificação manual no Windows pelo responsável, no app real: iniciar a transmissão, abrir a barra, clicar em
-  Minimizar sem mover o mouse e clicar em outra janela; repetir com `Alt+H`, expandindo de volta e com uma ferramenta
-  de desenho ativa (deve continuar capturando até escolher `V`).
+- Nenhum. Verificação manual no Windows feita pelo responsável no app real em 2026-12-04: com a transmissão ativa,
+  minimizar a barra sem mover o mouse e clicar em outra janela funcionou; o fluxo completo do teste manual (`Alt+H`,
+  expandir de volta, ferramenta de desenho até escolher `V`) também.
 
 ## 5. Impacto de versão
 

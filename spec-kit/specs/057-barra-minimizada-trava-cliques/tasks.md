@@ -22,8 +22,8 @@ Checks:
 - [x] Ferramenta de desenho continua capturando ao minimizar.
 - [x] Testes existentes do overlay e do `annotationOverlayWindow` verdes (RNF-5701).
 - [x] Sem IPC repetido quando o hover não muda (RNF-5702).
-- [ ] Verificação manual no Windows: minimizar sem mover o mouse e clicar em outra janela (pendente: validação do
-  responsável no app real, registrada no `converge.md`).
+- [x] Verificação manual no Windows: minimizar sem mover o mouse e clicar em outra janela (validada pelo
+  responsável no app real em 2026-12-04, registrada no `converge.md`).
 
 ### T5702 — Converge
 [x] T5702
