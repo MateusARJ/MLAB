@@ -161,9 +161,35 @@ func newServer(cfg serverConfig) (http.Handler, error) {
 	// O join recusa a matrícula já conectada no hub da sala (RN-04, ADR 0010 — 027/T2703)
 	roomHandler.SetStudentConnectedChecker(sigHandler.HasConnectedStudent)
 
+	// Painel de diagnóstico (058): o join recusa matrícula ou IP banidos e sala trancada; join e WebSocket guardam o
+	// IP de quem conecta (X-Forwarded-For só atrás de ngrok/PUBLIC_URL — ADR 0013 §4).
+	roomHandler.SetModerationChecker(sigHandler.JoinModeration)
+	trustForwarded := ops.TrustForwardedFromEnv()
+	clientIP := func(r *http.Request) string { return ops.ClientIP(r, trustForwarded) }
+	roomHandler.SetClientIP(clientIP)
+	sigHandler.SetClientIPResolver(clientIP)
+
+	// Auditoria do painel: entradas, conexões, desconexões e recusas, por sala, descartadas quando a sala fecha.
+	var opsService *ops.Service
+	if cfg.OpsFile != "" {
+		opsService = ops.NewService(roomStore, sigHandler, sfuService, ops.NewAudit(nil), cfg.LogBuffer)
+		audit := opsService.Audit()
+		roomHandler.SetJoinAudit(func(roomID, name, studentID, ip, userAgent string) {
+			audit.Record(roomID, ops.AuditEvent{Kind: ops.AuditJoin, Actor: "aluno", Name: name, StudentID: studentID, IP: ip, Detail: userAgent})
+		})
+		sigHandler.SetAuditListener(func(roomID string, e signaling.AuditEntry) {
+			audit.Record(roomID, ops.AuditEvent{Kind: e.Kind, Actor: e.Actor, Name: e.Name, StudentID: e.StudentID, IP: e.IP, Detail: e.Detail})
+		})
+	}
+
 	// Quando o hub encerra a sala pelo WebSocket (end-session ou timeout de reconexão), a sala é encerrada e
 	// removida do store e seus arquivos são liberados, como na REST close (RN-13, RF-18 — 033/T3302)
-	sigHandler.SetRoomClosedListener(roomHandler.CloseRoomFromSession)
+	sigHandler.SetRoomClosedListener(func(roomID string) {
+		roomHandler.CloseRoomFromSession(roomID)
+		if opsService != nil {
+			opsService.Audit().Drop(roomID)
+		}
+	})
 
 	// Quando o status da sessão muda no hub (publishing ou reconnecting), o store da sala acompanha, para que /info,
 	// /rooms/active e o join reflitam a transmissão (RF-18 — 035/T3504)
@@ -213,8 +239,9 @@ func newServer(cfg serverConfig) (http.Handler, error) {
 
 	// Painel de diagnóstico (058, ADR 0013): na frente de "/", e só com MLAB_OPS_FILE. Tudo o que ele recusa recebe
 	// a resposta de "/" (RF-5810).
-	if cfg.OpsFile != "" {
+	if opsService != nil {
 		opsHandler := newOpsHandler(cfg)
+		opsHandler.SetAPI(opsService.Handler())
 		root = opsHandler.Wrap(root)
 	}
 	mux.Handle("/", root)

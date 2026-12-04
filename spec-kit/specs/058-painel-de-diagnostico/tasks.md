@@ -141,7 +141,7 @@ Checks:
   loopback (RNF-5801, RN-5801, RN-5802).
 
 ### T5809 — API do painel: visão, moderação, log, auditoria e exportação
-[ ] T5809
+[x] T5809
 Depends On: T5807, T5808
 Allowed Paths: `apps/backend/internal/ops/service.go`, `apps/backend/internal/ops/export.go`,
 `apps/backend/internal/ops/handler.go`, `apps/backend/internal/ops/*_test.go`, `apps/backend/cmd/server/main.go`,
@@ -149,13 +149,13 @@ Allowed Paths: `apps/backend/internal/ops/service.go`, `apps/backend/internal/op
 Prohibited Paths: `apps/backend/internal/{auth,room,signaling,webrtc,chat}/**`, `apps/backend/cmd/server/lifecycle*.go`,
 `apps/web/**`, `apps/desktop/**`, `packages/**`
 Checks:
-- [ ] Rotas do contrato `ops-api.md` com os status de erro (400/404) e `204` nas ações; lista de salas (RF-5813).
-- [ ] `main.go` liga `SetModerationChecker`, `SetJoinAudit`, `SetClientIP`, IP/UA do `serveWS`, métricas e moderação.
-- [ ] IP e UA só em memória, no painel e nas exportações; somem com a sala (RNF-5806).
-- [ ] Ações gravam auditoria e log `[ops]` sem credencial (RF-5828).
-- [ ] Exportação CSV (BOM, `;`) e JSON para presença, chat e auditoria (RF-5818).
-- [ ] Sala fechada some da lista; auditoria descartada (`Drop` no `SetRoomClosedListener`).
-- [ ] Smoke A20: cadastro → login → PIN → listar sala → silenciar → apagar mensagem → remover e banir → `join` 403 →
+- [x] Rotas do contrato `ops-api.md` com os status de erro (400/404) e `204` nas ações; lista de salas (RF-5813).
+- [x] `main.go` liga `SetModerationChecker`, `SetJoinAudit`, `SetClientIP`, IP/UA do `serveWS`, métricas e moderação.
+- [x] IP e UA só em memória, no painel e nas exportações; somem com a sala (RNF-5806).
+- [x] Ações gravam auditoria e log `[ops]` sem credencial (RF-5828).
+- [x] Exportação CSV (BOM, `;`) e JSON para presença, chat e auditoria (RF-5818).
+- [x] Sala fechada some da lista; auditoria descartada (`Drop` no `SetRoomClosedListener`).
+- [x] Smoke A21: cadastro → login → PIN → listar sala → silenciar → apagar mensagem → remover e banir → `join` 403 →
   WS com token antigo recebe `4003`.
 
 ### T5810 — Tipos compartilhados

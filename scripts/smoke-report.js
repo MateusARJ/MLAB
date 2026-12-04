@@ -50,6 +50,7 @@ const MATRIX = [
   ['A18', 'Queda do aluno → backoff; queda do professor → reconnecting 30 s', ['backend', 'e2e-desktop']],
   ['A19', 'Matrícula conectada recusa nova entrada (`409`); mesmo token → `4001`', ['backend']],
   ['A20', 'Rate limit do chat → `CHAT_RATE_LIMITED` sem desconectar', ['backend', 'e2e-desktop']],
+  ['A21', 'Painel de diagnóstico: cadastro, login e PIN, silenciar, apagar mensagem, remover e banir (`4003`, `403`) (058)', ['backend']],
   ['S2', 'Sessão de professor só com chave de host', ['backend']],
   ['S6', 'WebSocket recusa origem desconhecida', ['backend']],
   ['S9', 'Rajada de `request-keyframe` não derruba o aluno', ['backend']],
