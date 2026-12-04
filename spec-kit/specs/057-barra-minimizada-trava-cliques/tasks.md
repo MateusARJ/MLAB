@@ -9,20 +9,21 @@ Regras:
 - um commit atômico por task, com `Ref: T570x`.
 
 ### T5701 — Hover da barra pela posição do ponteiro
-[ ] T5701
+[x] T5701
 Allowed Paths: `apps/desktop/src/renderer/components/FloatingAnnotationOverlay.tsx`,
 `apps/desktop/src/renderer/components/FloatingAnnotationOverlay.test.tsx`,
 `spec-kit/specs/057-barra-minimizada-trava-cliques/tasks.md`
 Prohibited Paths: `apps/desktop/src/main/**`, `apps/web/**`, `apps/backend/**`, `packages/**`, `package.json`
 Checks:
-- [ ] Minimizar com o Cursor e a bolinha longe do ponteiro pede click-through sem `mouseLeave` (RF-5701).
-- [ ] Expandir longe do ponteiro pede click-through; sob o ponteiro continua capturando (RF-5701).
-- [ ] `mousemove` no `window` fora da barra corrige o hover preso (RF-5702).
-- [ ] `V` depois de minimizar pede click-through (RF-5703).
-- [ ] Ferramenta de desenho continua capturando ao minimizar.
-- [ ] Testes existentes do overlay e do `annotationOverlayWindow` verdes (RNF-5701).
-- [ ] Sem IPC repetido quando o hover não muda (RNF-5702).
-- [ ] Verificação manual no Windows: minimizar sem mover o mouse e clicar em outra janela.
+- [x] Minimizar com o Cursor e a bolinha longe do ponteiro pede click-through sem `mouseLeave` (RF-5701).
+- [x] Expandir longe do ponteiro pede click-through; sob o ponteiro continua capturando (RF-5701).
+- [x] `mousemove` no `window` fora da barra corrige o hover preso (RF-5702).
+- [x] `V` depois de minimizar pede click-through (RF-5703).
+- [x] Ferramenta de desenho continua capturando ao minimizar.
+- [x] Testes existentes do overlay e do `annotationOverlayWindow` verdes (RNF-5701).
+- [x] Sem IPC repetido quando o hover não muda (RNF-5702).
+- [ ] Verificação manual no Windows: minimizar sem mover o mouse e clicar em outra janela (pendente: validação do
+  responsável no app real, registrada no `converge.md`).
 
 ### T5702 — Converge
 [ ] T5702
