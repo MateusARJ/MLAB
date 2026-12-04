@@ -113,7 +113,8 @@ Checks:
 - [x] `SubscriberStats`: estado, RTT do par nomeado, bitrate por delta (mín. 1 s); sala inexistente → mapa vazio
   (RF-5815).
 - [x] `CloseSubscriber` fecha e remove a `PeerConnection` (RF-5820).
-- [x] `go test ./internal/webrtc/...` verde; teste de carga existente sem regressão (40/40 assinantes, 30 FPS, 4,05 Mbps, perda 0%).
+- [x] `go test ./internal/webrtc/...` verde; teste de carga existente sem regressão nos perfis de 30 e 60 FPS (40/40 assinantes,
+  30,0 e 60,0 FPS recebidos, 4,05 Mbps, perda 0%).
 
 ### T5808 — Entrada do painel: token, cadastro, login, PIN e fallback
 [x] T5808
@@ -243,5 +244,6 @@ Prohibited Paths: `apps/**/src/**`, `apps/backend/internal/**`, `apps/backend/cm
 Checks:
 - [ ] `converge.md` com evidências, desvios e impacto de versão (MINOR, C-5814).
 - [ ] Validação manual (spec §11) registrada: professor, dois alunos de navegadores diferentes, outro PC na LAN.
+- [ ] Teste de carga da SFU nos perfis de 30 e 60 FPS (`MLAB_LOADTEST_FPS=30` e `=60`), com o resultado no `converge.md`.
 - [ ] `npm run bump -- minor` e `npm run version:check`; commit `chore(release): versao X.Y.Z`.
 - [ ] `npm run spec:check -- spec-kit/specs/058-painel-de-diagnostico` com PASS.
