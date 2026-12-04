@@ -116,7 +116,7 @@ Checks:
 - [x] `go test ./internal/webrtc/...` verde; teste de carga existente sem regressão (40/40 assinantes, 30 FPS, 4,05 Mbps, perda 0%).
 
 ### T5808 — Entrada do painel: token, cadastro, login, PIN e fallback
-[ ] T5808
+[x] T5808
 Depends On: T5803, T5806
 Allowed Paths: `apps/backend/internal/ops/handler.go`, `apps/backend/internal/ops/session.go`,
 `apps/backend/internal/ops/handler_test.go`, `apps/backend/internal/ops/security_test.go`,
@@ -124,19 +124,19 @@ Allowed Paths: `apps/backend/internal/ops/handler.go`, `apps/backend/internal/op
 Prohibited Paths: `apps/backend/internal/{auth,room,signaling,webrtc,chat}/**`, `apps/backend/cmd/server/lifecycle*.go`,
 `apps/web/**`, `apps/desktop/**`, `packages/**`
 Checks:
-- [ ] `POST /auth/ops-token` só com chave de host + loopback + sem XFF + `MLAB_OPS_FILE` (RF-5802).
-- [ ] Páginas e `api/setup` sob `/<token>/` com as condições do contrato; validação por campo; token consumido
+- [x] `POST /auth/ops-token` só com chave de host + loopback + sem XFF + `MLAB_OPS_FILE` (RF-5802).
+- [x] Páginas e `api/setup` sob `/<token>/` com as condições do contrato; validação por campo; token consumido
   (RF-5803, RF-5804).
-- [ ] Login → pré-PIN; PIN → JWT `admin` com `sid`; 3º PIN invalida; 5 falhas por IP → `429` (RF-5806 a RF-5808).
-- [ ] Login e PIN funcionam com uma sessão ainda válida e devolvem um JWT novo (renovação, RF-5834).
-- [ ] Recadastro invalida JWT antigo (`sid`) e o caminho antigo vira fallback.
-- [ ] Fallback byte a byte (status, headers, corpo) para GET/POST em: caminho errado, token inválido/vencido/usado,
+- [x] Login → pré-PIN; PIN → JWT `admin` com `sid`; 3º PIN invalida; 5 falhas por IP → `429` (RF-5806 a RF-5808).
+- [x] Login e PIN funcionam com uma sessão ainda válida e devolvem um JWT novo (renovação, RF-5834).
+- [x] Recadastro invalida JWT antigo (`sid`) e o caminho antigo vira fallback.
+- [x] Fallback byte a byte (status, headers, corpo) para GET/POST em: caminho errado, token inválido/vencido/usado,
   sessão ausente/inválida/de professor/de aluno, chave de host inválida, sem `MLAB_OPS_FILE` (RF-5809, RF-5810).
-- [ ] JWT `admin` recusado em `POST /rooms`, `/link`, `/close`, upload/listagem de arquivos (RF-5833).
-- [ ] Nada de credencial, token, pré-PIN ou JWT no log buffer depois do fluxo completo (RNF-5802).
-- [ ] `main.go`: `MultiWriter` com o log buffer; `Wrap` sobre o handler de `/` (SPA e Vite).
-- [ ] Busca no repositório: nenhum caminho fixo de cadastro ou de painel; nomes `ops` (RF-5812).
-- [ ] Autorização só no servidor; papel `admin` sem acesso ao professor e ao aluno; cadastro só via chave de host +
+- [x] JWT `admin` recusado em `POST /rooms`, `/link`, `/close`, upload/listagem de arquivos (RF-5833).
+- [x] Nada de credencial, token, pré-PIN ou JWT no log buffer depois do fluxo completo (RNF-5802).
+- [x] `main.go`: `MultiWriter` com o log buffer; `Wrap` sobre o handler de `/` (SPA e Vite).
+- [x] Busca no repositório: nenhum caminho fixo de cadastro ou de painel; nomes `ops` (RF-5812).
+- [x] Autorização só no servidor; papel `admin` sem acesso ao professor e ao aluno; cadastro só via chave de host +
   loopback (RNF-5801, RN-5801, RN-5802).
 
 ### T5809 — API do painel: visão, moderação, log, auditoria e exportação
