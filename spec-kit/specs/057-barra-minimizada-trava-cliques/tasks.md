@@ -26,13 +26,13 @@ Checks:
   responsável no app real, registrada no `converge.md`).
 
 ### T5702 — Converge
-[ ] T5702
+[x] T5702
 Depends On: T5701
 Allowed Paths: `spec-kit/specs/057-barra-minimizada-trava-cliques/**`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/**`, `spec-kit/docs/adrs/**`
 Checks:
-- [ ] `converge.md` com evidências, desvios e impacto de versão (PATCH, C-5702).
-- [ ] `npm run spec:check -- spec-kit/specs/057-barra-minimizada-trava-cliques` com PASS.
+- [x] `converge.md` com evidências, desvios e impacto de versão (PATCH, C-5702).
+- [x] `npm run spec:check -- spec-kit/specs/057-barra-minimizada-trava-cliques` com PASS.
 
 ### T5703 — Versão
 [ ] T5703
