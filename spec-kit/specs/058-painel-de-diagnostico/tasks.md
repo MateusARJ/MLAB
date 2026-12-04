@@ -169,17 +169,17 @@ Checks:
 - [x] `npm run lint` dos apps verde.
 
 ### T5811 — Web do aluno: remoção, mensagem apagada, silêncio, pausa e aviso
-[ ] T5811
+[x] T5811
 Depends On: T5810
 Allowed Paths: `apps/web/src/hooks/useWebRTCSubscriber.ts`, `apps/web/src/hooks/useWebRTCSubscriber.test.ts`,
 `apps/web/src/pages/Room.tsx`, `apps/web/src/pages/Room.test.tsx`
 Prohibited Paths: `apps/web/src/pages/Join.tsx`, `apps/web/src/App.tsx`, `apps/web/src/services/**`,
 `apps/web/src/ops/**`, `apps/backend/**`, `apps/desktop/**`, `packages/**`, `package.json`
 Checks:
-- [ ] Close `4003` → `removed`, sem reconexão; `onLeave` com o texto (RF-5829).
-- [ ] Mensagem apagada (evento e histórico) com o texto e sem fixação (RF-5830).
-- [ ] Silêncio e pausa desabilitam o campo com os textos; erros viram aviso (RF-5831).
-- [ ] Aviso fixado com o rótulo; vazio remove (RF-5832).
+- [x] Close `4003` → `removed`, sem reconexão; `onLeave` com o texto (RF-5829).
+- [x] Mensagem apagada (evento e histórico) com o texto e sem fixação (RF-5830).
+- [x] Silêncio e pausa desabilitam o campo com os textos; erros viram aviso (RF-5831).
+- [x] Aviso fixado com o rótulo; vazio remove (RF-5832).
 
 ### T5812 — App do professor: mensagem apagada, pausa e aviso
 [ ] T5812

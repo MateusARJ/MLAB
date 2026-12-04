@@ -6,10 +6,12 @@ const { mockSendChatMessage, mockToggleHand, mockSubscriberState } = vi.hoisted(
   mockSendChatMessage: vi.fn(),
   mockToggleHand: vi.fn(),
   mockSubscriberState: {
-    connectionStatus: 'connected' as 'connecting' | 'connected' | 'reconnecting' | 'closed' | 'duplicate' | 'student-id-in-use',
+    connectionStatus: 'connected' as 'connecting' | 'connected' | 'reconnecting' | 'closed' | 'duplicate' | 'student-id-in-use' | 'removed',
     isHandRaised: false,
     chatNotice: null as string | null,
     isChatReady: true,
+    chatBlockedReason: null as string | null,
+    moderatorNotice: '',
     messages: [
       { id: 'pub-1', sender_name: 'Professor Girafales', sender_role: 'professor', content: 'Bem-vindos a aula!', is_private: false, pinned: false },
       { id: 'priv-1', sender_name: 'Professor Girafales', sender_role: 'professor', content: 'Sua nota da prova é 10', is_private: true, pinned: false },
@@ -33,6 +35,8 @@ vi.mock('../hooks/useWebRTCSubscriber', () => ({
     chatNotice: mockSubscriberState.chatNotice,
     dismissChatNotice: vi.fn(),
     isChatReady: mockSubscriberState.isChatReady,
+    chatBlockedReason: mockSubscriberState.chatBlockedReason,
+    moderatorNotice: mockSubscriberState.moderatorNotice,
   }),
 }));
 
@@ -43,6 +47,8 @@ describe('Room Component (Web Subscriber)', () => {
     mockSubscriberState.isHandRaised = false;
     mockSubscriberState.chatNotice = null;
     mockSubscriberState.isChatReady = true;
+    mockSubscriberState.chatBlockedReason = null;
+    mockSubscriberState.moderatorNotice = '';
     mockSubscriberState.messages = [
       { id: 'pub-1', sender_name: 'Professor Girafales', sender_role: 'professor', content: 'Bem-vindos a aula!', is_private: false, pinned: false },
       { id: 'priv-1', sender_name: 'Professor Girafales', sender_role: 'professor', content: 'Sua nota da prova é 10', is_private: true, pinned: false },
@@ -306,6 +312,36 @@ describe('Room Component (Web Subscriber)', () => {
     render(<Room token={dummyToken} roomInfo={dummyRoomInfo} onLeave={mockLeave} />);
 
     expect(mockLeave).toHaveBeenCalledWith('Esta matrícula já está conectada nesta transmissão.');
+  });
+
+  it('deve voltar à entrada com o aviso de remoção pelo moderador (058/RF-5829)', () => {
+    mockSubscriberState.connectionStatus = 'removed';
+    const mockLeave = vi.fn();
+    render(<Room token={dummyToken} roomInfo={dummyRoomInfo} onLeave={mockLeave} />);
+    expect(mockLeave).toHaveBeenCalledWith('Você foi removido pelo moderador da transmissão');
+  });
+
+  it('deve mostrar a mensagem apagada pelo moderador no lugar do conteúdo (058/RF-5830)', () => {
+    mockSubscriberState.messages = [
+      { message_id: 'm1', name: 'Ana', role: 'aluno', content: '', deleted: true, is_private: false },
+    ];
+    render(<Room token={dummyToken} roomInfo={dummyRoomInfo} onLeave={vi.fn()} />);
+    expect(screen.getByTestId('deleted-message')).toHaveTextContent('Mensagem apagada pelo moderador da transmissão');
+  });
+
+  it('deve bloquear o envio com o chat pausado ou o aluno silenciado (058/RF-5831)', () => {
+    mockSubscriberState.chatBlockedReason = 'Você está silenciado pelo moderador da transmissão';
+    render(<Room token={dummyToken} roomInfo={dummyRoomInfo} onLeave={vi.fn()} />);
+    expect(screen.getByTestId('chat-blocked')).toHaveTextContent('Você está silenciado pelo moderador da transmissão');
+    expect(screen.getByPlaceholderText('Você está silenciado pelo moderador da transmissão')).toBeDisabled();
+  });
+
+  it('deve fixar o aviso do moderador no topo do chat (058/RF-5832)', () => {
+    mockSubscriberState.moderatorNotice = 'Prova &lt;amanhã&gt; &amp; revisão';
+    render(<Room token={dummyToken} roomInfo={dummyRoomInfo} onLeave={vi.fn()} />);
+    const notice = screen.getByTestId('moderator-notice');
+    expect(notice).toHaveTextContent('Aviso do moderador da transmissão');
+    expect(notice).toHaveTextContent('Prova <amanhã> & revisão');
   });
 
   it('deve ocultar o botao de menu da sidebar retratil quando arquivos estiver aberto em tela cheia e exibir o botao de x', () => {
