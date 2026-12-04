@@ -102,18 +102,18 @@ Checks:
 - [x] `ListActiveRooms` devolve cópias das salas não encerradas.
 
 ### T5807 — SFU: métricas por aluno e fechamento do subscriber
-[ ] T5807
+[x] T5807
 Depends On: T5801
 Allowed Paths: `apps/backend/internal/webrtc/room.go`, `apps/backend/internal/webrtc/sfu.go`,
 `apps/backend/internal/webrtc/stats.go`, `apps/backend/internal/webrtc/*_test.go`
 Prohibited Paths: `apps/backend/internal/{ops,auth,room,signaling,chat}/**`, `apps/backend/cmd/**`, `apps/web/**`,
 `apps/desktop/**`, `packages/**`
 Checks:
-- [ ] Receiver Report do vídeo grava perda e jitter por subscriber no laço existente, sem alterar o tratamento de PLI/FIR.
-- [ ] `SubscriberStats`: estado, RTT do par nomeado, bitrate por delta (mín. 1 s); sala inexistente → mapa vazio
+- [x] Receiver Report do vídeo grava perda e jitter por subscriber no laço existente, sem alterar o tratamento de PLI/FIR.
+- [x] `SubscriberStats`: estado, RTT do par nomeado, bitrate por delta (mín. 1 s); sala inexistente → mapa vazio
   (RF-5815).
-- [ ] `CloseSubscriber` fecha e remove a `PeerConnection` (RF-5820).
-- [ ] `go test ./internal/webrtc/...` verde; teste de carga existente sem regressão.
+- [x] `CloseSubscriber` fecha e remove a `PeerConnection` (RF-5820).
+- [x] `go test ./internal/webrtc/...` verde; teste de carga existente sem regressão (40/40 assinantes, 30 FPS, 4,05 Mbps, perda 0%).
 
 ### T5808 — Entrada do painel: token, cadastro, login, PIN e fallback
 [ ] T5808

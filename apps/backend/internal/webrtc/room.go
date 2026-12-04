@@ -51,6 +51,11 @@ type Room struct {
 	lastPLI      time.Time
 	pendingPLI   bool
 	closeCh      chan struct{}
+
+	// Métricas por aluno para o painel de diagnóstico (058/RF-5815), sob statsMu para não disputar r.mu.
+	statsMu  sync.Mutex
+	receiver map[string]receiverSample
+	sent     map[string]bytesSample
 }
 
 func newRoom(id string, api *webrtc.API, onTrackReady func(roomID string)) *Room {
@@ -61,6 +66,8 @@ func newRoom(id string, api *webrtc.API, onTrackReady func(roomID string)) *Room
 		subscriberGen: make(map[string]uint64),
 		onTrackReady:  onTrackReady,
 		closeCh:       make(chan struct{}),
+		receiver:      make(map[string]receiverSample),
+		sent:          make(map[string]bytesSample),
 	}
 	r.startLivenessKeyFrameTicker()
 	return r
@@ -262,9 +269,11 @@ func (r *Room) createSubscriberOffer(subscriberID, publisherID string) (string, 
 					continue
 				}
 				for _, pkt := range packets {
-					switch pkt.(type) {
+					switch p := pkt.(type) {
 					case *rtcp.PictureLossIndication, *rtcp.FullIntraRequest:
 						r.RequestKeyFrame()
+					case *rtcp.ReceiverReport:
+						r.recordReceiverReport(subscriberID, p)
 					}
 				}
 			}
