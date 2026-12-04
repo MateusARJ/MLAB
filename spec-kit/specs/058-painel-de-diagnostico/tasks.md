@@ -208,18 +208,18 @@ Checks:
 - [x] `buildBackendEnv` com `MLAB_OPS_FILE` e `OPS_WEB_DIR`; `extraResources` com `web-ops`.
 
 ### T5814 — Bundle do painel e telas de cadastro e entrada
-[ ] T5814
+[x] T5814
 Depends On: T5808
 Allowed Paths: `apps/web/ops.html`, `apps/web/vite.ops.config.ts`, `apps/web/src/ops/**`, `apps/web/package.json`
 (scripts), `apps/web/tsconfig.json`, `turbo.json`, `.gitignore`
 Prohibited Paths: `apps/web/index.html`, `apps/web/vite.config.ts`, `apps/web/src/{pages,hooks,services}/**`,
 `apps/web/src/App.tsx`, `apps/backend/**`, `apps/desktop/**`, `packages/**`
 Checks:
-- [ ] `npm run build -w apps/web` gera `dist` e `dist-ops`; `dist-ops` com `base` relativo.
-- [ ] Cadastro (validação por campo, confirmação de senha, caminho mostrado uma vez com copiar), login e PIN contra a
+- [x] `npm run build -w apps/web` gera `dist` e `dist-ops`; `dist-ops` com `base` relativo.
+- [x] Cadastro (validação por campo, confirmação de senha, caminho mostrado uma vez com copiar), login e PIN contra a
   API; JWT só em memória.
-- [ ] `bundle.test.ts`: nenhum arquivo de `dist/` contém os marcadores do painel (RF-5811).
-- [ ] `npm run test -w apps/web` e `npm run lint` verdes.
+- [x] `bundle.test.ts`: nenhum arquivo de `dist/` contém os marcadores do painel (RF-5811).
+- [x] `npm run test -w apps/web` e `npm run lint` verdes.
 
 ### T5815 — Telas do painel
 [ ] T5815
