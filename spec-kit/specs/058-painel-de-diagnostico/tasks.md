@@ -182,16 +182,16 @@ Checks:
 - [x] Aviso fixado com o rótulo; vazio remove (RF-5832).
 
 ### T5812 — App do professor: mensagem apagada, pausa e aviso
-[ ] T5812
+[x] T5812
 Depends On: T5810
 Allowed Paths: `apps/desktop/src/renderer/hooks/useWebRTCPublisher.ts`, `apps/desktop/src/renderer/pages/Room.tsx` e
 seus testes
 Prohibited Paths: `apps/desktop/src/main/**`, demais arquivos de `apps/desktop/src/renderer/**`, `apps/backend/**`,
 `apps/web/**`, `packages/**`, `package.json`
 Checks:
-- [ ] Mensagem apagada com o texto; aviso fixado; "O chat dos alunos está pausado" sem bloquear o campo (RF-5830,
+- [x] Mensagem apagada com o texto; aviso fixado; "O chat dos alunos está pausado" sem bloquear o campo (RF-5830,
   RF-5832).
-- [ ] Nenhuma menção ao painel na saída de aluno removido (RN-5804).
+- [x] Nenhuma menção ao painel na saída de aluno removido (RN-5804).
 
 ### T5813 — App do professor: atalho, janela de cadastro e empacotamento
 [ ] T5813

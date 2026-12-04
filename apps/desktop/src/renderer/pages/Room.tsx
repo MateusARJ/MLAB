@@ -9,6 +9,7 @@ import type {
 import { useScreenCapture } from '../hooks/useScreenCapture';
 import { useLocalRecorder } from '../hooks/useLocalRecorder';
 import { useWebRTCPublisher } from '../hooks/useWebRTCPublisher';
+import { MODERATION_TEXT } from '@mlab/types';
 import { setAnnotationOverlayState } from '../media/createCursorMaskedTrack';
 import { getStoredToken } from '../services/auth';
 import { closeRoom } from '../services/room';
@@ -504,6 +505,8 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
     connectionState,
     error: publisherError,
     messages = [],
+    isStudentChatPaused = false,
+    moderatorNotice = '',
     participants = [],
     lastHandRaised,
     dismissHandToast,
@@ -2644,6 +2647,12 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
                 {/* Aba 1: Chat da Aula com Abas Separadas: Público vs Privado */}
                 {sidebarTab === 'chat' && (
                   <div style={styles.chatTabContent}>
+                    {moderatorNotice && (
+                      <div style={styles.moderatorNotice} role="note" data-testid="moderator-notice">
+                        <strong style={styles.moderatorNoticeLabel}>{MODERATION_TEXT.noticeLabel}</strong>
+                        <span>{decodeChatEntities(moderatorNotice)}</span>
+                      </div>
+                    )}
                     {chatSubTab === 'public' ? (
                       // ── ABA PÚBLICA ──────────────────────────────────
                       (() => {
@@ -2694,6 +2703,7 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
                                   const matricula = m.student_id ? `(${m.student_id})` : '';
                                   const msgId = m.message_id || m.id || `pub-${idx}`;
                                   const isPinned = m.pinned === true;
+                                  const isDeleted = m.deleted === true;
                                   const limitReached = !isPinned && pinnedPublic.length >= 3;
 
                                   return (
@@ -2712,6 +2722,7 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
                                         </span>
                                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                                           <span style={styles.publicTag}>TURMA</span>
+                                          {!isDeleted && (
                                           <button
                                             type="button"
                                             onClick={() => {
@@ -2738,9 +2749,16 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
                                           >
                                             {isPinned ? <PinFilled size={14} /> : <Pin size={14} />}
                                           </button>
+                                          )}
                                         </div>
                                       </div>
-                                      <p style={styles.messageBody}>{decodeChatEntities(m.content)}</p>
+                                      {isDeleted ? (
+                                        <p style={{ ...styles.messageBody, ...styles.deletedMessage }} data-testid="deleted-message">
+                                          {MODERATION_TEXT.deletedMessage}
+                                        </p>
+                                      ) : (
+                                        <p style={styles.messageBody}>{decodeChatEntities(m.content)}</p>
+                                      )}
                                     </div>
                                   );
                                 })
@@ -2756,6 +2774,11 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
                       <>
                         {/* Formulário exclusivo do Chat Público */}
                         <form onSubmit={handleSendPublicChat} style={styles.chatForm}>
+                          {isStudentChatPaused && (
+                            <div style={styles.moderationStatus} role="status" data-testid="student-chat-paused">
+                              {MODERATION_TEXT.chatPausedForProfessor}
+                            </div>
+                          )}
                           <div style={styles.publicIndicatorText}>
                             Enviando para: <strong>Toda a Turma (Público)</strong>
                           </div>
@@ -4719,6 +4742,34 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: 'var(--fs-caption)',
     fontWeight: '600',
     color: 'var(--accent)',
+  },
+  moderatorNotice: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '2px',
+    margin: '0 0 8px',
+    padding: '8px 10px',
+    borderRadius: '8px',
+    border: '1px solid var(--attention)',
+    background: 'var(--attention-soft)',
+    fontSize: '13px',
+    overflowWrap: 'anywhere',
+  },
+  moderatorNoticeLabel: {
+    fontSize: '11px',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+  },
+  moderationStatus: {
+    marginBottom: '8px',
+    padding: '6px 10px',
+    borderRadius: '6px',
+    background: 'var(--surface-2)',
+    fontSize: '13px',
+  },
+  deletedMessage: {
+    fontStyle: 'italic',
+    opacity: 0.7,
   },
   messageBody: {
     fontSize: 'var(--fs-body)',
