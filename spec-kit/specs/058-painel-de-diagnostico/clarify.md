@@ -1,0 +1,106 @@
+# Clarify: Painel de Diagnóstico
+
+Feature: `058-painel-de-diagnostico`
+Status: CLOSED
+
+Decisões do responsável em 2026-12-04 (perguntas do plano e aprovação da ADR 0013), mais as decisões técnicas
+registradas abaixo, levadas ao responsável no fechamento do `analyze.md`.
+
+## C-5801 — Onde o painel abre
+
+- **Opções:** (A) rota oculta no navegador; (B) atalho no app desktop; (C) os dois.
+- **Resposta aprovada:** **A**. Endereço servido pelo backend, sem link, botão ou menção em nenhuma tela.
+- **Impacto em spec:** RF-5809 a RF-5811.
+
+## C-5802 — Onde fica a credencial
+
+- **Opções:** (A) arquivo local com hash; (B) variável de ambiente; (C) embutida no build.
+- **Resposta aprovada:** **A**, argon2id, na pasta de dados do app desktop (ADR 0013 §2).
+- **Impacto em spec:** RF-5801, RNF-5802.
+
+## C-5803 — Como a credencial é criada
+
+- **Opções:** (A) rota oculta só de localhost; (B) tela escondida no desktop; (C) comando no terminal.
+- **Resposta aprovada:** **A**, reforçada pelo responsável: "o repositório é público; só quem está no app do professor
+  pode ter acesso à URL de cadastro". Resultado: atalho oculto no app do professor + token de uso único criado com a
+  chave de host + loopback. Nenhum caminho de cadastro fixo no código.
+- **Impacto em spec:** RF-5802 a RF-5805, RF-5812, RN-5802.
+
+## C-5804 — Quais salas
+
+- **Resposta aprovada:** todas as salas ativas do backend.
+- **Impacto em spec:** RF-5813.
+
+## C-5805 — O que aluno e professor veem
+
+- **Resposta aprovada (texto do responsável):**
+  - aluno removido ou banido: "Você foi removido pelo moderador da transmissão";
+  - mensagem apagada: "Mensagem apagada pelo moderador da transmissão", para todos;
+  - professor: só vê o aluno sair da lista, sem menção ao painel.
+- **Derivados (mesmo padrão):** "Você está silenciado pelo moderador da transmissão", "O chat está pausado pelo
+  moderador da transmissão", "Aviso do moderador da transmissão", "A entrada nesta transmissão está fechada no
+  momento.".
+- **Impacto em spec:** RF-5820 a RF-5832, RN-5804.
+
+## C-5806 — Duração do banimento
+
+- **Resposta aprovada:** até a sala fechar, em memória.
+- **Impacto em spec:** RF-5821, RN-5803.
+
+## C-5807 — Proteção contra tentativas
+
+- **Resposta aprovada:** bloqueio progressivo: 3 PINs errados invalidam o 1º passo; 5 falhas por IP bloqueiam por
+  15 min; sessão de 30 min; respostas iguais a página inexistente.
+- **Impacto em spec:** RF-5806 a RF-5810.
+
+## C-5808 — Funções extras
+
+- **Resposta aprovada:** banir e silenciar; controle da sala (trancar, pausar chat, aviso); métricas ao vivo; auditoria
+  e exportação.
+- **Impacto em spec:** RF-5815 a RF-5827.
+
+## C-5809 — Métricas: o que o servidor consegue medir
+
+- **Contexto:** a SFU encaminha RTP sem decodificar (AGENTS §2). FPS recebido só existe no navegador, que hoje não
+  envia estatísticas ao servidor.
+- **Decisão técnica:** o painel mostra estado da conexão, RTT, bitrate enviado, perda e jitter, lidos da SFU. FPS fica
+  fora; pedir estatísticas ao navegador seria contrato novo e outra feature.
+- **Impacto em spec:** RF-5815, §3 Não incluído.
+
+## C-5810 — Mensagens privadas
+
+- **Contexto:** o hub não guarda mensagens privadas (003, "histórico de mensagens privadas" fora de escopo).
+- **Decisão técnica:** o painel vê e apaga só mensagens públicas. Guardar privadas para o painel mudaria a regra da 003
+  e o caráter privado da conversa.
+- **Impacto em spec:** RF-5814, RF-5824, §3 Não incluído.
+
+## C-5811 — Remover × banir
+
+- **Decisão técnica:** "remover" desconecta (o aluno pode entrar de novo pelo link); "remover e banir" também impede a
+  volta. O painel oferece as duas ações e o ban por IP mostra quantos conectados compartilham o IP.
+- **Impacto em spec:** RF-5820, RF-5821, §9.
+
+## C-5812 — Atualização do painel
+
+- **Contexto:** o plano previa um WebSocket próprio do painel.
+- **Decisão técnica:** consulta HTTP a cada 2 s (sala aberta e log). Atende "ao vivo" para um único operador, sem um
+  segundo protocolo nem conexão longa exposta (Princípio VII).
+- **Impacto em spec:** RF-5816, RF-5819.
+
+## C-5813 — Atalho e janela de cadastro
+
+- **Decisão técnica:** `Ctrl+Shift+Alt+F12`, só com a janela principal do app em foco (`before-input-event`, não
+  `globalShortcut`), para não capturar a combinação no sistema todo. Janela própria, sem preload, sandbox, navegação
+  restrita à origem do backend.
+- **Impacto em spec:** RF-5805.
+
+## C-5814 — Nomes, IDs, versão
+
+- **Nomes:** "diagnóstico"/`ops` no código, arquivos, variáveis (`MLAB_OPS_FILE`) e specs (ADR 0013 §3).
+- **Faixa de IDs:** `US-580x`, `RF-58xx`, `RNF-580x`, `RN-580x`, `C-58xx`, `T58xx`.
+- **ADR:** 0013, aprovada em 2026-12-04.
+- **Impacto de versão:** **MINOR** (funcionalidade nova, adições compatíveis em contrato — `docs/versionamento.md` §2).
+
+## Resultado
+
+CLOSED — C-5801 a C-5814 respondidas; nenhuma ambiguidade em aberto.
