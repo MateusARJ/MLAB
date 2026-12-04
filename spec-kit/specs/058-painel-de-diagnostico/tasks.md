@@ -40,20 +40,20 @@ Checks:
 - [x] `golang.org/x/crypto` direta no `go.mod`, sem outra dependência nova (RNF-5807).
 
 ### T5803 — Utilitários do painel
-[ ] T5803
+[x] T5803
 Depends On: T5802
 Allowed Paths: `apps/backend/internal/ops/setup_token.go`, `limiter.go`, `clientip.go`, `useragent.go`, `logbuffer.go`,
 `audit.go` e os respectivos `*_test.go` em `apps/backend/internal/ops/`
 Prohibited Paths: `apps/backend/internal/ops/credentials.go`, `apps/backend/internal/{auth,room,signaling,webrtc,chat}/**`,
 `apps/backend/cmd/**`, `apps/web/**`, `apps/desktop/**`, `packages/**`, `package.json`
 Checks:
-- [ ] Token de cadastro: uso único, vence em 5 min, um novo invalida o anterior (RF-5802).
-- [ ] Limitador: 5 falhas em 15 min bloqueiam 15 min; 3 PINs por pré-PIN; tempo controlado por relógio injetável
+- [x] Token de cadastro: uso único, vence em 5 min, um novo invalida o anterior (RF-5802).
+- [x] Limitador: 5 falhas em 15 min bloqueiam 15 min; 3 PINs por pré-PIN; tempo controlado por relógio injetável
   (RF-5807, RF-5808).
-- [ ] `ClientIP`: `RemoteAddr` sem porta; `X-Forwarded-For` só com confiança ligada; `IsLoopback` para IPv4/IPv6.
-- [ ] `ParseUserAgent`: tabela com UAs reais de Chrome, Edge, Firefox, Safari (macOS/iOS), Opera, Samsung, Android.
-- [ ] Log buffer: anel de 2.000, `seq` crescente, `after`, uso concorrente (RF-5816).
-- [ ] Auditoria: anel de 2.000 por sala, `Drop` (RF-5817).
+- [x] `ClientIP`: `RemoteAddr` sem porta; `X-Forwarded-For` só com confiança ligada; `IsLoopback` para IPv4/IPv6.
+- [x] `ParseUserAgent`: tabela com UAs reais de Chrome, Edge, Firefox, Safari (macOS/iOS), Opera, Samsung, Android.
+- [x] Log buffer: anel de 2.000, `seq` crescente, `after`, uso concorrente (RF-5816).
+- [x] Auditoria: anel de 2.000 por sala, `Drop` (RF-5817).
 
 ### T5804 — Papel admin no JWT
 [ ] T5804
