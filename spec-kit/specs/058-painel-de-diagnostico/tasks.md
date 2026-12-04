@@ -238,7 +238,7 @@ Checks:
 - [ ] Testes de componentes das ações principais verdes.
 
 ### T5817 — Log do app do professor com os eventos da transmissão
-[ ] T5817
+[x] T5817
 Depends On: T5812
 Allowed Paths: `apps/desktop/src/main/windowLog.ts`, `apps/desktop/src/main/windowLog.test.ts`,
 `apps/desktop/src/main/main.ts`, `apps/desktop/src/main/backendManager.ts`, `apps/desktop/src/main/backendManager.test.ts`,
@@ -246,11 +246,11 @@ Allowed Paths: `apps/desktop/src/main/windowLog.ts`, `apps/desktop/src/main/wind
 Prohibited Paths: `apps/desktop/src/main/preload.ts`, `hostKey.ts`, demais arquivos de `apps/desktop/src/renderer/**`,
 `apps/backend/**`, `apps/web/**`, `packages/**`, `package.json`
 Checks:
-- [ ] `formatWindowLog` grava aviso/erro e linhas `[WebRTC Publisher]`/`[Capture]` com o prefixo `[Janela]`, ignora o
+- [x] `formatWindowLog` grava aviso/erro e linhas `[WebRTC Publisher]`/`[Capture]` com o prefixo `[Janela]`, ignora o
   resto e mascara `token=` e a chave de host (RF-5835).
-- [ ] O hook de publicação registra as mudanças de estado da conexão WebRTC e do WebSocket (RF-5835).
-- [ ] `buildBackendEnv` passa `MLAB_APP_LOG_FILE` (RF-5836).
-- [ ] `npm run test -w apps/desktop` e `npm run lint` verdes.
+- [x] O hook de publicação registra as mudanças de estado da conexão WebRTC e do WebSocket (RF-5835).
+- [x] `buildBackendEnv` passa `MLAB_APP_LOG_FILE` (RF-5836).
+- [x] `npm run test -w apps/desktop` e `npm run lint` verdes.
 
 ### T5818 — Log do app do professor na API do painel
 [x] T5818

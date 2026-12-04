@@ -19,6 +19,7 @@ import { hardenWebContents } from './navigationGuard'
 import { buildAppInfo, type AppMeta } from './appInfo'
 import { BACKEND_PORT, BackendManager, buildBackendEnv, createDefaultDeps } from './backendManager'
 import { isOpsShortcut, openOpsSetup } from './opsShortcut'
+import { attachWindowLog } from './windowLog'
 
 // Injetado pelo electron-vite no build do main (electron.vite.config.ts, 021/C-2105).
 declare const __MLAB_APP_META__: AppMeta
@@ -170,6 +171,10 @@ function createWindow(): void {
 
   // Bloqueia navegação para fora do app e novas janelas; links web vão para o navegador do sistema (002/S7)
   hardenWebContents(win.webContents, (url) => shell.openExternal(url))
+
+  // Avisos, erros e eventos de transmissão da janela vão para o mlab-main.log, que o painel de diagnóstico mostra
+  // (058/RF-5835). A chave de host e os tokens são mascarados.
+  attachWindowLog(win.webContents, logApp, [hostKey])
 
   // Cadastro do painel de diagnóstico: atalho só com esta janela em foco (058/RF-5805, C-5813).
   win.webContents.on('before-input-event', (event, input) => {
@@ -619,7 +624,8 @@ async function startBackendServer(): Promise<void> {
       logFile: join(app.getPath('userData'), 'logs', 'mlab-backend.log'),
       // Credencial do painel de diagnóstico: só hashes, na pasta de dados do app (058/RF-5801, ADR 0013 §2).
       opsFile: join(app.getPath('userData'), 'ops.json'),
-      opsWebDir
+      opsWebDir,
+      appLogFile: join(app.getPath('userData'), 'logs', 'mlab-main.log')
     })
   })
   logApp(`[Backend] Resultado da partida: ${result}`)

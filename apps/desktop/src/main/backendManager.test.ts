@@ -161,8 +161,15 @@ describe('buildBackendEnv', () => {
     })
   })
   it('passa ao backend o arquivo e o bundle do painel de diagnóstico (058/RF-5801)', () => {
-    const env = buildBackendEnv({ base: {}, webDir: '/web', parentPid: 1, opsFile: '/dados/ops.json', opsWebDir: '/web-ops' })
-    expect(env).toMatchObject({ MLAB_OPS_FILE: '/dados/ops.json', OPS_WEB_DIR: '/web-ops' })
+    const env = buildBackendEnv({
+      base: {},
+      webDir: '/web',
+      parentPid: 1,
+      opsFile: '/dados/ops.json',
+      opsWebDir: '/web-ops',
+      appLogFile: '/logs/mlab-main.log'
+    })
+    expect(env).toMatchObject({ MLAB_OPS_FILE: '/dados/ops.json', OPS_WEB_DIR: '/web-ops', MLAB_APP_LOG_FILE: '/logs/mlab-main.log' })
     const semPainel = buildBackendEnv({ base: {}, webDir: '/web', parentPid: 1 })
     expect(semPainel).not.toHaveProperty('MLAB_OPS_FILE')
     expect(semPainel).not.toHaveProperty('OPS_WEB_DIR')

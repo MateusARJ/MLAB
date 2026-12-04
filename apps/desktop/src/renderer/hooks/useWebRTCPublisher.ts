@@ -214,6 +214,8 @@ export function useWebRTCPublisher({
       };
 
       pc.oniceconnectionstatechange = () => {
+        // Vai para o log do app, que o painel de diagnóstico mostra (058/RF-5835).
+        console.info(`[WebRTC Publisher] conexão ICE: ${pc.iceConnectionState}`);
         if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
           setConnectionState('connected');
           setIsPublishing(true);
@@ -231,6 +233,7 @@ export function useWebRTCPublisher({
       };
 
       ws.onopen = () => {
+        console.info('[WebRTC Publisher] sinalização conectada');
         // Envia requisição para publicar na sala
         ws.send(
           JSON.stringify({
@@ -369,7 +372,8 @@ export function useWebRTCPublisher({
         setConnectionState('failed');
       };
 
-      ws.onclose = () => {
+      ws.onclose = (evt) => {
+        console.info(`[WebRTC Publisher] sinalização encerrada (código ${evt?.code ?? '?'})`);
         if (connectionState !== 'closed') {
           setConnectionState('closed');
           setIsPublishing(false);
