@@ -26,18 +26,18 @@ Checks:
 - [x] `RF009`: nota sobre mensagem apagada, silêncio e pausa, apontando para a 058.
 
 ### T5802 — Credencial em arquivo (argon2id)
-[ ] T5802
+[x] T5802
 Depends On: T5801
 Allowed Paths: `apps/backend/internal/ops/credentials.go`, `apps/backend/internal/ops/credentials_test.go`,
 `apps/backend/go.mod`, `apps/backend/go.sum`
 Prohibited Paths: `apps/backend/internal/{auth,room,signaling,webrtc,chat}/**`, `apps/backend/cmd/**`, `apps/web/**`,
 `apps/desktop/**`, `packages/**`, `package.json`
 Checks:
-- [ ] Salvar e carregar (RF-5801): arquivo sem texto claro do nome, senha ou PIN; `0600` fora do Windows; gravação atômica.
-- [ ] Verificação certa/errada de nome, senha e PIN; formato de hash inválido ou arquivo corrompido → erro, sem panic.
-- [ ] Novo cadastro troca o caminho (22 caracteres base64url) e incrementa `generation`.
-- [ ] Benchmark de uma verificação registrado no commit (RNF-5804).
-- [ ] `golang.org/x/crypto` direta no `go.mod`, sem outra dependência nova (RNF-5807).
+- [x] Salvar e carregar (RF-5801): arquivo sem texto claro do nome, senha ou PIN; `0600` fora do Windows; gravação atômica.
+- [x] Verificação certa/errada de nome, senha e PIN; formato de hash inválido ou arquivo corrompido → erro, sem panic.
+- [x] Novo cadastro troca o caminho (22 caracteres base64url) e incrementa `generation`.
+- [x] Benchmark de uma verificação registrado no commit (RNF-5804).
+- [x] `golang.org/x/crypto` direta no `go.mod`, sem outra dependência nova (RNF-5807).
 
 ### T5803 — Utilitários do painel
 [ ] T5803
