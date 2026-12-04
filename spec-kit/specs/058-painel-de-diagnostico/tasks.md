@@ -56,7 +56,7 @@ Checks:
 - [x] Auditoria: anel de 2.000 por sala, `Drop` (RF-5817).
 
 ### T5804 — Papel admin no JWT
-[ ] T5804
+[x] T5804
 Depends On: T5801
 Allowed Paths: `apps/backend/internal/auth/model.go`, `apps/backend/internal/auth/jwt.go`,
 `apps/backend/internal/auth/auth_test.go`, `apps/backend/internal/auth/auth_security_test.go`
@@ -64,8 +64,8 @@ Prohibited Paths: `apps/backend/internal/auth/handler.go`, `apps/backend/interna
 `apps/backend/internal/{ops,room,signaling,webrtc}/**`, `apps/backend/cmd/**`, `apps/web/**`, `apps/desktop/**`,
 `packages/**`
 Checks:
-- [ ] `RoleAdmin = "admin"`; `AdminMapClaims(generation, ttl)` com `sub`, `role`, `sid`, `iat`, `exp`.
-- [ ] Token `admin` assinado e lido por `ParseToken`; `ClaimRole` devolve `admin`.
+- [x] `RoleAdmin = "admin"`; `AdminMapClaims(generation, ttl)` com `sub`, `role`, `sid`, `iat`, `exp`.
+- [x] Token `admin` assinado e lido por `ParseToken`; `ClaimRole` devolve `admin`.
 
 ### T5805 — Hub: moderação, IP/UA, 4003 e papel no WebSocket
 [ ] T5805

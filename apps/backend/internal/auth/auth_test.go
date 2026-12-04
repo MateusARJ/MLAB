@@ -292,3 +292,33 @@ func TestSessionEndpoint_RejectsWithoutValidHostKey(t *testing.T) {
 		})
 	}
 }
+
+func TestAdminToken(t *testing.T) {
+	t.Setenv("JWT_SECRET", "super-secret-key-for-testing-12345")
+
+	claims := AdminMapClaims(3)
+	tokenStr, err := SignToken(claims)
+	if err != nil {
+		t.Fatalf("SignToken: %v", err)
+	}
+	parsed, err := ParseToken(tokenStr)
+	if err != nil {
+		t.Fatalf("ParseToken: %v", err)
+	}
+	if ClaimRole(parsed) != RoleAdmin || ClaimSub(parsed) != "ops" {
+		t.Fatalf("role/sub = %q/%q", ClaimRole(parsed), ClaimSub(parsed))
+	}
+	if ClaimSessionGeneration(parsed) != 3 {
+		t.Fatalf("sid = %d, want 3", ClaimSessionGeneration(parsed))
+	}
+	if ClaimRoomID(parsed) != "" {
+		t.Fatal("token do painel não pertence a sala nenhuma")
+	}
+	exp := time.Unix(int64(claims["exp"].(int64)), 0)
+	if d := time.Until(exp); d < 29*time.Minute || d > 30*time.Minute {
+		t.Fatalf("validade = %v, want 30 min", d)
+	}
+	if ClaimSessionGeneration(jwt.MapClaims{}) != -1 {
+		t.Fatal("sem sid deveria devolver -1")
+	}
+}
