@@ -2,6 +2,7 @@ package signaling
 
 import (
 	"errors"
+	"fmt"
 	"html"
 	"sort"
 	"strings"
@@ -497,6 +498,24 @@ func (h *Hub) chatBlocked(c *Client) bool {
 		return true
 	}
 	return false
+}
+
+// leaveDetail é o motivo da saída do participante: a ação do servidor que fechou a conexão ou, sem ela, o que o
+// readPump observou (058/RF-5839). Só na run().
+func leaveDetail(c *Client) string {
+	c.sendMu.Lock()
+	code := c.closeCode
+	c.sendMu.Unlock()
+	switch code {
+	case CloseRemovedByModerator:
+		return fmt.Sprintf("%s (código %d)", reasonRemoved, code)
+	case CloseDuplicateSession:
+		return fmt.Sprintf("%s (código %d)", reasonReplaced, code)
+	}
+	if c.leaveReason != "" {
+		return c.leaveReason
+	}
+	return reasonInterrupted
 }
 
 func (h *Hub) audit(c *Client, kind, detail string) {

@@ -299,3 +299,44 @@ func TestService_Logs(t *testing.T) {
 		t.Fatalf("logs = %s", rec.Body.String())
 	}
 }
+
+// 058/RF-5841: log dos alunos por aluno e hora, com o motivo, em CSV e JSON.
+func TestService_LogDosAlunos(t *testing.T) {
+	e := newSvcEnv(t)
+	t0 := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+	rec := func(min int, ev AuditEvent) {
+		ev.At = t0.Add(time.Duration(min) * time.Minute)
+		e.svc.audit.Record("sala", ev)
+	}
+	rec(0, AuditEvent{Kind: AuditJoin, Actor: "aluno", Name: "Bia", StudentID: "2025116TADS0002", IP: "10.0.0.2", Detail: "Chrome"})
+	rec(1, AuditEvent{Kind: AuditJoin, Actor: "aluno", Name: "Ana", StudentID: "2025116TADS0001", IP: "10.0.0.1", Detail: "Firefox"})
+	rec(2, AuditEvent{Kind: AuditConnect, Actor: "aluno", Name: "Ana", StudentID: "2025116TADS0001", IP: "10.0.0.1"})
+	rec(3, AuditEvent{Kind: AuditDisconnect, Actor: "aluno", Name: "Ana", StudentID: "2025116TADS0001", Detail: "sem resposta do navegador (provável queda de rede)"})
+	rec(4, AuditEvent{Kind: AuditRefused, Actor: "aluno", Name: "Bia", StudentID: "2025116TADS0002", Detail: "sala trancada"})
+	rec(5, AuditEvent{Kind: AuditLock, Actor: "ops"})
+	rec(6, AuditEvent{Kind: AuditKick, Actor: "ops", Name: "Ana", StudentID: "2025116tads0001"})
+	rec(7, AuditEvent{Kind: AuditConnect, Actor: "professor", Name: "Prof"})
+
+	r := e.do("GET", "/api/rooms/sala/export?kind=students&format=json", nil)
+	var rows []studentLogRow
+	if err := json.Unmarshal(r.Body.Bytes(), &rows); err != nil || r.Code != 200 {
+		t.Fatalf("JSON = %d %s", r.Code, r.Body.String())
+	}
+	got := []string{}
+	for _, x := range rows {
+		got = append(got, x.StudentID[len(x.StudentID)-1:]+":"+x.Kind)
+	}
+	if strings.Join(got, ",") != "1:join,1:connect,1:disconnect,1:kick,2:join,2:refused" {
+		t.Fatalf("ordem = %v", got)
+	}
+	if rows[2].Detail != "sem resposta do navegador (provável queda de rede)" || rows[2].Event != "saiu" {
+		t.Fatalf("saída = %+v", rows[2])
+	}
+
+	r = e.do("GET", "/api/rooms/sala/export?kind=students&format=csv", nil)
+	if r.Code != 200 || !strings.Contains(r.Body.String(), "aluno;matricula;quando;evento;motivo;ip") ||
+		!strings.Contains(r.Body.String(), "entrada recusada;sala trancada") ||
+		!strings.Contains(r.Header().Get("Content-Disposition"), `filename="students-sala-`) {
+		t.Fatalf("CSV = %d %s", r.Code, r.Body.String())
+	}
+}

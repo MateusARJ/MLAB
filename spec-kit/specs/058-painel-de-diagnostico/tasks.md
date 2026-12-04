@@ -268,7 +268,7 @@ Checks:
   `400` (RF-5838).
 
 ### T5819 — Log dos alunos: motivo da saída, recusas e exportação
-[ ] T5819
+[x] T5819
 Depends On: T5818
 Allowed Paths: `apps/backend/internal/signaling/client.go`, `apps/backend/internal/signaling/hub.go`,
 `apps/backend/internal/signaling/moderation.go`, `apps/backend/internal/signaling/*_test.go`,
@@ -277,11 +277,11 @@ Allowed Paths: `apps/backend/internal/signaling/client.go`, `apps/backend/intern
 `apps/backend/cmd/server/main.go`, `apps/backend/cmd/server/smoke_test.go`
 Prohibited Paths: `apps/backend/internal/{auth,webrtc,chat}/**`, `apps/web/**`, `apps/desktop/**`, `packages/**`
 Checks:
-- [ ] Saída com o motivo: navegador fechou (com o código), sem resposta do ping, erro de rede, 4001, 4003, sala
+- [x] Saída com o motivo: navegador fechou (com o código), sem resposta do ping, erro de rede, 4001, 4003, sala
   encerrada (RF-5839).
-- [ ] Recusas do `join` auditadas com o motivo: banido, trancada, matrícula em uso, sala cheia (RF-5840).
-- [ ] `export?kind=students` em CSV e JSON, ordenado por aluno e hora (RF-5841).
-- [ ] `go test ./...` e o smoke verdes.
+- [x] Recusas do `join` auditadas com o motivo: banido, trancada, matrícula em uso, sala cheia (RF-5840).
+- [x] `export?kind=students` em CSV e JSON, ordenado por aluno e hora (RF-5841).
+- [x] `go test ./...` e o smoke verdes.
 
 ### T5816 — Converge, validação manual e versão
 [ ] T5816

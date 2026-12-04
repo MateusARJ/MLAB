@@ -2,7 +2,10 @@ package signaling
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log"
+	"net"
 	"sync"
 	"time"
 
@@ -43,6 +46,8 @@ type Client struct {
 	ip            string // IP de quem conectou, só para o painel (058/RF-5814)
 	userAgent     string
 	connectedAt   time.Time
+	// leaveReason é o motivo do fim da leitura, gravado pelo readPump antes de avisar o hub (058/RF-5839).
+	leaveReason   string
 	handRaised    bool // indica se o aluno está com a mão levantada
 	handRaisedAt  time.Time
 	keyframeLimit keyframeLimiter // limite de request-keyframe do aluno (002/S9); só o hub acessa
@@ -102,6 +107,7 @@ func (c *Client) readPump() {
 	for {
 		_, rawMsg, err := c.conn.ReadMessage()
 		if err != nil {
+			c.leaveReason = classifyReadError(err)
 			if websocket.IsUnexpectedCloseError(err,
 				websocket.CloseGoingAway,
 				websocket.CloseAbnormalClosure,
@@ -121,6 +127,36 @@ func (c *Client) readPump() {
 			return
 		}
 	}
+}
+
+// Motivos de saída mostrados no log dos alunos (058/RF-5839).
+const (
+	reasonLeft        = "saiu da transmissão"
+	reasonNoResponse  = "sem resposta do navegador (provável queda de rede)"
+	reasonInterrupted = "conexão interrompida"
+	reasonReplaced    = "sessão substituída por outra conexão do mesmo aluno"
+	reasonRemoved     = "removido pelo moderador"
+	reasonRoomClosed  = "sala encerrada"
+)
+
+// classifyReadError traduz o fim da leitura do WebSocket no motivo da saída.
+func classifyReadError(err error) string {
+	var ce *websocket.CloseError
+	if errors.As(err, &ce) {
+		switch ce.Code {
+		case websocket.CloseNormalClosure, websocket.CloseGoingAway:
+			return fmt.Sprintf("%s (código %d)", reasonLeft, ce.Code)
+		case websocket.CloseAbnormalClosure:
+			return fmt.Sprintf("%s (código %d)", reasonInterrupted, ce.Code)
+		default:
+			return fmt.Sprintf("conexão encerrada pelo navegador (código %d)", ce.Code)
+		}
+	}
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return reasonNoResponse
+	}
+	return reasonInterrupted
 }
 
 // writePump drena o canal send e escreve no WebSocket.

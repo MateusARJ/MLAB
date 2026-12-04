@@ -5,11 +5,13 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/MateusARJ/MLAB/apps/backend/internal/auth"
+	"github.com/gorilla/websocket"
 )
 
 // Testes da moderação pelo painel de diagnóstico (058/T5805).
@@ -453,5 +455,82 @@ func TestHandler_ModeracaoSemSala(t *testing.T) {
 	}
 	if err := h.SetLocked("nao-existe", true); !errors.Is(err, ErrRoomUnavailable) {
 		t.Fatalf("sala inexistente = %v", err)
+	}
+}
+
+// 058/RF-5839: motivo da saída a partir do fim da leitura do WebSocket.
+func TestClassifyReadError(t *testing.T) {
+	cases := []struct {
+		err  error
+		want string
+	}{
+		{&websocket.CloseError{Code: websocket.CloseGoingAway}, "saiu da transmissão (código 1001)"},
+		{&websocket.CloseError{Code: websocket.CloseNormalClosure}, "saiu da transmissão (código 1000)"},
+		{&websocket.CloseError{Code: websocket.CloseAbnormalClosure}, "conexão interrompida (código 1006)"},
+		{&websocket.CloseError{Code: 4100}, "conexão encerrada pelo navegador (código 4100)"},
+		{timeoutErr{}, "sem resposta do navegador (provável queda de rede)"},
+		{errors.New("connection reset"), "conexão interrompida"},
+	}
+	for _, c := range cases {
+		if got := classifyReadError(c.err); got != c.want {
+			t.Errorf("classifyReadError(%v) = %q, want %q", c.err, got, c.want)
+		}
+	}
+}
+
+type timeoutErr struct{}
+
+func (timeoutErr) Error() string   { return "i/o timeout" }
+func (timeoutErr) Timeout() bool   { return true }
+func (timeoutErr) Temporary() bool { return true }
+
+// 058/RF-5839: a auditoria leva o motivo de cada saída.
+func TestModeracao_MotivoDasSaidas(t *testing.T) {
+	var mu sync.Mutex
+	details := map[string]string{}
+	hub := newHubWithCallbacks("sala-motivos", nil, hubCallbacks{onAudit: func(_ string, e AuditEntry) {
+		if e.Kind == "disconnect" {
+			mu.Lock()
+			details[e.Name] = e.Detail
+			mu.Unlock()
+		}
+	}})
+	saiu := modClient(hub, "a1", "2025116TADS0001", RoleAluno, "")
+	caiu := modClient(hub, "a2", "2025116TADS0002", RoleAluno, "")
+	removido := modClient(hub, "a3", "2025116TADS0003", RoleAluno, "")
+	substituido := modClient(hub, "a4", "2025116TADS0004", RoleAluno, "")
+	ficou := modClient(hub, "a5", "2025116TADS0005", RoleAluno, "")
+	for _, c := range []*Client{saiu, caiu, removido, substituido, ficou} {
+		join(t, hub, c)
+	}
+
+	saiu.leaveReason = classifyReadError(&websocket.CloseError{Code: websocket.CloseGoingAway})
+	caiu.leaveReason = classifyReadError(timeoutErr{})
+	hub.exec(func() {
+		hub.onUnregister(saiu)
+		hub.onUnregister(caiu)
+	})
+	if _, err := hub.Kick("a3"); err != nil {
+		t.Fatal(err)
+	}
+	join(t, hub, modClient(hub, "a4", "2025116TADS0004", RoleAluno, ""))
+	hub.BroadcastRoomClosed()
+	<-hub.done
+
+	mu.Lock()
+	defer mu.Unlock()
+	want := map[string]string{
+		"Aluno a1": "saiu da transmissão (código 1001)",
+		"Aluno a2": "sem resposta do navegador (provável queda de rede)",
+		"Aluno a3": "removido pelo moderador (código 4003)",
+		"Aluno a5": "sala encerrada",
+	}
+	for name, w := range want {
+		if details[name] != w {
+			t.Errorf("%s: motivo %q, want %q", name, details[name], w)
+		}
+	}
+	if details["Aluno a4"] != "sala encerrada" && !strings.Contains(details["Aluno a4"], "sessão substituída") {
+		t.Errorf("a4: motivo %q", details["Aluno a4"])
 	}
 }

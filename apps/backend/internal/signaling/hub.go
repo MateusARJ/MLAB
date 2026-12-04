@@ -333,6 +333,7 @@ func (h *Hub) onRegister(c *Client) {
 	if oldClient, exists := h.clients[c.participantID]; exists && oldClient != c {
 		log.Printf("hub[%s]: substituindo conexão anterior do participante %s (%s)", h.roomID, c.role, c.participantID)
 		oldClient.closeWithCode(CloseDuplicateSession, closeDuplicateSessionReason)
+		h.audit(oldClient, "disconnect", fmt.Sprintf("%s (código %d)", reasonReplaced, CloseDuplicateSession))
 	}
 	if key != "" {
 		h.studentsMu.Lock()
@@ -437,7 +438,7 @@ func (h *Hub) onUnregister(c *Client) {
 
 	log.Printf("hub[%s]: %s %s desconectado (total=%d)",
 		h.roomID, c.role, c.participantID, len(h.clients))
-	h.audit(c, "disconnect", "")
+	h.audit(c, "disconnect", leaveDetail(c))
 
 	// Se era o publisher, inicia o timer de reconexão (§10a).
 	if c.participantID == h.publisherID && h.status == SessionPublishing {
@@ -739,6 +740,7 @@ func (h *Hub) closeSession() {
 	h.broadcastAll(TypeRoomClosed, struct{}{})
 	for _, c := range h.clients {
 		c.close()
+		h.audit(c, "disconnect", reasonRoomClosed)
 	}
 	h.clients = make(map[string]*Client)
 	h.studentsMu.Lock()

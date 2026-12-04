@@ -486,6 +486,14 @@ func TestSmoke(t *testing.T) {
 				t.Errorf("auditoria sem %q: %s", kind, data)
 			}
 		}
+
+		// Log dos alunos com o motivo da saída e da recusa — RF-5839 a RF-5841.
+		code, data, _ = e.do(http.MethodGet, panel+"/api/rooms/"+r.ID+"/export?kind=students&format=csv", opsTok, nil, "", nil)
+		for _, want := range []string{"removido pelo moderador (código 4003)", "matrícula ou IP banidos", "entrou pelo link"} {
+			if code != http.StatusOK || !strings.Contains(string(data), want) {
+				t.Errorf("log dos alunos sem %q: %d %s", want, code, data)
+			}
+		}
 	})
 
 	t.Run("A18_professor_cai_reconnecting_e_timeout_de_30s", func(t *testing.T) {

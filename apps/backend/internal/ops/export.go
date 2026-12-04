@@ -43,8 +43,8 @@ func (s *Service) export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind, format := r.URL.Query().Get("kind"), r.URL.Query().Get("format")
-	if (kind != "presence" && kind != "chat" && kind != "audit") || (format != "csv" && format != "json") {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "use kind=presence|chat|audit e format=csv|json"})
+	if (kind != "presence" && kind != "chat" && kind != "audit" && kind != "students") || (format != "csv" && format != "json") {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "use kind=presence|chat|audit|students e format=csv|json"})
 		return
 	}
 	snap, ok := s.snapshot(w, rm.ID)
@@ -73,6 +73,13 @@ func (s *Service) export(w http.ResponseWriter, r *http.Request) {
 		header = []string{"enviada_em", "nome", "matricula", "papel", "mensagem", "fixada", "apagada"}
 		for _, x := range c {
 			lines = append(lines, []string{x.SentAt, x.Name, x.StudentID, x.Role, x.Content, yesNo(x.Pinned), yesNo(x.Deleted)})
+		}
+	case "students":
+		st := buildStudentLog(events)
+		rows = st
+		header = []string{"aluno", "matricula", "quando", "evento", "motivo", "ip"}
+		for _, x := range st {
+			lines = append(lines, []string{x.Name, x.StudentID, x.At, x.Event, x.Detail, x.IP})
 		}
 	case "audit":
 		rows = events
@@ -121,6 +128,53 @@ func csvSafe(c string) string {
 		return "'" + c
 	}
 	return c
+}
+
+// studentLogRow é uma linha do log dos alunos (RF-5841).
+type studentLogRow struct {
+	Name      string `json:"name"`
+	StudentID string `json:"student_id"`
+	At        string `json:"at"`
+	Kind      string `json:"kind"`
+	Event     string `json:"event"`
+	Detail    string `json:"detail"`
+	IP        string `json:"ip"`
+}
+
+var studentEventLabels = map[string]string{
+	AuditJoin:       "entrou pelo link",
+	AuditConnect:    "conectou",
+	AuditDisconnect: "saiu",
+	AuditRefused:    "entrada recusada",
+	AuditKick:       "removido pelo moderador",
+	AuditBan:        "banido pelo moderador",
+	AuditUnban:      "banimento desfeito",
+	AuditMute:       "silenciado pelo moderador",
+	AuditUnmute:     "silêncio desfeito",
+	AuditDelete:     "mensagem apagada pelo moderador",
+}
+
+// buildStudentLog filtra da auditoria os eventos de cada aluno e as ações do painel sobre ele, ordenados por aluno
+// (matrícula) e hora (RF-5841). O join leva o navegador no detalhe; os demais, o motivo.
+func buildStudentLog(events []AuditEvent) []studentLogRow {
+	out := []studentLogRow{}
+	for _, e := range events {
+		label, ok := studentEventLabels[e.Kind]
+		if !ok || e.StudentID == "" || (e.Actor != "aluno" && e.Actor != "ops") {
+			continue
+		}
+		out = append(out, studentLogRow{
+			Name: e.Name, StudentID: strings.ToUpper(e.StudentID), At: fmtTime(e.At),
+			Kind: e.Kind, Event: label, Detail: e.Detail, IP: e.IP,
+		})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].StudentID != out[j].StudentID {
+			return out[i].StudentID < out[j].StudentID
+		}
+		return out[i].At < out[j].At
+	})
+	return out
 }
 
 func yesNo(b bool) string {

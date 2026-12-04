@@ -44,8 +44,9 @@ const (
 // ModerationFunc informa ao join se a matrícula ou o IP estão banidos e se a sala está trancada (058).
 type ModerationFunc func(roomID, studentID, ip string) (banned, locked bool)
 
-// JoinAuditFunc recebe cada entrada aceita, para a auditoria do painel (058/RF-5817).
-type JoinAuditFunc func(roomID, name, studentID, ip, userAgent string)
+// JoinAuditFunc recebe cada entrada aceita (kind "join") ou recusada (kind "refused", com o motivo em detail), para a
+// auditoria do painel (058/RF-5817, RF-5840).
+type JoinAuditFunc func(roomID, kind, name, studentID, ip, userAgent, detail string)
 
 // Handler agrupa os endpoints HTTP do módulo room.
 type Handler struct {
@@ -127,6 +128,12 @@ func (h *Handler) SetJoinAudit(fn JoinAuditFunc) {
 // SetClientIP define como obter o IP de quem faz o join (058/RF-5814). Sem ele, vale o host do RemoteAddr.
 func (h *Handler) SetClientIP(fn func(r *http.Request) string) {
 	h.clientIP = fn
+}
+
+func (h *Handler) auditJoin(r *http.Request, roomID, kind string, req JoinRequest, ip, detail string) {
+	if h.joinAudit != nil {
+		h.joinAudit(roomID, kind, req.Name, req.StudentID, ip, r.UserAgent(), detail)
+	}
 }
 
 func (h *Handler) resolveClientIP(r *http.Request) string {
@@ -468,10 +475,12 @@ func (h *Handler) handleJoin(w http.ResponseWriter, r *http.Request, identifier 
 	if h.moderation != nil {
 		banned, locked := h.moderation(room.ID, req.StudentID, ip)
 		if banned {
+			h.auditJoin(r, room.ID, "refused", req, ip, "matrícula ou IP banidos")
 			writeError(w, http.StatusForbidden, errRemovedByModerator)
 			return
 		}
 		if locked {
+			h.auditJoin(r, room.ID, "refused", req, ip, "sala trancada")
 			writeError(w, http.StatusForbidden, errRoomLocked)
 			return
 		}
@@ -480,6 +489,7 @@ func (h *Handler) handleJoin(w http.ResponseWriter, r *http.Request, identifier 
 	// Sessão única (RN-04, ADR 0010): a matrícula com WebSocket ativo na sala recusa a nova
 	// entrada, antes da regra de sala cheia (027/RF-2701, RF-2702).
 	if h.studentConnected != nil && h.studentConnected(room.ID, req.StudentID) {
+		h.auditJoin(r, room.ID, "refused", req, ip, "matrícula já conectada")
 		writeError(w, http.StatusConflict, errStudentIDInUse)
 		return
 	}
@@ -498,6 +508,7 @@ func (h *Handler) handleJoin(w http.ResponseWriter, r *http.Request, identifier 
 			return
 		}
 		if !rejoining {
+			h.auditJoin(r, room.ID, "refused", req, ip, "sala cheia")
 			writeError(w, http.StatusTooManyRequests, "sala cheia")
 			return
 		}
@@ -517,9 +528,7 @@ func (h *Handler) handleJoin(w http.ResponseWriter, r *http.Request, identifier 
 		return
 	}
 
-	if h.joinAudit != nil {
-		h.joinAudit(room.ID, req.Name, req.StudentID, ip, r.UserAgent())
-	}
+	h.auditJoin(r, room.ID, "join", req, ip, "")
 
 	// 2. Gera JWT do aluno com o ID canônico da sala (room.ID)
 	claims := auth.StudentMapClaims(participantID, req.Name, req.StudentID, room.ID)

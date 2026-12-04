@@ -954,7 +954,12 @@ func TestJoinModeracao(t *testing.T) {
 	handler.SetClientIP(func(r *http.Request) string { return "10.1.2.3" })
 	type entrada struct{ room, name, sid, ip, ua string }
 	var audits []entrada
-	handler.SetJoinAudit(func(roomID, name, studentID, ip, ua string) {
+	var refused []string
+	handler.SetJoinAudit(func(roomID, kind, name, studentID, ip, ua, detail string) {
+		if kind == "refused" {
+			refused = append(refused, detail)
+			return
+		}
 		audits = append(audits, entrada{roomID, name, studentID, ip, ua})
 	})
 
@@ -988,7 +993,11 @@ func TestJoinModeracao(t *testing.T) {
 		t.Fatalf("sem moderação vale o 409 da matrícula em uso, veio %d", rec.Code)
 	}
 	if n, _ := store.CountParticipants(context.Background(), "sala-058"); n != 0 || len(audits) != 0 {
-		t.Fatalf("recusas não registram participante nem auditoria (count %d, audits %d)", n, len(audits))
+		t.Fatalf("recusas não registram participante nem entrada (count %d, audits %d)", n, len(audits))
+	}
+	// 058/RF-5840: as recusas entram na auditoria com o motivo.
+	if strings.Join(refused, "|") != "matrícula ou IP banidos|sala trancada|matrícula já conectada" {
+		t.Fatalf("recusas auditadas = %v", refused)
 	}
 
 	handler.SetStudentConnectedChecker(func(string, string) bool { return false })

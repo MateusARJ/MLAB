@@ -176,8 +176,11 @@ func newServer(cfg serverConfig) (http.Handler, error) {
 		// Log do app do professor, com os eventos da transmissão, mostrado ao lado do log do backend (058/RF-5836).
 		opsService.SetAppLogFile(os.Getenv("MLAB_APP_LOG_FILE"))
 		audit := opsService.Audit()
-		roomHandler.SetJoinAudit(func(roomID, name, studentID, ip, userAgent string) {
-			audit.Record(roomID, ops.AuditEvent{Kind: ops.AuditJoin, Actor: "aluno", Name: name, StudentID: studentID, IP: ip, Detail: userAgent})
+		roomHandler.SetJoinAudit(func(roomID, kind, name, studentID, ip, userAgent, detail string) {
+			if kind == ops.AuditJoin {
+				detail = userAgent
+			}
+			audit.Record(roomID, ops.AuditEvent{Kind: kind, Actor: "aluno", Name: name, StudentID: studentID, IP: ip, Detail: detail})
 		})
 		sigHandler.SetAuditListener(func(roomID string, e signaling.AuditEntry) {
 			audit.Record(roomID, ops.AuditEvent{Kind: e.Kind, Actor: e.Actor, Name: e.Name, StudentID: e.StudentID, IP: e.IP, Detail: e.Detail})
