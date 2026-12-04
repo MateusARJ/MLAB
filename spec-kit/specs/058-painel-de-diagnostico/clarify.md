@@ -111,6 +111,26 @@ registradas abaixo, levadas ao responsável no fechamento do `analyze.md`.
   novo, como no pedido.
 - **Impacto em spec:** US-5802, RF-5834, spec §8.
 
+## C-5816 — Log da transmissão do lado do professor
+
+- **Pedido do responsável (2026-12-04):** "o painel tem o log da transmissão e do backend? preciso que o moderador
+  tenha acesso".
+- **Contexto:** o painel já mostra o log do backend (sinalização, SFU, ações do painel) e a auditoria por sala. Os
+  eventos da transmissão do lado do professor (conexão WebRTC, captura, erros) ficam só no console da janela; o
+  `mlab-main.log` registra só o processo principal.
+- **Opções:** (A) app + transmissão; (B) só o `mlab-main.log` atual; (C) só o backend.
+- **Resposta aprovada:** **A**. O app grava os avisos, erros e eventos de transmissão da janela no `mlab-main.log`,
+  com tokens mascarados, e o painel mostra esse arquivo ao lado do log do backend.
+- **Impacto em spec:** RF-5835 a RF-5837.
+
+## C-5817 — Exportar o log
+
+- **Pedido do responsável (2026-12-04):** "deve ser possível exportar o log também (baixar ele na máquina)".
+- **Decisão:** botão "Baixar log" no painel, para a fonte selecionada (backend ou app do professor), gerando um
+  `.txt` em UTF-8 com as linhas que o painel tem naquele momento (até 2.000 do backend; até 2.000 linhas / 1 MiB do
+  app). O log não depende de sala, então não entra na exportação por sala.
+- **Impacto em spec:** RF-5838, US-5806.
+
 ## Resultado
 
-CLOSED — C-5801 a C-5815 respondidas; nenhuma ambiguidade em aberto.
+CLOSED — C-5801 a C-5817 respondidas; nenhuma ambiguidade em aberto.

@@ -5,8 +5,8 @@ Status: APPROVED
 
 ## Completude
 
-- [x] Cada requisito (RF-5801 a RF-5834, RNF-5801 a RNF-5807, RN-5801 a RN-5804) tem task (ver `analyze.md` §2).
-- [x] Ambiguidades fechadas (C-5801 a C-5815), incluindo as decisões técnicas sobre FPS, mensagens privadas, renovação da sessão, remover ×
+- [x] Cada requisito (RF-5801 a RF-5838, RNF-5801 a RNF-5807, RN-5801 a RN-5804) tem task (ver `analyze.md` §2).
+- [x] Ambiguidades fechadas (C-5801 a C-5817), incluindo as decisões técnicas sobre FPS, mensagens privadas, renovação da sessão, remover ×
   banir, polling e atalho.
 - [x] Evidência registrada: leitura de `signaling/{hub,client,handler}.go`, `room/{handler,store,model}.go`,
   `auth/{jwt,model}.go`, `webrtc/{room,sfu}.go`, `cmd/server/main.go`, `apps/desktop/src/main/{main,backendManager}.ts`,

@@ -70,6 +70,15 @@ qualquer outro caminho/recusa ──► fallback (spaHandler ou redirecionamento
     liga callbacks (auditoria, moderação, IP); embrulha o handler de `/` (SPA ou Vite) com `opsHandler.Wrap`;
     `SetRoomClosedListener` também chama `audit.Drop`.
 
+### Log do app do professor (C-5816)
+
+- `apps/desktop/src/main/windowLog.ts`: `formatWindowLog(level, message)` puro (filtra aviso/erro e prefixos de
+  transmissão, mascara `token=` e a chave de host) e o registro no `console-message` da janela principal, gravando
+  pelo `logApp` do `main.ts`. `MLAB_APP_LOG_FILE` aponta para `userData/logs/mlab-main.log` no `buildBackendEnv`.
+- `useWebRTCPublisher.ts`: `console.info` com `[WebRTC Publisher]` nas mudanças de estado da conexão e do WebSocket.
+- `internal/ops/applog.go`: lê o fim do arquivo (até 1 MiB) e devolve as últimas 2.000 linhas numeradas;
+  `service.go` escolhe a fonte por `source`.
+
 ### Desktop (`apps/desktop`)
 
 15. `src/main/opsShortcut.ts`: `isOpsShortcut(input)` puro + `openOpsSetup({port, hostKey})` (fetch do token no main,
@@ -162,6 +171,7 @@ qualquer outro caminho/recusa ──► fallback (spaHandler ou redirecionamento
 - `apps/backend/internal/webrtc/room.go`, `sfu.go`, `stats.go` (novo), `apps/backend/internal/webrtc/*_test.go`
 - `apps/backend/cmd/server/main.go`, `apps/backend/cmd/server/*_test.go`, `scripts/smoke-report.js`
 - `apps/backend/go.mod`, `apps/backend/go.sum`
+- `apps/desktop/src/main/windowLog.ts` (novo), `windowLog.test.ts` (novo)
 - `apps/desktop/src/main/opsShortcut.ts` (novo), `opsShortcut.test.ts` (novo), `main.ts`, `backendManager.ts`,
   `backendManager.test.ts`, `apps/desktop/package.json` (só `extraResources`, e versão na T5816)
 - `apps/desktop/src/renderer/hooks/useWebRTCPublisher.ts`, `apps/desktop/src/renderer/pages/Room.tsx` e seus testes
@@ -224,3 +234,5 @@ qualquer outro caminho/recusa ──► fallback (spaHandler ou redirecionamento
 | 2026-12-04 | Sem FPS; só mensagens públicas; remover × banir; polling; atalho em foco | C-5809 a C-5813 |
 | 2026-12-04 | Nomes `ops`; IDs `58xx`; versão MINOR | C-5814 |
 | 2026-12-04 | Renovação da sessão com alerta a 5 min, credencial pedida de novo | C-5815 |
+| 2026-12-04 | Log do app do professor com os eventos da transmissão no painel | C-5816 |
+| 2026-12-04 | Baixar o log (backend ou app) em .txt | C-5817 |

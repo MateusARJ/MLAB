@@ -114,7 +114,8 @@ aviso.
 
 ### US-5806 — Exportar a aula
 
-Como responsável, quero baixar a presença, o chat e a auditoria da sala em CSV ou JSON enquanto a sala estiver ativa.
+Como responsável, quero baixar a presença, o chat e a auditoria da sala em CSV ou JSON enquanto a sala estiver ativa,
+e baixar o log do backend ou do app do professor em texto.
 
 ## 6. Requisitos Funcionais
 
@@ -173,6 +174,20 @@ Como responsável, quero baixar a presença, o chat e a auditoria da sala em CSV
   `PeerConnection` → métricas vazias.
 - RF-5816: o backend guarda em memória as últimas 2.000 linhas do log. `GET /<painel>/api/logs?after=<seq>` devolve as
   linhas com número maior que `seq`.
+- RF-5835: o app do professor grava no `mlab-main.log` (pasta de dados, `logs/`), além do que já grava, as mensagens
+  da janela principal de nível aviso ou erro e as de transmissão (prefixos `[WebRTC Publisher]` e `[Capture]`), com
+  o prefixo `[Janela]`. Qualquer `token=<valor>` e o valor da chave de host são mascarados antes de gravar. O hook de
+  publicação registra as mudanças de estado da conexão WebRTC e do WebSocket de sinalização.
+- RF-5836: o backend lê o log do app do professor no arquivo indicado por `MLAB_APP_LOG_FILE`.
+  `GET /<painel>/api/logs?source=app&after=<seq>` devolve as últimas 2.000 linhas (lidas do fim do arquivo, no máximo
+  1 MiB), numeradas pela posição no arquivo; `source=backend` (padrão) mantém o RF-5816. Sem a variável ou sem o
+  arquivo, a lista vem vazia.
+- RF-5837: o painel mostra o log com a seletora "Backend | App do professor", o mesmo filtro por texto e a mesma
+  atualização a cada 2 s.
+- RF-5838: o painel baixa o log escolhido (backend ou app do professor) para a máquina do operador:
+  `GET /<painel>/api/logs/export?source=backend|app` devolve todas as linhas guardadas (backend) ou lidas (app) em texto
+  UTF-8, uma por linha, com `Content-Disposition: attachment; filename="log-<source>-<AAAAMMDD-HHMM>.txt"`. Sem
+  linhas, o arquivo vem vazio.
 - RF-5817: auditoria em memória por sala (até 2.000 eventos, descartada quando a sala fecha): entrada (join), conexão
   e desconexão do WebSocket, recusa por ban ou tranca, e cada ação do painel, com data/hora, IP e alvo.
   `GET /<painel>/api/rooms/{roomId}/audit` a devolve.
@@ -304,4 +319,4 @@ Como responsável, quero baixar a presença, o chat e a auditoria da sala em CSV
 
 ## 12. Perguntas que bloqueiam a implementação
 
-- [x] Nenhuma. Respondidas em `clarify.md` (C-5801 a C-5815).
+- [x] Nenhuma. Respondidas em `clarify.md` (C-5801 a C-5817).

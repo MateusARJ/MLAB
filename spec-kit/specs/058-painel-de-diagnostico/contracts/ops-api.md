@@ -110,9 +110,20 @@ Header `Authorization: Bearer <JWT admin>` com `sid` igual à geração atual. S
 
 `{"events": [{"at": "...", "kind": "join|connect|disconnect|refused|kick|ban|unban|mute|unmute|delete|lock|unlock|pause|resume|notice", "actor": "aluno|professor|ops", "name": "...", "student_id": "...", "ip": "...", "detail": "..."}]}`
 
-### GET /\<painel\>/api/logs?after=\<seq\>
+### GET /\<painel\>/api/logs?source=backend|app&after=\<seq\>
 
-`{"lines": [{"seq": 101, "text": "..."}], "last": 101}`. Até 2.000 linhas guardadas; `after` ausente = todas.
+`{"lines": [{"seq": 101, "text": "..."}], "last": 101}`. Até 2.000 linhas; `after` ausente = todas.
+
+- `source=backend` (padrão): log do backend em memória (RF-5816).
+- `source=app`: fim do `mlab-main.log` do app do professor (`MLAB_APP_LOG_FILE`), até 1 MiB; `seq` = número da
+  linha no arquivo. Sem o arquivo: `{"lines": [], "last": 0}` (RF-5836).
+- Outro valor de `source`: `400`.
+
+### GET /\<painel\>/api/logs/export?source=backend|app
+
+`200` com `Content-Type: text/plain; charset=utf-8` e
+`Content-Disposition: attachment; filename="log-<source>-<AAAAMMDD-HHMM>.txt"`: as linhas da fonte, uma por linha
+(`\n`). Fonte sem linhas: corpo vazio. `source` inválido: `400` (RF-5838).
 
 ### GET /\<painel\>/api/rooms/{roomId}/export?kind=presence|chat|audit&format=csv|json
 

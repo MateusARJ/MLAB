@@ -20,6 +20,9 @@ Nenhuma bloqueante.
 - O nome da feature e da ADR usa "diagnóstico" em vez de "moderação" (plano aprovado: nomes neutros).
 - RF-5834 (renovação, C-5815) entrou depois da T5801; não muda rota nem contrato de sinalização, só a nota de
   renovação no `ops-api.md`, e cai nas tasks ainda pendentes (T5808, T5815). A T5801 não precisa ser refeita.
+- RF-5835 a RF-5837 (log do app do professor, C-5816) entraram depois da T5812; viram as tasks novas T5817 e T5818, e a
+  T5815 (ainda pendente) ganha a seletora. A rota de logs muda só por adição (`source`); nada concluído é refeito.
+- RF-5838 (baixar o log, C-5817) é rota nova do painel; cai nas tasks pendentes T5818 e T5815.
 
 ## 2. Cobertura
 
@@ -46,6 +49,10 @@ Nenhuma bloqueante.
 | RF-5830, RF-5832 | T5811, T5812 |
 | RF-5833 | T5805, T5808 |
 | RF-5834 | T5808 (login e PIN com sessão ativa), T5815 |
+| RF-5835 | T5817 |
+| RF-5836 | T5817 (variável), T5818 |
+| RF-5837 | T5815 |
+| RF-5838 | T5818, T5815 |
 | RNF-5801, RNF-5802 | T5808, T5813 |
 | RNF-5803 | T5805 |
 | RNF-5804 | T5802 |

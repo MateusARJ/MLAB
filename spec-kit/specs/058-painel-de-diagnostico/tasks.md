@@ -223,7 +223,7 @@ Checks:
 
 ### T5815 — Telas do painel
 [ ] T5815
-Depends On: T5809, T5814
+Depends On: T5809, T5814, T5818
 Allowed Paths: `apps/web/src/ops/**`
 Prohibited Paths: tudo fora de `apps/web/src/ops/**`
 Checks:
@@ -231,13 +231,44 @@ Checks:
   compartilham o IP).
 - [ ] Chat público com apagar; trancar, pausar, aviso; log com filtro; auditoria; exportação.
 - [ ] Polling de 2 s só com a aba visível; sessão vencida volta ao login (RF-5819).
+- [ ] Log com a seletora "Backend | App do professor" e filtro por texto (RF-5837).
+- [ ] Botão "Baixar log" da fonte selecionada (RF-5838).
 - [ ] Tempo restante e "Renovar sessão" no cabeçalho; alerta a 5 min (adiado para 1 min ao fechar) com nome, senha e
   PIN; JWT trocado sem perder a sala aberta, filtros nem o log; erro mantém a sessão atual (RF-5834).
 - [ ] Testes de componentes das ações principais verdes.
 
+### T5817 — Log do app do professor com os eventos da transmissão
+[ ] T5817
+Depends On: T5812
+Allowed Paths: `apps/desktop/src/main/windowLog.ts`, `apps/desktop/src/main/windowLog.test.ts`,
+`apps/desktop/src/main/main.ts`, `apps/desktop/src/main/backendManager.ts`, `apps/desktop/src/main/backendManager.test.ts`,
+`apps/desktop/src/renderer/hooks/useWebRTCPublisher.ts`
+Prohibited Paths: `apps/desktop/src/main/preload.ts`, `hostKey.ts`, demais arquivos de `apps/desktop/src/renderer/**`,
+`apps/backend/**`, `apps/web/**`, `packages/**`, `package.json`
+Checks:
+- [ ] `formatWindowLog` grava aviso/erro e linhas `[WebRTC Publisher]`/`[Capture]` com o prefixo `[Janela]`, ignora o
+  resto e mascara `token=` e a chave de host (RF-5835).
+- [ ] O hook de publicação registra as mudanças de estado da conexão WebRTC e do WebSocket (RF-5835).
+- [ ] `buildBackendEnv` passa `MLAB_APP_LOG_FILE` (RF-5836).
+- [ ] `npm run test -w apps/desktop` e `npm run lint` verdes.
+
+### T5818 — Log do app do professor na API do painel
+[ ] T5818
+Depends On: T5809
+Allowed Paths: `apps/backend/internal/ops/applog.go`, `apps/backend/internal/ops/applog_test.go`,
+`apps/backend/internal/ops/service.go`, `apps/backend/internal/ops/service_test.go`, `apps/backend/cmd/server/main.go`
+Prohibited Paths: `apps/backend/internal/{auth,room,signaling,webrtc,chat}/**`, `apps/web/**`, `apps/desktop/**`,
+`packages/**`
+Checks:
+- [ ] Lê no máximo 1 MiB do fim do arquivo e devolve as últimas 2.000 linhas com o número da linha (RF-5836).
+- [ ] `source=app` sem arquivo → lista vazia; `source` inválido → `400`; `source=backend` igual ao RF-5816.
+- [ ] `main.go` passa o caminho de `MLAB_APP_LOG_FILE` ao serviço.
+- [ ] `GET /api/logs/export?source=backend|app` baixa o log em `.txt` com o nome do contrato; `source` inválido →
+  `400` (RF-5838).
+
 ### T5816 — Converge, validação manual e versão
 [ ] T5816
-Depends On: T5811, T5812, T5813, T5815
+Depends On: T5811, T5812, T5813, T5815, T5817, T5818
 Allowed Paths: `spec-kit/specs/058-painel-de-diagnostico/**`, `package.json`, `package-lock.json`,
 `apps/*/package.json`, `packages/*/package.json`
 Prohibited Paths: `apps/**/src/**`, `apps/backend/internal/**`, `apps/backend/cmd/**`, `packages/**/src/**`, `.github/**`
