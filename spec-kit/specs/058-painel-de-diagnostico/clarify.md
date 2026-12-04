@@ -101,6 +101,16 @@ registradas abaixo, levadas ao responsável no fechamento do `analyze.md`.
 - **ADR:** 0013, aprovada em 2026-12-04.
 - **Impacto de versão:** **MINOR** (funcionalidade nova, adições compatíveis em contrato — `docs/versionamento.md` §2).
 
+## C-5815 — Renovar a sessão antes de vencer
+
+- **Pedido do responsável (2026-12-04):** "o moderador pode fazer login novamente antes do tempo acabar; deve ser
+  exibido um alerta de que o tempo está acabando e de que ele pode recolocar as credenciais".
+- **Decisão:** alerta quando faltam 5 min, sem bloquear o painel, com nome, senha e PIN; botão "Renovar sessão" no
+  cabeçalho a qualquer momento; sem rota nova (mesmo login e PIN, mesmo bloqueio); o JWT novo substitui o antigo na
+  memória da aba. Fechar o alerta adia para 1 min antes. Não há renovação silenciosa: a credencial é sempre pedida de
+  novo, como no pedido.
+- **Impacto em spec:** US-5802, RF-5834, spec §8.
+
 ## Resultado
 
-CLOSED — C-5801 a C-5814 respondidas; nenhuma ambiguidade em aberto.
+CLOSED — C-5801 a C-5815 respondidas; nenhuma ambiguidade em aberto.

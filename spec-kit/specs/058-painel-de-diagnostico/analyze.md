@@ -18,6 +18,8 @@ Nenhuma bloqueante.
 - As ADRs 0005 e 0006 seguem válidas fora das exceções da 0013; a T5801 põe nota nelas.
 - A 001 (`signaling.md`) lista os close codes `4001`/`4002`; o `4003` é adição (T5801).
 - O nome da feature e da ADR usa "diagnóstico" em vez de "moderação" (plano aprovado: nomes neutros).
+- RF-5834 (renovação, C-5815) entrou depois da T5801; não muda rota nem contrato de sinalização, só a nota de
+  renovação no `ops-api.md`, e cai nas tasks ainda pendentes (T5808, T5815). A T5801 não precisa ser refeita.
 
 ## 2. Cobertura
 
@@ -43,6 +45,7 @@ Nenhuma bloqueante.
 | RF-5829, RF-5831 | T5811 |
 | RF-5830, RF-5832 | T5811, T5812 |
 | RF-5833 | T5805, T5808 |
+| RF-5834 | T5808 (login e PIN com sessão ativa), T5815 |
 | RNF-5801, RNF-5802 | T5808, T5813 |
 | RNF-5803 | T5805 |
 | RNF-5804 | T5802 |

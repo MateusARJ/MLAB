@@ -82,6 +82,11 @@ Como responsável, quero entrar com nome e senha e, depois, com o PIN de 4 dígi
 - Quando informo o PIN correto, então vejo o painel.
 - Dado que erro o PIN 3 vezes, então volto ao primeiro passo.
 - Dado que um IP errou 5 vezes, então ele fica bloqueado por 15 minutos, com a mesma mensagem genérica de erro.
+- Dado que faltam 5 minutos para a sessão acabar, então vejo um alerta com o tempo restante e posso informar de novo
+  nome, senha e PIN ali mesmo, sem sair da tela; a sessão volta a valer 30 minutos e nada do que eu estava vendo se
+  perde.
+- Dado que quero renovar antes do alerta, então o cabeçalho mostra o tempo restante e um botão "Renovar sessão".
+- Dado que o tempo acaba sem renovação, então volto à tela de entrada.
 
 ### US-5803 — Acompanhar as salas
 
@@ -138,6 +143,12 @@ Como responsável, quero baixar a presença, o chat e a auditoria da sala em CSV
   30 min. Erro → `401` com a mesma mensagem. O 3º PIN errado do mesmo token de pré-PIN o invalida.
 - RF-5808: 5 falhas (login ou PIN) do mesmo IP em 15 min bloqueiam esse IP por 15 min: login e PIN respondem `429`
   com `{"error": "Acesso negado."}`, mesmo com dados corretos. Comparações em tempo constante.
+- RF-5834: renovação da sessão. O painel mostra no cabeçalho o tempo restante da sessão e o botão "Renovar sessão".
+  Quando faltam 5 min, mostra um alerta que não bloqueia o painel: "Sua sessão termina em M:SS. Informe suas
+  credenciais para continuar." com os campos de nome e senha e, depois, o PIN. A renovação usa as mesmas rotas de
+  login e PIN (RF-5806, RF-5807), com o mesmo bloqueio (RF-5808); o JWT novo substitui o anterior na memória da aba,
+  sem recarregar a página nem perder o estado da tela. Fechar o alerta adia o aviso até faltar 1 min. Erro na
+  renovação mantém a sessão atual até o fim do prazo. Sem renovação, ao vencer, a tela volta ao login.
 - RF-5809: toda rota `/<painel>/api/*` (exceto login e PIN) exige `Authorization: Bearer <JWT admin>`. Token ausente,
   inválido, vencido ou de outro papel → fallback (RF-5810).
 
@@ -245,6 +256,9 @@ Como responsável, quero baixar a presença, o chat e a auditoria da sala em CSV
 | 3º PIN errado | pin | `401`; pré-PIN invalidado (RF-5807) |
 | 5 falhas do IP em 15 min | login/pin | `429` "Acesso negado." por 15 min (RF-5808) |
 | JWT ausente/inválido/outro papel | API do painel | fallback (RF-5809) |
+| faltam 5 min da sessão | painel | alerta com o tempo e o formulário de renovação (RF-5834) |
+| renovação com erro | login/pin | sessão atual segue até vencer; conta para o bloqueio (RF-5834, RF-5808) |
+| sessão vencida | painel | volta à tela de entrada (RF-5834) |
 | matrícula ou IP banido | `join` | `403` mensagem de remoção (RF-5822) |
 | sala trancada | `join` | `403` mensagem de entrada fechada (RF-5825) |
 | sala trancada, aluno reconectando com o próprio token | WS | entra (RF-5825) |
@@ -290,4 +304,4 @@ Como responsável, quero baixar a presença, o chat e a auditoria da sala em CSV
 
 ## 12. Perguntas que bloqueiam a implementação
 
-- [x] Nenhuma. Respondidas em `clarify.md` (C-5801 a C-5814).
+- [x] Nenhuma. Respondidas em `clarify.md` (C-5801 a C-5815).

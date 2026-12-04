@@ -68,6 +68,11 @@ Toda recusa marcada como **fallback** é respondida pelo mesmo handler que trata
 - **Response 401:** `{"error": "Acesso negado."}`. O 3º erro do mesmo `pre_token` o invalida.
 - **Response 429:** como no login.
 
+### Renovação (RF-5834)
+
+Login e PIN também servem para renovar: com uma sessão ainda válida, o painel chama as mesmas duas rotas e troca o JWT
+na memória pelo novo. Não há rota de renovação sem credencial. As falhas contam para o bloqueio por IP.
+
 ## Rotas autenticadas
 
 Header `Authorization: Bearer <JWT admin>` com `sid` igual à geração atual. Senão: fallback. Sala inexistente ou fechada:

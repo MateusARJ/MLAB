@@ -128,6 +128,7 @@ Checks:
 - [ ] Páginas e `api/setup` sob `/<token>/` com as condições do contrato; validação por campo; token consumido
   (RF-5803, RF-5804).
 - [ ] Login → pré-PIN; PIN → JWT `admin` com `sid`; 3º PIN invalida; 5 falhas por IP → `429` (RF-5806 a RF-5808).
+- [ ] Login e PIN funcionam com uma sessão ainda válida e devolvem um JWT novo (renovação, RF-5834).
 - [ ] Recadastro invalida JWT antigo (`sid`) e o caminho antigo vira fallback.
 - [ ] Fallback byte a byte (status, headers, corpo) para GET/POST em: caminho errado, token inválido/vencido/usado,
   sessão ausente/inválida/de professor/de aluno, chave de host inválida, sem `MLAB_OPS_FILE` (RF-5809, RF-5810).
@@ -229,6 +230,8 @@ Checks:
   compartilham o IP).
 - [ ] Chat público com apagar; trancar, pausar, aviso; log com filtro; auditoria; exportação.
 - [ ] Polling de 2 s só com a aba visível; sessão vencida volta ao login (RF-5819).
+- [ ] Tempo restante e "Renovar sessão" no cabeçalho; alerta a 5 min (adiado para 1 min ao fechar) com nome, senha e
+  PIN; JWT trocado sem perder a sala aberta, filtros nem o log; erro mantém a sessão atual (RF-5834).
 - [ ] Testes de componentes das ações principais verdes.
 
 ### T5816 — Converge, validação manual e versão

@@ -97,7 +97,8 @@ qualquer outro caminho/recusa ──► fallback (spaHandler ou redirecionamento
 23. Telas: cadastro (nome, senha, confirmação, PIN → mostra o caminho com "copiar"); login; PIN; painel com salas,
     tabela de participantes (IP, navegador, sistema, tempo, métricas, ações com confirmação), chat público com apagar,
     controles da sala, aviso, log (filtro por texto), auditoria, exportação. JWT só em memória; ao expirar, volta ao
-    login.
+    login. Cabeçalho com o tempo restante e "Renovar sessão"; alerta a 5 min com nome, senha e PIN pelas mesmas rotas,
+    trocando o JWT sem perder o estado (RF-5834, C-5815).
 24. Teste `apps/web/src/ops/bundle.test.ts`: depois do build, nenhum arquivo de `dist/` contém os marcadores do painel
     (`api/setup`, `api/pin`, `chat-pause`, textos das telas).
 
@@ -222,3 +223,4 @@ qualquer outro caminho/recusa ──► fallback (spaHandler ou redirecionamento
 | 2026-12-04 | Extras: ban/silêncio, controle da sala, métricas, auditoria/exportação | C-5808 |
 | 2026-12-04 | Sem FPS; só mensagens públicas; remover × banir; polling; atalho em foco | C-5809 a C-5813 |
 | 2026-12-04 | Nomes `ops`; IDs `58xx`; versão MINOR | C-5814 |
+| 2026-12-04 | Renovação da sessão com alerta a 5 min, credencial pedida de novo | C-5815 |
