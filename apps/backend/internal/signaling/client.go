@@ -40,7 +40,10 @@ type Client struct {
 	role          Role
 	name          string
 	studentID     string // matrícula do aluno (vazio para professor)
-	handRaised    bool   // indica se o aluno está com a mão levantada
+	ip            string // IP de quem conectou, só para o painel (058/RF-5814)
+	userAgent     string
+	connectedAt   time.Time
+	handRaised    bool // indica se o aluno está com a mão levantada
 	handRaisedAt  time.Time
 	keyframeLimit keyframeLimiter // limite de request-keyframe do aluno (002/S9); só o hub acessa
 	closeOnce     sync.Once
@@ -56,7 +59,7 @@ type Client struct {
 
 // newClient cria um Client e inicia o writePump. O readPump só começa em startReading, depois de o hub processar o
 // registro: assim nenhuma mensagem do cliente chega ao hub antes dele estar em clients (039/RF-3901).
-func newClient(hub *Hub, conn *websocket.Conn, participantID, roomID, name, studentID string, role Role) *Client {
+func newClient(hub *Hub, conn *websocket.Conn, participantID, roomID, name, studentID string, role Role, ip, userAgent string) *Client {
 	c := &Client{
 		hub:           hub,
 		conn:          conn,
@@ -66,6 +69,9 @@ func newClient(hub *Hub, conn *websocket.Conn, participantID, roomID, name, stud
 		role:          role,
 		name:          name,
 		studentID:     studentID,
+		ip:            ip,
+		userAgent:     userAgent,
+		connectedAt:   time.Now().UTC(),
 	}
 	go c.writePump()
 	return c

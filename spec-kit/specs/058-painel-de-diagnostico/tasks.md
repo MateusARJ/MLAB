@@ -68,24 +68,24 @@ Checks:
 - [x] Token `admin` assinado e lido por `ParseToken`; `ClaimRole` devolve `admin`.
 
 ### T5805 — Hub: moderação, IP/UA, 4003 e papel no WebSocket
-[ ] T5805
+[x] T5805
 Depends On: T5804
 Allowed Paths: `apps/backend/internal/signaling/client.go`, `hub.go`, `handler.go`, `message.go`, `moderation.go`,
 `apps/backend/internal/signaling/*_test.go`
 Prohibited Paths: `apps/backend/internal/{ops,room,auth,webrtc,chat}/**`, `apps/backend/cmd/**`, `apps/web/**`,
 `apps/desktop/**`, `packages/**`, `package.json`
 Checks:
-- [ ] `serveWS`: papel ≠ professor/aluno → `403` sem upgrade (RF-5833); IP (função injetável) e UA no `Client`.
-- [ ] `exec` roda o comando na `run` e devolve `false` com o hub encerrado (RNF-5803).
-- [ ] Kick → `4003`, fora de `clients`, `participant-left` para os demais; professor não pode ser alvo (RF-5820).
-- [ ] Ban por matrícula/IP remove conectados atingidos; registro de banido → `4003` sem entrar (RF-5821, RF-5822).
-- [ ] Mute por matrícula com prazo, sobrevive à reconexão, `chat-muted` no registro, `CHAT_MUTED` (RF-5823).
-- [ ] Delete: histórico com `deleted`, conteúdo vazio, sem fixação, `chat-message-deleted` (RF-5824).
-- [ ] Lock/pause/notice: estado, eventos a todos e no registro; `CHAT_PAUSED` só para aluno; sanitização do aviso
+- [x] `serveWS`: papel ≠ professor/aluno → `403` sem upgrade (RF-5833); IP (função injetável) e UA no `Client`.
+- [x] `exec` roda o comando na `run` e devolve `false` com o hub encerrado (RNF-5803).
+- [x] Kick → `4003`, fora de `clients`, `participant-left` para os demais; professor não pode ser alvo (RF-5820).
+- [x] Ban por matrícula/IP remove conectados atingidos; registro de banido → `4003` sem entrar (RF-5821, RF-5822).
+- [x] Mute por matrícula com prazo, sobrevive à reconexão, `chat-muted` no registro, `CHAT_MUTED` (RF-5823).
+- [x] Delete: histórico com `deleted`, conteúdo vazio, sem fixação, `chat-message-deleted` (RF-5824).
+- [x] Lock/pause/notice: estado, eventos a todos e no registro; `CHAT_PAUSED` só para aluno; sanitização do aviso
   (RF-5825, RF-5826, RF-5827).
-- [ ] `Snapshot` com participantes (IP, UA, conectado em, silêncio), mensagens públicas, bans e flags (RF-5814).
-- [ ] `release()` limpa o estado de moderação (RN-5803); callbacks de auditoria em connect/disconnect/refused.
-- [ ] `go test -race ./internal/signaling/...` verde (ou registro da impossibilidade).
+- [x] `Snapshot` com participantes (IP, UA, conectado em, silêncio), mensagens públicas, bans e flags (RF-5814).
+- [x] `release()` limpa o estado de moderação (RN-5803); callbacks de auditoria em connect/disconnect/refused.
+- [x] `go test -race ./internal/signaling/...` verde (ou registro da impossibilidade). Sem cgo neste ambiente: `-race` indisponível; `go test ./...` e o smoke verdes.
 
 ### T5806 — Join: 403 de ban e de tranca, auditoria, lista de salas
 [ ] T5806

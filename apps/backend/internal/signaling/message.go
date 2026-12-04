@@ -143,6 +143,8 @@ type ChatRecvPayload struct {
 	TargetID      string `json:"target_id,omitempty"`
 	SentAt        string `json:"sent_at"`
 	Pinned        bool   `json:"pinned,omitempty"`
+	// Deleted marca a mensagem apagada pelo painel; o conteúdo fica vazio (058/RF-5824).
+	Deleted bool `json:"deleted,omitempty"`
 }
 
 type IceServer struct {
