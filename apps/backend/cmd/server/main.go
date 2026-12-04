@@ -173,6 +173,8 @@ func newServer(cfg serverConfig) (http.Handler, error) {
 	var opsService *ops.Service
 	if cfg.OpsFile != "" {
 		opsService = ops.NewService(roomStore, sigHandler, sfuService, ops.NewAudit(nil), cfg.LogBuffer)
+		// Log do app do professor, com os eventos da transmissão, mostrado ao lado do log do backend (058/RF-5836).
+		opsService.SetAppLogFile(os.Getenv("MLAB_APP_LOG_FILE"))
 		audit := opsService.Audit()
 		roomHandler.SetJoinAudit(func(roomID, name, studentID, ip, userAgent string) {
 			audit.Record(roomID, ops.AuditEvent{Kind: ops.AuditJoin, Actor: "aluno", Name: name, StudentID: studentID, IP: ip, Detail: userAgent})

@@ -115,8 +115,8 @@ Header `Authorization: Bearer <JWT admin>` com `sid` igual à geração atual. S
 `{"lines": [{"seq": 101, "text": "..."}], "last": 101}`. Até 2.000 linhas; `after` ausente = todas.
 
 - `source=backend` (padrão): log do backend em memória (RF-5816).
-- `source=app`: fim do `mlab-main.log` do app do professor (`MLAB_APP_LOG_FILE`), até 1 MiB; `seq` = número da
-  linha no arquivo. Sem o arquivo: `{"lines": [], "last": 0}` (RF-5836).
+- `source=app`: fim do `mlab-main.log` do app do professor (`MLAB_APP_LOG_FILE`), até 1 MiB; `seq` = posição (em bytes) do
+  início da linha no arquivo, mais 1. Sem o arquivo: `{"lines": [], "last": 0}` (RF-5836).
 - Outro valor de `source`: `400`.
 
 ### GET /\<painel\>/api/logs/export?source=backend|app

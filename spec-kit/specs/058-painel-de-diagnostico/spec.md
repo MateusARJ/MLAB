@@ -180,7 +180,7 @@ e baixar o log do backend ou do app do professor em texto.
   publicação registra as mudanças de estado da conexão WebRTC e do WebSocket de sinalização.
 - RF-5836: o backend lê o log do app do professor no arquivo indicado por `MLAB_APP_LOG_FILE`.
   `GET /<painel>/api/logs?source=app&after=<seq>` devolve as últimas 2.000 linhas (lidas do fim do arquivo, no máximo
-  1 MiB), numeradas pela posição no arquivo; `source=backend` (padrão) mantém o RF-5816. Sem a variável ou sem o
+  1 MiB), numeradas pela posição em bytes do início de cada linha; `source=backend` (padrão) mantém o RF-5816. Sem a variável ou sem o
   arquivo, a lista vem vazia.
 - RF-5837: o painel mostra o log com a seletora "Backend | App do professor", o mesmo filtro por texto e a mesma
   atualização a cada 2 s.

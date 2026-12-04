@@ -52,6 +52,7 @@ type Service struct {
 	metrics Metrics
 	audit   *Audit
 	logs    *LogBuffer
+	appLog  string // mlab-main.log do app do professor (MLAB_APP_LOG_FILE — RF-5836)
 	now     func() time.Time
 }
 
@@ -62,6 +63,9 @@ func NewService(rooms RoomLister, mod Moderator, metrics Metrics, audit *Audit, 
 	}
 	return &Service{rooms: rooms, mod: mod, metrics: metrics, audit: audit, logs: logs, now: time.Now}
 }
+
+// SetAppLogFile define o arquivo de log do app do professor mostrado no painel (RF-5836).
+func (s *Service) SetAppLogFile(path string) { s.appLog = path }
 
 // Audit devolve a auditoria usada pelo serviço, para ligar os eventos do join e do hub.
 func (s *Service) Audit() *Audit { return s.audit }
@@ -74,6 +78,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /api/rooms/{roomId}/audit", s.roomAudit)
 	mux.HandleFunc("GET /api/rooms/{roomId}/export", s.export)
 	mux.HandleFunc("GET /api/logs", s.logLines)
+	mux.HandleFunc("GET /api/logs/export", s.exportLog)
 	mux.HandleFunc("POST /api/rooms/{roomId}/participants/{pid}/kick", s.kick)
 	mux.HandleFunc("POST /api/rooms/{roomId}/participants/{pid}/mute", s.mute)
 	mux.HandleFunc("DELETE /api/rooms/{roomId}/participants/{pid}/mute", s.unmute)
@@ -274,14 +279,54 @@ func (s *Service) roomAudit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"events": s.audit.Events(rm.ID)})
 }
 
+// readLog lê a fonte pedida: "backend" (padrão) ou "app". ok=false com fonte inválida.
+func (s *Service) readLog(source string, after uint64) (lines []LogLine, last uint64, ok bool) {
+	switch source {
+	case "", "backend":
+		if s.logs == nil {
+			return []LogLine{}, 0, true
+		}
+		lines, last = s.logs.Lines(after)
+		return lines, last, true
+	case "app":
+		lines, last = ReadAppLog(s.appLog, after)
+		return lines, last, true
+	default:
+		return nil, 0, false
+	}
+}
+
 func (s *Service) logLines(w http.ResponseWriter, r *http.Request) {
-	if s.logs == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"lines": []LogLine{}, "last": 0})
+	after, _ := strconv.ParseUint(r.URL.Query().Get("after"), 10, 64)
+	lines, last, ok := s.readLog(r.URL.Query().Get("source"), after)
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "use source=backend|app"})
 		return
 	}
-	after, _ := strconv.ParseUint(r.URL.Query().Get("after"), 10, 64)
-	lines, last := s.logs.Lines(after)
 	writeJSON(w, http.StatusOK, map[string]any{"lines": lines, "last": last})
+}
+
+// exportLog baixa o log da fonte pedida em texto (RF-5838).
+func (s *Service) exportLog(w http.ResponseWriter, r *http.Request) {
+	source := r.URL.Query().Get("source")
+	if source == "" {
+		source = "backend"
+	}
+	lines, _, ok := s.readLog(source, 0)
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "use source=backend|app"})
+		return
+	}
+	var b strings.Builder
+	for _, l := range lines {
+		b.WriteString(l.Text)
+		b.WriteString("\n")
+	}
+	filename := fmt.Sprintf("log-%s-%s.txt", source, s.now().Format("20060102-1504"))
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write([]byte(b.String()))
 }
 
 // ── moderação ─────────────────────────────────────────────────────────────────

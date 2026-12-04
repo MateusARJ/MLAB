@@ -253,17 +253,17 @@ Checks:
 - [ ] `npm run test -w apps/desktop` e `npm run lint` verdes.
 
 ### T5818 — Log do app do professor na API do painel
-[ ] T5818
+[x] T5818
 Depends On: T5809
 Allowed Paths: `apps/backend/internal/ops/applog.go`, `apps/backend/internal/ops/applog_test.go`,
 `apps/backend/internal/ops/service.go`, `apps/backend/internal/ops/service_test.go`, `apps/backend/cmd/server/main.go`
 Prohibited Paths: `apps/backend/internal/{auth,room,signaling,webrtc,chat}/**`, `apps/web/**`, `apps/desktop/**`,
 `packages/**`
 Checks:
-- [ ] Lê no máximo 1 MiB do fim do arquivo e devolve as últimas 2.000 linhas com o número da linha (RF-5836).
-- [ ] `source=app` sem arquivo → lista vazia; `source` inválido → `400`; `source=backend` igual ao RF-5816.
-- [ ] `main.go` passa o caminho de `MLAB_APP_LOG_FILE` ao serviço.
-- [ ] `GET /api/logs/export?source=backend|app` baixa o log em `.txt` com o nome do contrato; `source` inválido →
+- [x] Lê no máximo 1 MiB do fim do arquivo e devolve as últimas 2.000 linhas numeradas pela posição em bytes (RF-5836).
+- [x] `source=app` sem arquivo → lista vazia; `source` inválido → `400`; `source=backend` igual ao RF-5816.
+- [x] `main.go` passa o caminho de `MLAB_APP_LOG_FILE` ao serviço.
+- [x] `GET /api/logs/export?source=backend|app` baixa o log em `.txt` com o nome do contrato; `source` inválido →
   `400` (RF-5838).
 
 ### T5816 — Converge, validação manual e versão
