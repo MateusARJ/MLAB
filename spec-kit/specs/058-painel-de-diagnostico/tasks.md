@@ -222,21 +222,21 @@ Checks:
 - [x] `npm run test -w apps/web` e `npm run lint` verdes.
 
 ### T5815 — Telas do painel
-[ ] T5815
+[x] T5815
 Depends On: T5809, T5814, T5818, T5819
 Allowed Paths: `apps/web/src/ops/**`
 Prohibited Paths: tudo fora de `apps/web/src/ops/**`
 Checks:
-- [ ] Salas; participantes com IP, navegador, sistema, tempo, métricas; ações com confirmação (ban por IP mostra quantos
+- [x] Salas; participantes com IP, navegador, sistema, tempo, métricas; ações com confirmação (ban por IP mostra quantos
   compartilham o IP).
-- [ ] Chat público com apagar; trancar, pausar, aviso; log com filtro; auditoria; exportação.
-- [ ] Polling de 2 s só com a aba visível; sessão vencida volta ao login (RF-5819).
-- [ ] Log com a seletora "Backend | App do professor" e filtro por texto (RF-5837).
-- [ ] Botão "Baixar log" da fonte selecionada (RF-5838).
-- [ ] Aba "Log dos alunos" com a linha do tempo por aluno, o motivo das saídas, filtro por aluno e exportação (RF-5841).
-- [ ] Tempo restante e "Renovar sessão" no cabeçalho; alerta a 5 min (adiado para 1 min ao fechar) com nome, senha e
+- [x] Chat público com apagar; trancar, pausar, aviso; log com filtro; auditoria; exportação.
+- [x] Polling de 2 s só com a aba visível; sessão vencida volta ao login (RF-5819).
+- [x] Log com a seletora "Backend | App do professor" e filtro por texto (RF-5837).
+- [x] Botão "Baixar log" da fonte selecionada (RF-5838).
+- [x] Aba "Log dos alunos" com a linha do tempo por aluno, o motivo das saídas, filtro por aluno e exportação (RF-5841).
+- [x] Tempo restante e "Renovar sessão" no cabeçalho; alerta a 5 min (adiado para 1 min ao fechar) com nome, senha e
   PIN; JWT trocado sem perder a sala aberta, filtros nem o log; erro mantém a sessão atual (RF-5834).
-- [ ] Testes de componentes das ações principais verdes.
+- [x] Testes de componentes das ações principais verdes.
 
 ### T5817 — Log do app do professor com os eventos da transmissão
 [x] T5817

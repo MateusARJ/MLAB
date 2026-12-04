@@ -64,7 +64,7 @@ export const Credentials: React.FC<{ onSession: (s: Session) => void; submitLabe
   const gap = compact ? 10 : 14;
 
   return step === 'login' ? (
-    <form onSubmit={submitLogin} style={{ display: 'grid', gap }} aria-label="Entrar">
+    <form onSubmit={submitLogin} style={{ display: 'grid', gap }} aria-label="Etapa de nome e senha">
       {error && <Alert variant="error" message={error} />}
       <TextInput label="Nome" value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" autoFocus required />
       <TextInput
@@ -80,7 +80,7 @@ export const Credentials: React.FC<{ onSession: (s: Session) => void; submitLabe
       </Button>
     </form>
   ) : (
-    <form onSubmit={submitPin} style={{ display: 'grid', gap }} aria-label="PIN">
+    <form onSubmit={submitPin} style={{ display: 'grid', gap }} aria-label="Etapa do código">
       {error && <Alert variant="error" message={error} />}
       <TextInput
         label="PIN"
