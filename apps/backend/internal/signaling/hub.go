@@ -119,6 +119,9 @@ type Hub struct {
 	streamPaused bool // indica se a transmissão está pausada pelo professor
 	// renegotiations conta os publisher-renegotiate enviados desde o último vídeo que chegou (059/RF-5905).
 	renegotiations int
+	// videoMissingPending guarda o aviso de vídeo ausente recebido com a transmissão pausada, para tratá-lo na
+	// retomada; o vigia da SFU dispara uma vez só (#193).
+	videoMissingPending bool
 
 	chatHistory   []ChatRecvPayload          // mensagens públicas da turma mantidas em memória na sessão
 	sharedFiles   []FileSharedPayload        // arquivos compartilhados pelo professor mantidos em memória na sessão
@@ -536,6 +539,8 @@ func (h *Hub) onPublishRequest(c *Client) {
 
 	h.publisherID = c.participantID
 	h.setStatus(SessionPublishing)
+	// Publicação nova: o vigia da SFU recomeça, e um aviso pendente da anterior não vale mais (#193).
+	h.videoMissingPending = false
 
 	c.sendJSON(TypePublishApproved, PublishApprovedPayload{PublisherID: c.participantID})
 	h.broadcastExcept(c.participantID, TypeSessionState, SessionStatePayload{
@@ -738,6 +743,10 @@ func (h *Hub) onStreamPause(c *Client, msg WsMessage) {
 	if !h.streamPaused && h.sfu != nil {
 		_ = h.sfu.RequestKeyFrame(h.roomID)
 	}
+	// Aviso de vídeo ausente que chegou durante a pausa: trata agora (059/RF-5905, #193).
+	if !h.streamPaused && h.videoMissingPending {
+		h.onVideoMissing()
+	}
 }
 
 func (h *Hub) onEndSession(c *Client) {
@@ -787,6 +796,7 @@ func (h *Hub) closeSession() {
 
 func (h *Hub) onStreamStarted() {
 	h.renegotiations = 0
+	h.videoMissingPending = false
 	h.setStatus(SessionPublishing)
 	log.Printf("hub[%s]: faixa de vídeo ativa — disparando stream-started para todos os participantes", h.roomID)
 	h.broadcastAll(TypeStreamStarted, StreamStartedPayload{
@@ -879,10 +889,17 @@ func (h *Hub) leave(c *Client) {
 }
 
 // onVideoMissing pede ao professor que refaça a publicação quando o vídeo dele não chegou à SFU, até
-// maxPublisherRenegotiations vezes até o vídeo chegar. Com a transmissão pausada ou sem professor publicando, não faz
-// nada (059/RF-5905).
+// maxPublisherRenegotiations vezes até o vídeo chegar. Sem professor publicando, não faz nada; com a transmissão
+// pausada, guarda o aviso para a retomada (059/RF-5905, #193).
 func (h *Hub) onVideoMissing() {
-	if h.status != SessionPublishing || h.streamPaused || h.publisherID == "" {
+	h.videoMissingPending = false
+	if h.status != SessionPublishing || h.publisherID == "" {
+		return
+	}
+	// Com a transmissão pausada, o aviso fica pendente até a retomada (#193).
+	if h.streamPaused {
+		h.videoMissingPending = true
+		log.Printf("hub[%s]: vídeo do professor não chegou com a transmissão pausada; tratado na retomada", h.roomID)
 		return
 	}
 	pub, ok := h.clients[h.publisherID]

@@ -126,14 +126,14 @@ Allowed Paths: `apps/backend/internal/webrtc/{room.go,stats.go}`, `apps/backend/
 Prohibited Paths: `apps/web/**`, `apps/desktop/**`, `packages/**/src/**`, `apps/backend/internal/{room,auth,ops}/**`,
 `apps/backend/cmd/**`, `apps/backend/go.mod`, `apps/backend/go.sum`, `.github/**`
 Checks:
-- [ ] C-5911: `closeSubscriberPC` confere e remove sob o mesmo `r.mu` e só fecha a PC capturada pelo temporizador;
+- [x] C-5911: `closeSubscriberPC` confere e remove sob o mesmo `r.mu` e só fecha a PC capturada pelo temporizador;
   teste em que uma conexão nova do mesmo aluno não é fechada pelo temporizador da antiga.
-- [ ] C-5911 com a 058 (RF-5820): `closeSubscriber`, inclusive na remoção pelo painel, desarma `mediaDown` e
+- [x] C-5911 com a 058 (RF-5820): `closeSubscriber`, inclusive na remoção pelo painel, desarma `mediaDown` e
   `signalingGone` do aluno; `armMediaDown` arma para a conexão nova mesmo com entrada antiga; teste de remover pelo
   painel e entrar de novo.
-- [ ] RF-5905: o aviso de vídeo ausente recebido com a transmissão pausada fica pendente e é processado na retomada,
+- [x] RF-5905: o aviso de vídeo ausente recebido com a transmissão pausada fica pendente e é processado na retomada,
   exceto se `stream-started` chegou antes; o limite de 2 renegociações continua (testes no hub).
-- [ ] `go vet ./...` e `go test ./...` verdes; e2e do aluno sem regressão.
+- [x] `go vet ./...` e `go test ./...` verdes; e2e do aluno sem regressão.
 - [ ] Resposta aos três apontamentos da revisão no #191 (o de `useWebRTCSubscriber.ts:280` segue o RF-5906).
 - [ ] `converge.md` com a correção e a versão; `npm run bump -- patch` (2.5.1) e `npm run version:check`; commit
   `chore(release): versao X.Y.Z`.

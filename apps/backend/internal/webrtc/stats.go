@@ -104,17 +104,21 @@ func nextBytesSample(prev bytesSample, ok bool, sent uint64, now time.Time) byte
 // closeSubscriber fecha e remove a PeerConnection do aluno (058/RF-5820).
 func (r *Room) closeSubscriber(subscriberID string) {
 	r.mu.Lock()
-	pc, ok := r.subscribers[subscriberID]
-	delete(r.subscribers, subscriberID)
-	delete(r.subscriberGen, subscriberID)
+	// Desarma também os temporizadores da 059, para não sobrarem depois da remoção pelo painel (#193).
+	pc, ok := r.removeSubscriberLocked(subscriberID)
 	r.mu.Unlock()
+	r.dropSubscriberStats(subscriberID)
+	if ok {
+		_ = pc.Close()
+	}
+}
+
+// dropSubscriberStats apaga as amostras de métricas do aluno (sob statsMu, nunca junto com r.mu).
+func (r *Room) dropSubscriberStats(subscriberID string) {
 	r.statsMu.Lock()
 	delete(r.receiver, subscriberID)
 	delete(r.sent, subscriberID)
 	r.statsMu.Unlock()
-	if ok {
-		_ = pc.Close()
-	}
 }
 
 // SubscriberStats devolve as métricas dos alunos da sala; sala inexistente devolve um mapa vazio.
