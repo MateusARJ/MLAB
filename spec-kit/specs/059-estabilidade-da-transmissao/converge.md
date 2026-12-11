@@ -86,12 +86,28 @@ Nenhuma.
 |---|---|---|---|
 | #187 | bug, desvio, area:backend, area:web | não | corrigida neste PR (formas 2 e 3: vigia e codec; forma 1: reinício de ICE e fim das rajadas de keyframe); e2e com 10 rodadas limpas |
 | #188 | bug, desvio, area:web | não | aberta: testes do web com Node 26 pedem `--no-experimental-webstorage` |
+| #193 | bug, desvio, area:backend | não | corrigida na T5905a: limpeza da mídia que podia fechar a conexão nova, temporizadores órfãos depois da remoção pelo painel (058) e aviso de vídeo ausente perdido na pausa |
 
 ## 8. Impacto de versão
 
 | Nível | Versão resultante | Justificativa |
 |---|---|---|
+| PATCH | 2.5.1 | T5905a: correção de defeitos do bloco A (#193), sem mudança de capacidade nem de contrato |
 | MINOR | 2.5.0 | capacidade nova (republicação automática, mídia do aluno mantida, reinício de ICE pelo servidor) e adições compatíveis em contrato (`publisher-renegotiate`, `subscribe-request.ice_restart`), sem remover campo, rota ou evento (`docs/versionamento.md` §2; C-5909) |
+
+## 8a. Correções da revisão do bloco A (T5905a, #193)
+
+Depois do merge do #191, a revisão automática do PR apontou dois defeitos, e a análise da convivência com o painel
+(058) achou um terceiro:
+
+| Defeito | Correção | Evidência |
+|---|---|---|
+| A limpeza de 30 s conferia a conexão, soltava o lock e fechava pelo ID: podia fechar a conexão nova do aluno | conferência e remoção sob o mesmo `r.mu` (`closeSubscriberPC`, `removeSubscriberLocked`); cada temporizador guarda a conexão que capturou (`pcTimer`) | `TestRoom_TemporizadorAntigoNaoFechaConexaoNova` |
+| Remover pelo painel (`CloseSubscriber`) não desarmava os temporizadores da 059; com o aluno de volta, a limpeza não armava | `closeSubscriber` desarma `mediaDown`/`signalingGone`; `armMediaDown` substitui a sobra de conexão antiga | `TestRoom_RemocaoPeloPainelDesarmaTemporizadores`, `TestRoom_SobraDeTemporizadorAntigoNaoBloqueiaONovo` |
+| O aviso de vídeo ausente com a transmissão pausada era descartado e nunca voltava | o hub guarda o aviso (`videoMissingPending`) e o trata na retomada, salvo `stream-started` | `TestRenegociacao_AvisoDuranteAPausaETratadoNaRetomada` (falha na `main` @ `1044114`, passa com a correção), `TestRenegociacao_VideoQueChegaDuranteAPausaCancelaOAviso` |
+
+O terceiro apontamento da revisão (ICE `failed` com o WebSocket caído vira conexão nova) segue o RF-5906 e não muda.
+Checks: `go vet ./...` e `go test ./...` verdes; e2e do aluno `--retries=0` em 2 rodadas, 30 de 30.
 
 ## 9. Resultado
 

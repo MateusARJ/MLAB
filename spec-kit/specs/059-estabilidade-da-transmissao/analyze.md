@@ -85,6 +85,13 @@ envia.
   descrevia (RF-5907).
 - Sem conflito com a constitution. O Princípio III fica preservado pela ADR 0014.
 
+## 6a. Revalidação depois do merge do PR 1 (2026-12-11)
+
+- A T5905a (#193) corrige três defeitos do bloco A dentro do escopo já aprovado: C-5911 (limpeza da mídia do aluno,
+  incluindo o caminho de remoção pelo painel da 058, RF-5820) e RF-5905 (vigia com a transmissão pausada). Não cria
+  requisito, contrato nem dependência; os paths dela estão dentro das Allowed Paths do plan.
+- O apontamento sobre ICE `failed` com o WebSocket caído não muda nada: o RF-5906 manda recriar a conexão `failed`.
+
 ## 7. Resultado
 
 - [ ] FAIL — corrigir upstream antes de implementar.

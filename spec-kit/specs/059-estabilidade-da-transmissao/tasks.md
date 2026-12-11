@@ -10,7 +10,8 @@ Regras:
 - Front: `npm run test -w <app>` e `npm run lint` verdes nos apps tocados. Com Node 26 local, use
   `NODE_OPTIONS=--no-experimental-webstorage` (#188).
 - Um commit atômico por task, com `Ref: T59xx`. Marcar `[x]` só depois dos checks.
-- PR 1 = T5900 a T5905; PR 2 = T5906 a T5912; T5913 só documentação, depois da validação em aula.
+- PR 1 = T5900 a T5905; correções da revisão do PR 1 = T5905a (#193); PR 2 = T5906 a T5912; T5913 só documentação,
+  depois da validação em aula.
 
 ### T5900 — Contratos e espelho de requisitos
 [x] T5900
@@ -114,6 +115,28 @@ Checks:
 - [x] `npx playwright test --retries=0` em 10 rodadas, com o resultado no `converge.md`.
 - [x] `converge.md` com o estado do bloco A, os desvios e a versão (MINOR).
 - [x] `npm run bump -- minor` e `npm run version:check`; commit `chore(release): versao X.Y.Z`.
+
+### T5905a — Correções da revisão do bloco A (#193)
+[x] T5905a
+Depends On: T5905
+Allowed Paths: `apps/backend/internal/webrtc/{room.go,stats.go}`, `apps/backend/internal/webrtc/*_test.go`,
+`apps/backend/internal/signaling/hub.go`, `apps/backend/internal/signaling/*_test.go`,
+`spec-kit/specs/059-estabilidade-da-transmissao/{tasks.md,converge.md}`, `package.json`, `package-lock.json`,
+`apps/*/package.json`, `packages/*/package.json`
+Prohibited Paths: `apps/web/**`, `apps/desktop/**`, `packages/**/src/**`, `apps/backend/internal/{room,auth,ops}/**`,
+`apps/backend/cmd/**`, `apps/backend/go.mod`, `apps/backend/go.sum`, `.github/**`
+Checks:
+- [x] C-5911: `closeSubscriberPC` confere e remove sob o mesmo `r.mu` e só fecha a PC capturada pelo temporizador;
+  teste em que uma conexão nova do mesmo aluno não é fechada pelo temporizador da antiga.
+- [x] C-5911 com a 058 (RF-5820): `closeSubscriber`, inclusive na remoção pelo painel, desarma `mediaDown` e
+  `signalingGone` do aluno; `armMediaDown` arma para a conexão nova mesmo com entrada antiga; teste de remover pelo
+  painel e entrar de novo.
+- [x] RF-5905: o aviso de vídeo ausente recebido com a transmissão pausada fica pendente e é processado na retomada,
+  exceto se `stream-started` chegou antes; o limite de 2 renegociações continua (testes no hub).
+- [x] `go vet ./...` e `go test ./...` verdes; e2e do aluno sem regressão.
+- [x] Resposta aos três apontamentos da revisão no #191 (o de `useWebRTCSubscriber.ts:280` segue o RF-5906).
+- [x] `converge.md` com a correção e a versão; `npm run bump -- patch` (2.5.1) e `npm run version:check`; commit
+  `chore(release): versao X.Y.Z`.
 
 ### T5906 — Simulcast: recepção na SFU
 [ ] T5906
