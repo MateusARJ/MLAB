@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/MateusARJ/MLAB/apps/backend/internal/auth"
 )
 
 func TestSpaHandler(t *testing.T) {
@@ -333,5 +335,60 @@ func TestNewServer_PackagedMode_ServesWebDir(t *testing.T) {
 	rec := serve(handler, http.MethodGet, "/algoritmos/prof/entrar", "192.168.0.10:8080")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "BUILD ANTIGO") {
 		t.Errorf("modo empacotado: esperado 200 com o index de WebDir, obtido %d", rec.Code)
+	}
+}
+
+// 058/T5808: com MLAB_OPS_FILE o painel fica na frente de "/"; sem a chave de host a resposta é a do SPA; o JWT do
+// painel não vale nas rotas do professor (RF-5802, RF-5810, RF-5833).
+func TestNewServer_PainelDeDiagnostico(t *testing.T) {
+	t.Setenv("JWT_SECRET", "segredo-jwt-de-teste-0123456789")
+	t.Setenv(auth.HostKeyEnv, "chave-host-teste")
+	opsWeb := t.TempDir()
+	if err := os.WriteFile(filepath.Join(opsWeb, "ops.html"), []byte("<html>painel</html>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	handler, err := newServer(serverConfig{
+		UDPPortMin: devTestUDPPortMin,
+		UDPPortMax: devTestUDPPortMax,
+		WebDir:     newWebDirWithIndex(t),
+		OpsFile:    filepath.Join(t.TempDir(), "ops.json"),
+		OpsWebDir:  opsWeb,
+	})
+	if err != nil {
+		t.Fatalf("newServer: %v", err)
+	}
+	do := func(method, target, remote string, hdr map[string]string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, target, nil)
+		req.RemoteAddr = remote
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	spa := do("POST", "/qualquer", "127.0.0.1:5000", nil)
+	semChave := do("POST", "/auth/ops-token", "127.0.0.1:5000", nil)
+	if semChave.Code != spa.Code || semChave.Body.String() != spa.Body.String() {
+		t.Fatalf("ops-token sem chave = %d %q; SPA = %d %q", semChave.Code, semChave.Body.String(), spa.Code, spa.Body.String())
+	}
+	if rec := do("POST", "/auth/ops-token", "192.168.0.5:5000", map[string]string{auth.HostKeyHeader: "chave-host-teste"}); rec.Code != spa.Code {
+		t.Fatalf("ops-token de outro PC = %d", rec.Code)
+	}
+	rec := do("POST", "/auth/ops-token", "127.0.0.1:5000", map[string]string{auth.HostKeyHeader: "chave-host-teste"})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "token") {
+		t.Fatalf("ops-token com chave = %d %s", rec.Code, rec.Body.String())
+	}
+
+	adminTok, _ := auth.SignToken(auth.AdminMapClaims(1))
+	bearer := map[string]string{"Authorization": "Bearer " + adminTok}
+	for _, target := range []string{"/rooms", "/rooms/sala/close", "/rooms/sala/files"} {
+		if rec := do("POST", target, "127.0.0.1:5000", bearer); rec.Code != http.StatusForbidden {
+			t.Errorf("JWT do painel em POST %s = %d, want 403", target, rec.Code)
+		}
+	}
+	if rec := do("GET", "/rooms/sala/link", "127.0.0.1:5000", bearer); rec.Code != http.StatusForbidden && rec.Code != http.StatusNotFound {
+		t.Errorf("JWT do painel em GET /link = %d", rec.Code)
 	}
 }

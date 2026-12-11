@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import type { ErrorPayload } from '@mlab/types';
+import type { ChatMutedPayload, ErrorPayload } from '@mlab/types';
+import { CLOSE_REMOVED_BY_MODERATOR, MODERATION_TEXT } from '@mlab/types';
 
 /** Texto padrão do aviso de limite do chat quando o servidor não envia mensagem (005/C-503). */
 export const CHAT_RATE_LIMITED_FALLBACK = 'Você está enviando mensagens rápido demais. Aguarde alguns segundos.';
@@ -26,6 +27,7 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
     | 'closed'
     | 'duplicate'
     | 'student-id-in-use'
+    | 'removed'
     | 'publishing'
     | 'waiting'
   >('connecting');
@@ -36,6 +38,10 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
   const [chatNotice, setChatNotice] = useState<string | null>(null);
   // WebSocket da sala aberto: o chat só aceita mensagens quando verdadeiro (005/RF-506, C-506).
   const [isChatReady, setIsChatReady] = useState<boolean>(false);
+  // Moderação pelo painel de diagnóstico (058/RF-5831, RF-5832): silêncio do próprio aluno, chat pausado e aviso.
+  const [chatMuted, setChatMuted] = useState<ChatMutedPayload | null>(null);
+  const [isChatPaused, setIsChatPaused] = useState<boolean>(false);
+  const [moderatorNotice, setModeratorNotice] = useState<string>('');
   const chatNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const dismissChatNotice = useCallback(() => {
@@ -58,6 +64,25 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
   useEffect(() => () => {
     if (chatNoticeTimerRef.current) clearTimeout(chatNoticeTimerRef.current);
   }, []);
+
+  // Silêncio com prazo: o campo volta sozinho quando o prazo vence (058/RF-5831).
+  useEffect(() => {
+    if (!chatMuted?.muted || !chatMuted.until) return;
+    const ms = new Date(chatMuted.until).getTime() - Date.now();
+    if (!(ms > 0)) {
+      setChatMuted(null);
+      return;
+    }
+    const timer = setTimeout(() => setChatMuted(null), ms);
+    return () => clearTimeout(timer);
+  }, [chatMuted]);
+
+  // Motivo que impede o aluno de enviar mensagens agora, ou null (058/RF-5831).
+  const chatBlockedReason: string | null = isChatPaused
+    ? MODERATION_TEXT.chatPaused
+    : chatMuted?.muted
+      ? MODERATION_TEXT.muted
+      : null;
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -219,6 +244,22 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
               )
             );
           }
+        } else if (msg.type === 'chat-message-deleted') {
+          // Mensagem apagada pelo moderador: some o conteúdo e a fixação (058/RF-5830).
+          const deletedId = msg.payload?.message_id;
+          if (deletedId) {
+            setMessages((prev) =>
+              prev.map((m) =>
+                (m.message_id || m.id) === deletedId ? { ...m, content: '', pinned: false, deleted: true } : m
+              )
+            );
+          }
+        } else if (msg.type === 'chat-muted') {
+          setChatMuted(msg.payload?.muted ? (msg.payload as ChatMutedPayload) : null);
+        } else if (msg.type === 'chat-paused') {
+          setIsChatPaused(!!msg.payload?.paused);
+        } else if (msg.type === 'moderator-notice') {
+          setModeratorNotice(typeof msg.payload?.text === 'string' ? msg.payload.text : '');
         } else if (msg.type === 'chat-history') {
           if (msg.payload && Array.isArray(msg.payload.messages)) {
             setMessages(msg.payload.messages);
@@ -359,6 +400,10 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
           const err = msg.payload as ErrorPayload | undefined;
           if (err?.code === 'CHAT_RATE_LIMITED') {
             showChatNotice(err.message?.trim() || CHAT_RATE_LIMITED_FALLBACK);
+          } else if (err?.code === 'CHAT_MUTED') {
+            showChatNotice(MODERATION_TEXT.muted);
+          } else if (err?.code === 'CHAT_PAUSED') {
+            showChatNotice(MODERATION_TEXT.chatPaused);
           } else if (err) {
             console.warn('Erro de sinalização:', err.code, err.message);
           }
@@ -396,6 +441,14 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
         isClosedRef.current = true;
         connectionStatusRef.current = 'student-id-in-use';
         setConnectionStatus('student-id-in-use');
+        return;
+      }
+
+      // Removido ou banido pelo moderador (058/RF-5829 — 4003 Removed By Moderator): não reconecta.
+      if (evt.code === CLOSE_REMOVED_BY_MODERATOR) {
+        isClosedRef.current = true;
+        connectionStatusRef.current = 'removed';
+        setConnectionStatus('removed');
         return;
       }
 
@@ -525,5 +578,7 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
     chatNotice,
     dismissChatNotice,
     isChatReady,
+    chatBlockedReason,
+    moderatorNotice,
   };
 }

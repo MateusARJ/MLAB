@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -34,6 +35,11 @@ type Handler struct {
 	// roomStatusListener é notificado quando o status da sessão de um hub muda para `publishing` ou `reconnecting`
 	// (035/RF-3501). Configurado uma única vez na inicialização, antes de servir requisições.
 	roomStatusListener func(roomID string, status SessionStatus)
+
+	// auditListener recebe as conexões, desconexões e recusas dos hubs (058/RF-5817). clientIP resolve o IP de quem
+	// conecta (058/RF-5814). Configurados uma única vez na inicialização, antes de servir requisições.
+	auditListener func(roomID string, e AuditEntry)
+	clientIP      func(r *http.Request) string
 }
 
 // NewHandler cria um Handler de sinalização.
@@ -76,9 +82,14 @@ func (h *Handler) serveWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 2. Verifica membership: o token deve ser para esta sala (alunos) ou professor.
+	// 2. Verifica membership: o token deve ser para esta sala (alunos) ou professor. Outro papel (ex.: o do painel de
+	// diagnóstico) não entra na sinalização (058/RF-5833).
 	role := auth.ClaimRole(claims)
 	participantID := auth.ClaimSub(claims)
+	if role != auth.RoleProfessor && role != auth.RoleAluno {
+		http.Error(w, "papel não autorizado", http.StatusForbidden)
+		return
+	}
 
 	if role == auth.RoleAluno {
 		claimRoom := auth.ClaimRoomID(claims)
@@ -127,7 +138,7 @@ func (h *Handler) serveWS(w http.ResponseWriter, r *http.Request) {
 	// processa o registro antes de ler inbound de novo, então a primeira mensagem do cliente (publish-request,
 	// subscribe-request, end-session) nunca chega antes do registro (039/RF-3901). Se a goroutine do hub já terminou,
 	// enroll entrega room-closed e fecha o cliente sem bloquear (041/RF-4103).
-	client := newClient(hub, conn, participantID, roomID, name, studentID, Role(role))
+	client := newClient(hub, conn, participantID, roomID, name, studentID, Role(role), h.resolveClientIP(r), r.UserAgent())
 	hub.enroll(client)
 	client.startReading()
 
@@ -164,6 +175,7 @@ func (h *Handler) getOrCreateHub(roomID string) (*Hub, bool) {
 	hub := newHubWithCallbacks(roomID, h.sfu, hubCallbacks{
 		onClosed:        h.notifyRoomClosed,
 		onStatusChanged: h.notifyRoomStatus,
+		onAudit:         h.notifyAudit,
 	})
 	h.hubs[roomID] = hub
 	log.Printf("signaling: hub criado para sala %s", roomID)
@@ -192,6 +204,35 @@ func (h *Handler) notifyRoomStatus(roomID string, status SessionStatus) {
 	if h.roomStatusListener != nil {
 		h.roomStatusListener(roomID, status)
 	}
+}
+
+// SetAuditListener registra quem recebe as conexões, desconexões e recusas dos hubs (058/RF-5817). Deve ser chamado
+// antes de servir requisições.
+func (h *Handler) SetAuditListener(fn func(roomID string, e AuditEntry)) {
+	h.auditListener = fn
+}
+
+func (h *Handler) notifyAudit(roomID string, e AuditEntry) {
+	if h.auditListener != nil {
+		h.auditListener(roomID, e)
+	}
+}
+
+// SetClientIPResolver define como obter o IP de quem conecta (058/RF-5814). Sem ele, vale o host do RemoteAddr.
+// Deve ser chamado antes de servir requisições.
+func (h *Handler) SetClientIPResolver(fn func(r *http.Request) string) {
+	h.clientIP = fn
+}
+
+func (h *Handler) resolveClientIP(r *http.Request) string {
+	if h.clientIP != nil {
+		return h.clientIP(r)
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }
 
 // GetHub retorna o Hub de uma sala (nil se não existir).

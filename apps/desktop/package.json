@@ -1,6 +1,6 @@
 {
   "name": "@mlab/desktop",
-  "version": "2.3.4",
+  "version": "2.4.0",
   "description": "Plataforma de transmissão de tela e interação para aulas ao vivo",
   "homepage": "https://mlab.com",
   "author": {
@@ -81,6 +81,10 @@
       {
         "from": "../web/dist",
         "to": "web"
+      },
+      {
+        "from": "../web/dist-ops",
+        "to": "web-ops"
       },
       {
         "from": "../../LICENSE",

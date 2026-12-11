@@ -24,6 +24,7 @@ import {
 } from '@mlab/ui';
 import React, { useRef, useEffect, useState } from 'react';
 import { useWebRTCSubscriber } from '../hooks/useWebRTCSubscriber';
+import { MODERATION_TEXT } from '@mlab/types';
 import { fileDownloadPath, fileDownloadUrl } from '../services/api';
 
 interface RoomProps {
@@ -137,7 +138,19 @@ export const Room: React.FC<RoomProps> = ({ token, roomInfo, onLeave }) => {
     chatNotice = null,
     dismissChatNotice = () => {},
     isChatReady = false,
+    chatBlockedReason = null,
+    moderatorNotice = '',
   } = useWebRTCSubscriber(token, roomInfo);
+
+  // O aluno só envia com o WebSocket aberto e sem pausa ou silêncio do moderador (058/RF-5831).
+  const canSendChat = isChatReady && !chatBlockedReason;
+  const chatPlaceholder = (ready: string) =>
+    chatBlockedReason ? chatBlockedReason : isChatReady ? ready : chatConnectingPlaceholder;
+  const chatBlockedBanner = chatBlockedReason ? (
+    <div style={styles.moderationBlocked} role="status" data-testid="chat-blocked">
+      {chatBlockedReason}
+    </div>
+  ) : null;
 
   // Chat só aceita mensagens com o WebSocket da sala aberto (005/RF-506, C-506).
   const chatConnectingPlaceholder = 'Conectando ao chat...';
@@ -155,6 +168,9 @@ export const Room: React.FC<RoomProps> = ({ token, roomInfo, onLeave }) => {
     } else if (connectionStatus === 'student-id-in-use') {
       // RN-04 (ADR 0010): outro aluno já está conectado com esta matrícula (027/RF-2706).
       onLeave('Esta matrícula já está conectada nesta transmissão.');
+    } else if (connectionStatus === 'removed') {
+      // Removido ou banido pelo moderador (058/RF-5829).
+      onLeave(MODERATION_TEXT.removed);
     } else if (connectionStatus === 'closed') {
       onLeave('A transmissão foi encerrada pelo professor. Por favor, insira suas credenciais novamente.');
     }
@@ -1204,6 +1220,13 @@ export const Room: React.FC<RoomProps> = ({ token, roomInfo, onLeave }) => {
                 </button>
               </div>
 
+              {moderatorNotice && (
+                <div style={styles.moderatorNotice} role="note" data-testid="moderator-notice">
+                  <strong style={styles.moderatorNoticeLabel}>{MODERATION_TEXT.noticeLabel}</strong>
+                  <span>{decodeChatEntities(moderatorNotice)}</span>
+                </div>
+              )}
+
               {studentChatTab === 'public' ? (
                 // ── CHAT PÚBLICO DA TURMA ──
                 (() => {
@@ -1273,7 +1296,13 @@ export const Room: React.FC<RoomProps> = ({ token, roomInfo, onLeave }) => {
                                     <span style={styles.publicBadge}>TURMA</span>
                                   </div>
                                 </div>
-                                <p style={styles.msgContent}>{decodeChatEntities(m.content)}</p>
+                                {m.deleted ? (
+                                  <p style={{ ...styles.msgContent, ...styles.deletedMessage }} data-testid="deleted-message">
+                                    {MODERATION_TEXT.deletedMessage}
+                                  </p>
+                                ) : (
+                                  <p style={styles.msgContent}>{decodeChatEntities(m.content)}</p>
+                                )}
                               </div>
                             );
                           })
@@ -1283,6 +1312,7 @@ export const Room: React.FC<RoomProps> = ({ token, roomInfo, onLeave }) => {
 
                       <form onSubmit={handleSendPublicChat} style={styles.chatForm}>
                         {chatNoticeAlert}
+                        {chatBlockedBanner}
                         <div style={styles.chatTargetBannerPublic}>
                           Enviando mensagem pública para <strong>Toda a Turma</strong>
                         </div>
@@ -1291,11 +1321,11 @@ export const Room: React.FC<RoomProps> = ({ token, roomInfo, onLeave }) => {
                             type="text"
                             value={publicChatInput}
                             onChange={(e) => setPublicChatInput(e.target.value)}
-                            placeholder={isChatReady ? 'Mensagem para toda a turma...' : chatConnectingPlaceholder}
-                            disabled={!isChatReady}
+                            placeholder={chatPlaceholder('Mensagem para toda a turma...')}
+                            disabled={!canSendChat}
                             style={styles.chatInput}
                           />
-                          <button type="submit" disabled={!isChatReady || !publicChatInput.trim()} style={styles.sendBtn}>
+                          <button type="submit" disabled={!canSendChat || !publicChatInput.trim()} style={styles.sendBtn}>
                             Enviar
                           </button>
                         </div>
@@ -1395,6 +1425,7 @@ export const Room: React.FC<RoomProps> = ({ token, roomInfo, onLeave }) => {
 
                       <form onSubmit={handleSendPrivateChat} style={styles.chatForm}>
                         {chatNoticeAlert}
+                        {chatBlockedBanner}
                         <div style={styles.chatTargetBanner}>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                             <Locked size={14} /> Enviando dúvida privada diretamente ao <strong>Professor</strong>
@@ -1405,13 +1436,13 @@ export const Room: React.FC<RoomProps> = ({ token, roomInfo, onLeave }) => {
                             type="text"
                             value={privateChatInput}
                             onChange={(e) => setPrivateChatInput(e.target.value)}
-                            placeholder={isChatReady ? 'Dúvida privada ao professor...' : chatConnectingPlaceholder}
-                            disabled={!isChatReady}
+                            placeholder={chatPlaceholder('Dúvida privada ao professor...')}
+                            disabled={!canSendChat}
                             style={styles.chatInput}
                           />
                           <button
                             type="submit"
-                            disabled={!isChatReady || !privateChatInput.trim()}
+                            disabled={!canSendChat || !privateChatInput.trim()}
                             style={{ ...styles.sendBtn, backgroundColor: 'var(--accent-fill)' }}
                           >
                             Enviar Privado
@@ -1983,6 +2014,34 @@ const styles: { [key: string]: React.CSSProperties } = {
     backgroundColor: 'var(--surface-2)',
     borderRadius: 'var(--r-panel)',
     padding: '10px 12px',
+  },
+  moderatorNotice: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '2px',
+    margin: '0 0 8px',
+    padding: '8px 10px',
+    borderRadius: '8px',
+    border: '1px solid var(--attention)',
+    background: 'var(--attention-soft)',
+    fontSize: '13px',
+    overflowWrap: 'anywhere',
+  },
+  moderatorNoticeLabel: {
+    fontSize: '11px',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+  },
+  moderationBlocked: {
+    marginBottom: '8px',
+    padding: '6px 10px',
+    borderRadius: '6px',
+    background: 'var(--surface-2)',
+    fontSize: '13px',
+  },
+  deletedMessage: {
+    fontStyle: 'italic',
+    opacity: 0.7,
   },
   pinnedMessageCard: {
     backgroundColor: 'var(--accent-soft)',

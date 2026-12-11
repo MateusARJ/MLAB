@@ -4,6 +4,7 @@ Status: APROVADA
 Data: 2026-11-01
 Feature impactada: `001-screen-share-core`, `003-classroom-interaction`
 Supersede parcialmente: clarify C-01 (persistência em PostgreSQL), clarify C-04 (TURN obrigatório), RNF-10 (PostgreSQL na stack homologada)
+Exceção: ADR 0013 (2026-12-04) — o arquivo local com os hashes da credencial do painel de diagnóstico é a única persistência; todo o resto segue em memória.
 
 ## Contexto
 

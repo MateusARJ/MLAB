@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -17,6 +19,7 @@ import (
 	"time"
 
 	"github.com/MateusARJ/MLAB/apps/backend/internal/auth"
+	"github.com/MateusARJ/MLAB/apps/backend/internal/ops"
 	"github.com/MateusARJ/MLAB/apps/backend/internal/room"
 	"github.com/MateusARJ/MLAB/apps/backend/internal/signaling"
 	"github.com/MateusARJ/MLAB/apps/backend/internal/webrtc"
@@ -27,7 +30,9 @@ func main() {
 	ignoreBrokenPipe()
 	logOut, closeLog := openLogOutput(os.Getenv(logFileEnv), os.Stderr)
 	defer closeLog()
-	log.SetOutput(logOut)
+	// As últimas linhas do log também ficam em memória para o painel de diagnóstico (058/RF-5816).
+	logBuffer := ops.NewLogBuffer()
+	log.SetOutput(io.MultiWriter(logOut, logBuffer))
 	// Crash do runtime também no log persistente (052/RF-5202); sem o arquivo, segue só no stderr (RF-5203).
 	if path := os.Getenv(logFileEnv); path != "" {
 		if err := setCrashLog(path); err != nil {
@@ -59,6 +64,9 @@ func main() {
 		NAT1To1IP:  room.GetPrimaryPhysicalIP(),
 		WebDir:     resolveWebDir(),
 		DevWebPort: resolveDevWebPort(),
+		OpsFile:    os.Getenv(opsFileEnv),
+		OpsWebDir:  resolveOpsWebDir(),
+		LogBuffer:  logBuffer,
 	})
 	if err != nil {
 		log.Fatalf("%v", err)
@@ -99,7 +107,16 @@ type serverConfig struct {
 	// DevWebPort, quando preenchida (modo de desenvolvimento), faz a rota "/" redirecionar para o servidor
 	// do Vite nessa porta em vez de servir o build de WebDir (008-dev-entrada-unica-web).
 	DevWebPort string
+	// OpsFile é o arquivo da credencial do painel de diagnóstico (MLAB_OPS_FILE); vazio = painel inexistente (058).
+	OpsFile string
+	// OpsWebDir é a pasta do bundle do painel (dist-ops).
+	OpsWebDir string
+	// LogBuffer guarda as últimas linhas do log para o painel; pode ser nil.
+	LogBuffer *ops.LogBuffer
 }
+
+// opsFileEnv é a variável com o caminho do arquivo de credencial do painel de diagnóstico (058/RF-5801).
+const opsFileEnv = "MLAB_OPS_FILE"
 
 // newServer monta store, SFU, handlers, ligações entre eles e rotas, e devolve o handler HTTP com CORS.
 // É a mesma montagem usada pelo main; os testes de smoke sobem o servidor real por aqui.
@@ -144,9 +161,40 @@ func newServer(cfg serverConfig) (http.Handler, error) {
 	// O join recusa a matrícula já conectada no hub da sala (RN-04, ADR 0010 — 027/T2703)
 	roomHandler.SetStudentConnectedChecker(sigHandler.HasConnectedStudent)
 
+	// Painel de diagnóstico (058): o join recusa matrícula ou IP banidos e sala trancada; join e WebSocket guardam o
+	// IP de quem conecta (X-Forwarded-For só atrás de ngrok/PUBLIC_URL — ADR 0013 §4).
+	roomHandler.SetModerationChecker(sigHandler.JoinModeration)
+	trustForwarded := ops.TrustForwardedFromEnv()
+	clientIP := func(r *http.Request) string { return ops.ClientIP(r, trustForwarded) }
+	roomHandler.SetClientIP(clientIP)
+	sigHandler.SetClientIPResolver(clientIP)
+
+	// Auditoria do painel: entradas, conexões, desconexões e recusas, por sala, descartadas quando a sala fecha.
+	var opsService *ops.Service
+	if cfg.OpsFile != "" {
+		opsService = ops.NewService(roomStore, sigHandler, sfuService, ops.NewAudit(nil), cfg.LogBuffer)
+		// Log do app do professor, com os eventos da transmissão, mostrado ao lado do log do backend (058/RF-5836).
+		opsService.SetAppLogFile(os.Getenv("MLAB_APP_LOG_FILE"))
+		audit := opsService.Audit()
+		roomHandler.SetJoinAudit(func(roomID, kind, name, studentID, ip, userAgent, detail string) {
+			if kind == ops.AuditJoin {
+				detail = userAgent
+			}
+			audit.Record(roomID, ops.AuditEvent{Kind: kind, Actor: "aluno", Name: name, StudentID: studentID, IP: ip, Detail: detail})
+		})
+		sigHandler.SetAuditListener(func(roomID string, e signaling.AuditEntry) {
+			audit.Record(roomID, ops.AuditEvent{Kind: e.Kind, Actor: e.Actor, Name: e.Name, StudentID: e.StudentID, IP: e.IP, Detail: e.Detail})
+		})
+	}
+
 	// Quando o hub encerra a sala pelo WebSocket (end-session ou timeout de reconexão), a sala é encerrada e
 	// removida do store e seus arquivos são liberados, como na REST close (RN-13, RF-18 — 033/T3302)
-	sigHandler.SetRoomClosedListener(roomHandler.CloseRoomFromSession)
+	sigHandler.SetRoomClosedListener(func(roomID string) {
+		roomHandler.CloseRoomFromSession(roomID)
+		if opsService != nil {
+			opsService.Audit().Drop(roomID)
+		}
+	})
 
 	// Quando o status da sessão muda no hub (publishing ou reconnecting), o store da sala acompanha, para que /info,
 	// /rooms/active e o join reflitam a transmissão (RF-18 — 035/T3504)
@@ -183,18 +231,66 @@ func newServer(cfg serverConfig) (http.Handler, error) {
 
 	// Servidor SPA do Aluno (Frontend Web). No modo de desenvolvimento a página é do Vite: a 8080 redireciona
 	// para ele, para não servir o build antigo de apps/web/dist como segunda entrada (008, RF-801/RF-803).
+	var root http.Handler = http.NotFoundHandler()
 	if cfg.DevWebPort != "" {
 		log.Printf("Modo de desenvolvimento: páginas do web do aluno redirecionadas para a porta %s (Vite)", cfg.DevWebPort)
-		mux.Handle("/", devWebRedirectHandler(cfg.DevWebPort))
+		root = devWebRedirectHandler(cfg.DevWebPort)
 	} else if cfg.WebDir != "" {
 		log.Printf("MLab servindo frontend web do aluno a partir de: %s", cfg.WebDir)
-		mux.Handle("/", spaHandler(cfg.WebDir))
+		root = spaHandler(cfg.WebDir)
 	} else {
 		log.Println("AVISO: Diretório do frontend web não encontrado. Servidor operando apenas como API/SFU.")
 	}
 
+	// Painel de diagnóstico (058, ADR 0013): na frente de "/", e só com MLAB_OPS_FILE. Tudo o que ele recusa recebe
+	// a resposta de "/" (RF-5810).
+	if opsService != nil {
+		opsHandler := newOpsHandler(cfg)
+		opsHandler.SetAPI(opsService.Handler())
+		root = opsHandler.Wrap(root)
+	}
+	mux.Handle("/", root)
+
 	return corsMiddleware(mux), nil
 
+}
+
+// newOpsHandler monta o painel de diagnóstico a partir do arquivo de credencial (058/RF-5801). Arquivo ausente deixa
+// o painel sem caminho até o cadastro; arquivo inválido é registrado sem o conteúdo.
+func newOpsHandler(cfg serverConfig) *ops.Handler {
+	creds := ops.NewCredentialStore(cfg.OpsFile)
+	if err := creds.Load(); err != nil && !errors.Is(err, ops.ErrNoCredential) {
+		log.Printf("[ops] credencial indisponível: %v", err)
+	}
+	return ops.NewHandler(ops.Config{
+		Credentials:    creds,
+		WebDir:         cfg.OpsWebDir,
+		TrustForwarded: ops.TrustForwardedFromEnv(),
+	})
+}
+
+// resolveOpsWebDir descobre a pasta do bundle do painel (dist-ops), como resolveWebDir faz com o web do aluno.
+func resolveOpsWebDir() string {
+	candidates := []string{}
+	if dir := os.Getenv("OPS_WEB_DIR"); dir != "" {
+		candidates = append(candidates, dir)
+	}
+	if execPath, err := os.Executable(); err == nil {
+		execDir := filepath.Dir(execPath)
+		candidates = append(candidates,
+			filepath.Join(execDir, "web-ops"),
+			filepath.Join(execDir, "../web-ops"),
+			filepath.Join(execDir, "../../web/dist-ops"),
+			filepath.Join(execDir, "../../../apps/web/dist-ops"),
+		)
+	}
+	candidates = append(candidates, "web-ops", "apps/web/dist-ops", "../web/dist-ops", "../../apps/web/dist-ops")
+	for _, c := range candidates {
+		if stat, err := os.Stat(c); err == nil && stat.IsDir() {
+			return c
+		}
+	}
+	return ""
 }
 
 // jwtSecretBytes é o tamanho do segredo JWT gerado quando JWT_SECRET não é fornecido.

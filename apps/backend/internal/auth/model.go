@@ -6,6 +6,9 @@ type Role string
 const (
 	RoleProfessor Role = "professor"
 	RoleAluno     Role = "aluno"
+	// RoleAdmin é o operador do painel de diagnóstico (ADR 0013, 058/RN-5801): não vale nas rotas do professor nem
+	// no WebSocket.
+	RoleAdmin Role = "admin"
 )
 
 // SessionRequest é o payload do POST /auth/session para identificação direta do professor.

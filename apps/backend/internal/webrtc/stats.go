@@ -1,0 +1,134 @@
+package webrtc
+
+import (
+	"time"
+
+	"github.com/pion/rtcp"
+	"github.com/pion/webrtc/v3"
+)
+
+// videoClockRate é a taxa do relógio RTP do vídeo, usada para converter o jitter do Receiver Report em ms.
+const videoClockRate = 90000
+
+// minBitrateInterval é o intervalo mínimo entre duas amostras de bytes para recalcular o bitrate (058/RF-5815).
+const minBitrateInterval = time.Second
+
+// SubscriberStats são as métricas de um aluno, lidas da SFU para o painel de diagnóstico (058/RF-5815). A SFU não
+// decodifica a mídia, então não há FPS (C-5809).
+type SubscriberStats struct {
+	ConnectionState string  `json:"connection_state"`
+	RTTMs           float64 `json:"rtt_ms"`
+	BitrateKbps     float64 `json:"bitrate_kbps"`
+	PacketLoss      float64 `json:"packet_loss"` // fração do último Receiver Report (0 a 1)
+	JitterMs        float64 `json:"jitter_ms"`
+}
+
+type receiverSample struct {
+	fractionLost float64
+	jitterMs     float64
+}
+
+type bytesSample struct {
+	bytes   uint64
+	at      time.Time
+	bitrate float64
+}
+
+// recordReceiverReport guarda a perda e o jitter do último Receiver Report de vídeo do aluno.
+func (r *Room) recordReceiverReport(subscriberID string, rr *rtcp.ReceiverReport) {
+	if len(rr.Reports) == 0 {
+		return
+	}
+	rep := rr.Reports[0]
+	r.statsMu.Lock()
+	r.receiver[subscriberID] = receiverSample{
+		fractionLost: float64(rep.FractionLost) / 256,
+		jitterMs:     float64(rep.Jitter) * 1000 / videoClockRate,
+	}
+	r.statsMu.Unlock()
+}
+
+// subscriberStats lê as métricas de todos os alunos da sala.
+func (r *Room) subscriberStats(now time.Time) map[string]SubscriberStats {
+	r.mu.RLock()
+	pcs := make(map[string]*webrtc.PeerConnection, len(r.subscribers))
+	for id, pc := range r.subscribers {
+		pcs[id] = pc
+	}
+	r.mu.RUnlock()
+
+	out := make(map[string]SubscriberStats, len(pcs))
+	for id, pc := range pcs {
+		st := SubscriberStats{ConnectionState: pc.ConnectionState().String()}
+		var sent uint64
+		for _, s := range pc.GetStats() {
+			switch v := s.(type) {
+			case webrtc.ICECandidatePairStats:
+				if v.Nominated && v.State == webrtc.StatsICECandidatePairStateSucceeded {
+					st.RTTMs = v.CurrentRoundTripTime * 1000
+				}
+			case webrtc.TransportStats:
+				sent = v.BytesSent
+			}
+		}
+
+		r.statsMu.Lock()
+		if rs, ok := r.receiver[id]; ok {
+			st.PacketLoss, st.JitterMs = rs.fractionLost, rs.jitterMs
+		}
+		prev, ok := r.sent[id]
+		next := nextBytesSample(prev, ok, sent, now)
+		r.sent[id] = next
+		st.BitrateKbps = next.bitrate
+		r.statsMu.Unlock()
+
+		out[id] = st
+	}
+	return out
+}
+
+// nextBytesSample calcula o bitrate enviado (kbps) desde a amostra anterior, com intervalo mínimo de 1 s; antes disso
+// mantém o valor anterior. Sem amostra anterior, ou com o contador reiniciado (nova conexão), começa do zero.
+func nextBytesSample(prev bytesSample, ok bool, sent uint64, now time.Time) bytesSample {
+	switch {
+	case !ok || sent < prev.bytes:
+		return bytesSample{bytes: sent, at: now}
+	case now.Sub(prev.at) >= minBitrateInterval:
+		rate := float64(sent-prev.bytes) * 8 / now.Sub(prev.at).Seconds() / 1000
+		return bytesSample{bytes: sent, at: now, bitrate: rate}
+	default:
+		return prev
+	}
+}
+
+// closeSubscriber fecha e remove a PeerConnection do aluno (058/RF-5820).
+func (r *Room) closeSubscriber(subscriberID string) {
+	r.mu.Lock()
+	pc, ok := r.subscribers[subscriberID]
+	delete(r.subscribers, subscriberID)
+	delete(r.subscriberGen, subscriberID)
+	r.mu.Unlock()
+	r.statsMu.Lock()
+	delete(r.receiver, subscriberID)
+	delete(r.sent, subscriberID)
+	r.statsMu.Unlock()
+	if ok {
+		_ = pc.Close()
+	}
+}
+
+// SubscriberStats devolve as métricas dos alunos da sala; sala inexistente devolve um mapa vazio.
+func (s *SFUService) SubscriberStats(roomID string) map[string]SubscriberStats {
+	room, ok := s.getRoom(roomID)
+	if !ok {
+		return map[string]SubscriberStats{}
+	}
+	return room.subscriberStats(time.Now())
+}
+
+// CloseSubscriber fecha a PeerConnection do aluno removido pelo painel. Sem efeito se a sala ou o aluno não existem.
+func (s *SFUService) CloseSubscriber(roomID, subscriberID string) {
+	if room, ok := s.getRoom(roomID); ok {
+		room.closeSubscriber(subscriberID)
+	}
+}

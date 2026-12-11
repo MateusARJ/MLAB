@@ -60,7 +60,14 @@ type smokeEnv struct {
 
 func newSmokeEnv(t *testing.T) *smokeEnv {
 	t.Helper()
-	handler, err := newServer(serverConfig{UDPPortMin: smokeUDPPortMin, UDPPortMax: smokeUDPPortMax})
+	return newSmokeEnvWith(t, serverConfig{})
+}
+
+// newSmokeEnvWith sobe o servidor real com campos extras da configuração (ex.: o painel de diagnóstico — 058).
+func newSmokeEnvWith(t *testing.T, cfg serverConfig) *smokeEnv {
+	t.Helper()
+	cfg.UDPPortMin, cfg.UDPPortMax = smokeUDPPortMin, smokeUDPPortMax
+	handler, err := newServer(cfg)
 	if err != nil {
 		t.Fatalf("newServer: %v", err)
 	}

@@ -12,7 +12,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "out/**", "build/**"]
+      "outputs": ["dist/**", "dist-ops/**", "out/**", "build/**"]
     },
     "dev": {
       "cache": false,

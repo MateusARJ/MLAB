@@ -1,15 +1,15 @@
 {
   "name": "@mlab/web",
-  "version": "2.3.4",
+  "version": "2.4.0",
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.ops.config.ts",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist dist-ops"
   },
   "dependencies": {
     "@mlab/types": "*",

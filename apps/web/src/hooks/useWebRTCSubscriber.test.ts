@@ -337,6 +337,86 @@ describe('useWebRTCSubscriber Hook', () => {
     }
   });
 
+  describe('moderação pelo painel de diagnóstico (058)', () => {
+    const emit = async (type: string, payload: unknown) => {
+      await act(async () => {
+        await mockWsInstance.onmessage({ data: JSON.stringify({ type, payload }) });
+      });
+    };
+
+    it('deve ir para removed sem reconectar ao receber close 4003 (RF-5829)', async () => {
+      vi.useFakeTimers();
+      try {
+        const { result } = await renderSubscriber();
+        const firstWs = mockWsInstance;
+        await act(async () => {
+          firstWs.onclose({ code: 4003, reason: 'Removed By Moderator' });
+        });
+        await act(async () => {
+          vi.advanceTimersByTime(35000);
+        });
+        expect(result.current.connectionStatus).toBe('removed');
+        expect(mockWsInstance).toBe(firstWs);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('deve marcar a mensagem apagada e desfazer a fixação (RF-5830)', async () => {
+      const { result } = await renderSubscriber();
+      await emit('chat-history', {
+        messages: [
+          { message_id: 'm1', name: 'Ana', content: 'oi', pinned: true },
+          { message_id: 'm2', name: 'Bia', content: 'tchau' },
+        ],
+      });
+      await emit('chat-message-deleted', { message_id: 'm1' });
+      expect(result.current.messages[0]).toMatchObject({ deleted: true, content: '', pinned: false });
+      expect(result.current.messages[1]).toMatchObject({ content: 'tchau' });
+    });
+
+    it('deve bloquear o chat com silêncio, pausa e liberar ao desfazer (RF-5831)', async () => {
+      const { result } = await renderSubscriber();
+      expect(result.current.chatBlockedReason).toBeNull();
+
+      await emit('chat-muted', { muted: true });
+      expect(result.current.chatBlockedReason).toBe('Você está silenciado pelo moderador da transmissão');
+      await emit('chat-paused', { paused: true });
+      expect(result.current.chatBlockedReason).toBe('O chat está pausado pelo moderador da transmissão');
+      await emit('chat-paused', { paused: false });
+      await emit('chat-muted', { muted: false });
+      expect(result.current.chatBlockedReason).toBeNull();
+
+      await emit('error', { code: 'CHAT_MUTED', message: 'x' });
+      expect(result.current.chatNotice).toBe('Você está silenciado pelo moderador da transmissão');
+      await emit('error', { code: 'CHAT_PAUSED', message: 'x' });
+      expect(result.current.chatNotice).toBe('O chat está pausado pelo moderador da transmissão');
+    });
+
+    it('deve liberar o chat quando o prazo do silêncio vence (RF-5831)', async () => {
+      vi.useFakeTimers();
+      try {
+        const { result } = await renderSubscriber();
+        await emit('chat-muted', { muted: true, until: new Date(Date.now() + 60_000).toISOString() });
+        expect(result.current.chatBlockedReason).not.toBeNull();
+        await act(async () => {
+          vi.advanceTimersByTime(60_001);
+        });
+        expect(result.current.chatBlockedReason).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('deve guardar e remover o aviso do moderador (RF-5832)', async () => {
+      const { result } = await renderSubscriber();
+      await emit('moderator-notice', { text: 'Prova amanhã' });
+      expect(result.current.moderatorNotice).toBe('Prova amanhã');
+      await emit('moderator-notice', { text: '' });
+      expect(result.current.moderatorNotice).toBe('');
+    });
+  });
+
   describe('fila de sinalização e negociação obsoleta (023)', () => {
     beforeEach(() => {
       class FakeInit {

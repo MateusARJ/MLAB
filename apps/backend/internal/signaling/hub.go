@@ -132,6 +132,14 @@ type Hub struct {
 	studentsMu        sync.RWMutex
 	connectedStudents map[string]string
 
+	// Moderação pelo painel (058). moderationMu protege ban e tranca, lidos pelo join; commands leva as ações à run().
+	moderationMu sync.RWMutex
+	mod          moderationState
+	commands     chan func()
+
+	// onAudit é chamado (na goroutine do hub) a cada conexão, desconexão ou recusa, para a auditoria (058/RF-5817).
+	onAudit func(roomID string, e AuditEntry)
+
 	// onClosed é chamado (na goroutine do hub) quando a sala é encerrada pelo WebSocket
 	// (end-session ou timeout de reconexão), para liberar recursos fora do hub, como arquivos.
 	onClosed func(roomID string)
@@ -145,6 +153,7 @@ type Hub struct {
 type hubCallbacks struct {
 	onClosed        func(roomID string)
 	onStatusChanged func(roomID string, status SessionStatus)
+	onAudit         func(roomID string, e AuditEntry)
 }
 
 // newHub cria e inicia um Hub para a sala especificada.
@@ -178,9 +187,12 @@ func newHubWithCallbacks(roomID string, sfu SFU, cb hubCallbacks) *Hub {
 		sfu:           sfu,
 
 		connectedStudents: make(map[string]string),
+		mod:               newModerationState(),
+		commands:          make(chan func()),
 
 		onClosed:        cb.onClosed,
 		onStatusChanged: cb.onStatusChanged,
+		onAudit:         cb.onAudit,
 	}
 	go h.run()
 	return h
@@ -243,6 +255,9 @@ func (h *Hub) run() {
 		case f := <-h.fileShared:
 			h.sharedFiles = append(h.sharedFiles, f)
 			h.broadcastAll(TypeFileShared, f)
+
+		case fn := <-h.commands:
+			fn()
 		}
 
 		if h.isClosed() {
@@ -293,6 +308,11 @@ func (h *Hub) onRegister(c *Client) {
 		return
 	}
 
+	// Aluno banido pelo painel (token antigo) é recusado com 4003 e não entra na sala (058/RF-5822).
+	if h.refuseBanned(c) {
+		return
+	}
+
 	// Sessão única (RN-04, ADR 0010): se outro aluno com a mesma matrícula já está conectado,
 	// a conexão nova é recusada com 4002 e não entra na sala; a conexão existente não muda
 	// (027/RF-2703). O unregister da conexão recusada é ignorado, pois ela não está em clients.
@@ -313,6 +333,7 @@ func (h *Hub) onRegister(c *Client) {
 	if oldClient, exists := h.clients[c.participantID]; exists && oldClient != c {
 		log.Printf("hub[%s]: substituindo conexão anterior do participante %s (%s)", h.roomID, c.role, c.participantID)
 		oldClient.closeWithCode(CloseDuplicateSession, closeDuplicateSessionReason)
+		h.audit(oldClient, "disconnect", fmt.Sprintf("%s (código %d)", reasonReplaced, CloseDuplicateSession))
 	}
 	if key != "" {
 		h.studentsMu.Lock()
@@ -371,6 +392,9 @@ func (h *Hub) onRegister(c *Client) {
 		})
 	}
 
+	// Estado da moderação: chat pausado, aviso fixado e silêncio do próprio aluno (058/RF-5823, RF-5826, RF-5827).
+	h.sendModerationState(c)
+
 	// Se for aluno conectando/reconectando e o professor já estiver transmitindo, solicita Keyframe imediato
 	if c.role == RoleAluno && h.status == SessionPublishing && h.sfu != nil {
 		_ = h.sfu.RequestKeyFrame(h.roomID)
@@ -381,6 +405,7 @@ func (h *Hub) onRegister(c *Client) {
 
 	log.Printf("hub[%s]: %s %s registrado (total=%d)",
 		h.roomID, c.role, c.participantID, len(h.clients))
+	h.audit(c, "connect", "")
 }
 
 func (h *Hub) onUnregister(c *Client) {
@@ -413,6 +438,7 @@ func (h *Hub) onUnregister(c *Client) {
 
 	log.Printf("hub[%s]: %s %s desconectado (total=%d)",
 		h.roomID, c.role, c.participantID, len(h.clients))
+	h.audit(c, "disconnect", leaveDetail(c))
 
 	// Se era o publisher, inicia o timer de reconexão (§10a).
 	if c.participantID == h.publisherID && h.status == SessionPublishing {
@@ -596,6 +622,11 @@ func (h *Hub) onChatMessage(c *Client, msg WsMessage) {
 		return // descarta vazio
 	}
 
+	// Chat pausado ou aluno silenciado pelo painel (058/RF-5823, RF-5826).
+	if h.chatBlocked(c) {
+		return
+	}
+
 	// Rate limit (§10b).
 	if tracker, ok := h.chatLimits[c.participantID]; ok {
 		if !tracker.allow() {
@@ -709,6 +740,7 @@ func (h *Hub) closeSession() {
 	h.broadcastAll(TypeRoomClosed, struct{}{})
 	for _, c := range h.clients {
 		c.close()
+		h.audit(c, "disconnect", reasonRoomClosed)
 	}
 	h.clients = make(map[string]*Client)
 	h.studentsMu.Lock()
@@ -751,6 +783,10 @@ func (h *Hub) release() {
 	h.sharedFiles = nil
 	h.pinnedPublic = nil
 	h.pinnedPrivate = nil
+	// Ban, silêncio, tranca, pausa e aviso valem só enquanto a sala existir (058/RN-5803).
+	h.moderationMu.Lock()
+	h.mod = newModerationState()
+	h.moderationMu.Unlock()
 }
 
 // terminated informa, sem bloquear, se a goroutine run() já terminou. Os canais com buffer (internal, inbound,

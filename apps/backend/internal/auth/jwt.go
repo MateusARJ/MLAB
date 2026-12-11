@@ -78,6 +78,33 @@ func StudentMapClaims(participantID, name, studentID, roomID string) jwt.MapClai
 	}
 }
 
+// AdminTTL é a validade da sessão do painel de diagnóstico (058/RF-5807).
+const AdminTTL = 30 * time.Minute
+
+// AdminMapClaims monta os claims do painel de diagnóstico: sub fixo "ops", role admin, sid = geração da credencial
+// (invalida sessões antigas no recadastro — 058/RF-5804), iat e exp.
+func AdminMapClaims(generation int) jwt.MapClaims {
+	now := time.Now()
+	return jwt.MapClaims{
+		"sub":  "ops",
+		"role": string(RoleAdmin),
+		"sid":  generation,
+		"iat":  now.Unix(),
+		"exp":  now.Add(AdminTTL).Unix(),
+	}
+}
+
+// ClaimSessionGeneration extrai a claim "sid" do token do painel, ou -1 sem ela.
+func ClaimSessionGeneration(claims jwt.MapClaims) int {
+	switch v := claims["sid"].(type) {
+	case float64:
+		return int(v)
+	case int:
+		return v
+	}
+	return -1
+}
+
 // SignToken assina um conjunto de claims e retorna o token string.
 func SignToken(claims jwt.MapClaims) (string, error) {
 	secret, err := jwtSecret()

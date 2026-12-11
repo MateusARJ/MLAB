@@ -80,6 +80,12 @@ export interface BackendEnvInput {
   parentPid: number
   logFile?: string
   port?: number
+  /** Arquivo da credencial do painel de diagnóstico (058/RF-5801). */
+  opsFile?: string
+  /** Pasta do bundle do painel (dist-ops). */
+  opsWebDir?: string
+  /** Log do app do professor (mlab-main.log), mostrado no painel (058/RF-5836). */
+  appLogFile?: string
 }
 
 /** Monta o ambiente do processo do backend conforme o contrato (variáveis novas e existentes). */
@@ -96,6 +102,9 @@ export function buildBackendEnv(input: BackendEnvInput): NodeJS.ProcessEnv {
     MLAB_PARENT_PID: String(input.parentPid)
   }
   if (input.logFile) env.MLAB_LOG_FILE = input.logFile
+  if (input.opsFile) env.MLAB_OPS_FILE = input.opsFile
+  if (input.opsWebDir) env.OPS_WEB_DIR = input.opsWebDir
+  if (input.appLogFile) env.MLAB_APP_LOG_FILE = input.appLogFile
   return env
 }
 

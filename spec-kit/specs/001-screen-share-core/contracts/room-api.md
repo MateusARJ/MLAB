@@ -133,6 +133,11 @@ Aluno informa Nome e Matrícula e recebe um JWT de sessão. `{roomId}` aceita o 
   matrícula em maiúsculas antes de validar (`046-formato-matricula`, RF-4601, RF-4602).
 - `404 Room not found` — slug/id inexistente.
 - `409 Room closed` — sala já encerrada.
+- `403 Removed by moderator` — matrícula ou IP banidos pelo painel de diagnóstico. Corpo:
+  `{"error": "Você foi removido pelo moderador da transmissão."}`. Verificado logo depois de a sala ser encontrada e não
+  estar encerrada (ADR 0013, feature 058, RF-5822).
+- `403 Room locked` — sala trancada pelo painel. Corpo: `{"error": "A entrada nesta transmissão está fechada no
+  momento."}`. Verificado depois do ban e antes do `409 Student ID in use` (RF-5825).
 - `409 Student ID in use` — já há WebSocket ativo de um aluno com a mesma matrícula na sala (sem diferenciar
   maiúsculas). Corpo: `{"error": "Esta matrícula já está conectada nesta transmissão."}`. Tem precedência sobre o
   `429` (RN-04, ADR 0010, feature 027).

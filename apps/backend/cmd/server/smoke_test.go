@@ -9,9 +9,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/MateusARJ/MLAB/apps/backend/internal/ops"
 )
 
 type chatPayload struct {
@@ -368,6 +371,128 @@ func TestSmoke(t *testing.T) {
 			t.Error("reconexão com o mesmo token não derrubou a conexão anterior")
 		case code != 4001:
 			t.Errorf("reconexão com o mesmo token: conexão anterior caiu com close code %d, esperado 4001 (-1 = sem close frame)", code)
+		}
+	})
+
+	t.Run("A21_painel_de_diagnostico", func(t *testing.T) {
+		e := newSmokeEnvWith(t, serverConfig{OpsFile: filepath.Join(t.TempDir(), "ops.json"), LogBuffer: ops.NewLogBuffer()})
+		profTok := e.profSession("Prof A20")
+		r := e.createRoom(profTok, "Aula A20")
+		prof := e.mustWS("professor", r.ID, profTok)
+		prof.expect("session-state", 5*time.Second)
+		j := e.mustJoin(r.ID, "Aluno A20", smokeValidStudent)
+		aluno := e.mustWS("aluno", r.ID, j.Token)
+		aluno.expect("session-state", 5*time.Second)
+
+		// Cadastro pelo token do app do professor (chave de host + loopback) — RF-5802 a RF-5804.
+		code, data := e.postJSON("/auth/ops-token", "", nil, map[string]string{"X-MLab-Host-Key": smokeHostKey})
+		if code != http.StatusOK {
+			t.Fatalf("ops-token: %d %s", code, data)
+		}
+		setupTok := mustDecode[struct {
+			Token string `json:"token"`
+		}](t, data).Token
+		code, data = e.postJSON("/"+setupTok+"/api/setup", "", map[string]string{"name": "operador", "password": "senha-muito-forte", "pin": "4821"}, nil)
+		if code != http.StatusOK {
+			t.Fatalf("setup: %d %s", code, data)
+		}
+		panel := strings.TrimSuffix(mustDecode[struct {
+			PanelPath string `json:"panel_path"`
+		}](t, data).PanelPath, "/")
+
+		// Login e PIN — RF-5806, RF-5807.
+		code, data = e.postJSON(panel+"/api/login", "", map[string]string{"name": "operador", "password": "senha-muito-forte"}, nil)
+		if code != http.StatusOK {
+			t.Fatalf("login: %d %s", code, data)
+		}
+		pre := mustDecode[struct {
+			PreToken string `json:"pre_token"`
+		}](t, data).PreToken
+		code, data = e.postJSON(panel+"/api/pin", "", map[string]string{"pre_token": pre, "pin": "4821"}, nil)
+		if code != http.StatusOK {
+			t.Fatalf("pin: %d %s", code, data)
+		}
+		opsTok := mustDecode[struct {
+			Token string `json:"token"`
+		}](t, data).Token
+
+		// Sala e aluno visíveis com IP e navegador — RF-5813, RF-5814.
+		code, data, _ = e.do(http.MethodGet, panel+"/api/rooms/"+r.ID, opsTok, nil, "", nil)
+		if code != http.StatusOK || !strings.Contains(string(data), smokeValidStudent) || !strings.Contains(string(data), "127.0.0.1") {
+			t.Fatalf("detalhe da sala: %d %s", code, data)
+		}
+		var alunoID string
+		for _, p := range mustDecode[struct {
+			Participants []struct {
+				ParticipantID string `json:"participant_id"`
+				Role          string `json:"role"`
+			} `json:"participants"`
+		}](t, data).Participants {
+			if p.Role == "aluno" {
+				alunoID = p.ParticipantID
+			}
+		}
+
+		// Silenciar — RF-5823.
+		if code, data = e.postJSON(panel+"/api/rooms/"+r.ID+"/participants/"+alunoID+"/mute", opsTok, map[string]int{"minutes": 5}, nil); code != http.StatusNoContent {
+			t.Fatalf("mute: %d %s", code, data)
+		}
+		if _, ok := aluno.waitFor(func(m wsMsg) bool { return m.Type == "chat-muted" }, 5*time.Second); !ok {
+			t.Error("aluno não recebeu chat-muted")
+		}
+		aluno.send("chat-message", map[string]any{"content": "posso falar?"})
+		if _, ok := aluno.waitFor(func(m wsMsg) bool { return m.Type == "error" && strings.Contains(string(m.Payload), "CHAT_MUTED") }, 5*time.Second); !ok {
+			t.Error("aluno silenciado deveria receber CHAT_MUTED")
+		}
+
+		// Apagar mensagem — RF-5824.
+		prof.send("chat-message", map[string]any{"content": "mensagem a apagar"})
+		msg, ok := prof.waitFor(isChatWith("mensagem a apagar"), 5*time.Second)
+		if !ok {
+			t.Fatal("professor não recebeu o eco do chat")
+		}
+		msgID := payloadField[struct {
+			MessageID string `json:"message_id"`
+		}](t, msg).MessageID
+		if code, _, _ = e.do(http.MethodDelete, panel+"/api/rooms/"+r.ID+"/messages/"+msgID, opsTok, nil, "", nil); code != http.StatusNoContent {
+			t.Fatalf("delete: %d", code)
+		}
+		if _, ok := prof.waitFor(func(m wsMsg) bool { return m.Type == "chat-message-deleted" }, 5*time.Second); !ok {
+			t.Error("professor não recebeu chat-message-deleted")
+		}
+
+		// Remover e banir — RF-5820 a RF-5822.
+		if code, data = e.postJSON(panel+"/api/rooms/"+r.ID+"/participants/"+alunoID+"/kick", opsTok, map[string]bool{"ban": true}, nil); code != http.StatusNoContent {
+			t.Fatalf("kick: %d %s", code, data)
+		}
+		if code, closed := aluno.waitClosed(5 * time.Second); !closed || code != 4003 {
+			t.Errorf("aluno removido: close %d (fechou=%v), esperado 4003", code, closed)
+		}
+		if _, ok := prof.waitFor(func(m wsMsg) bool { return m.Type == "participant-left" }, 5*time.Second); !ok {
+			t.Error("professor deveria ver o aluno sair da lista")
+		}
+		if code, data := e.join(r.ID, "Aluno A20", smokeValidStudent); code != http.StatusForbidden {
+			t.Errorf("join do banido: %d %+v, esperado 403", code, data)
+		}
+		volta := e.mustWS("aluno-token-antigo", r.ID, j.Token)
+		if code, closed := volta.waitClosed(5 * time.Second); !closed || code != 4003 {
+			t.Errorf("WebSocket do banido com token antigo: close %d (fechou=%v), esperado 4003", code, closed)
+		}
+
+		// Auditoria registra as ações — RF-5817, RF-5828.
+		code, data, _ = e.do(http.MethodGet, panel+"/api/rooms/"+r.ID+"/audit", opsTok, nil, "", nil)
+		for _, kind := range []string{"join", "connect", "mute", "delete", "kick", "ban", "refused"} {
+			if !strings.Contains(string(data), `"kind":"`+kind+`"`) {
+				t.Errorf("auditoria sem %q: %s", kind, data)
+			}
+		}
+
+		// Log dos alunos com o motivo da saída e da recusa — RF-5839 a RF-5841.
+		code, data, _ = e.do(http.MethodGet, panel+"/api/rooms/"+r.ID+"/export?kind=students&format=csv", opsTok, nil, "", nil)
+		for _, want := range []string{"removido pelo moderador (código 4003)", "matrícula ou IP banidos", "entrou pelo link"} {
+			if code != http.StatusOK || !strings.Contains(string(data), want) {
+				t.Errorf("log dos alunos sem %q: %d %s", want, code, data)
+			}
 		}
 	})
 

@@ -933,3 +933,100 @@ func TestCloseRoomFromSession(t *testing.T) {
 		t.Errorf("o aviso atrasado não deveria encerrar o mDNS da sala nova (paradas=%d)", paradas)
 	}
 }
+
+// TestJoinModeracao cobre RF-5822 e RF-5825 (058): matrícula ou IP banidos → 403 de remoção; sala trancada → 403 de
+// entrada fechada; os dois antes do 409 da matrícula em uso; entrada aceita vai para a auditoria com IP e navegador.
+func TestJoinModeracao(t *testing.T) {
+	t.Setenv("JWT_SECRET", "test-secret-12345")
+
+	store := NewInMemoryStore()
+	handler := NewHandler(store)
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+
+	var banned, locked bool
+	var gotIP string
+	handler.SetModerationChecker(func(roomID, studentID, ip string) (bool, bool) {
+		gotIP = ip
+		return banned, locked
+	})
+	handler.SetStudentConnectedChecker(func(string, string) bool { return true })
+	handler.SetClientIP(func(r *http.Request) string { return "10.1.2.3" })
+	type entrada struct{ room, name, sid, ip, ua string }
+	var audits []entrada
+	var refused []string
+	handler.SetJoinAudit(func(roomID, kind, name, studentID, ip, ua, detail string) {
+		if kind == "refused" {
+			refused = append(refused, detail)
+			return
+		}
+		audits = append(audits, entrada{roomID, name, studentID, ip, ua})
+	})
+
+	sala := &Room{ID: "sala-058", Slug: "sala-058", Status: StatusPublishing, MaxParticipants: 10, CreatedAt: time.Now().UTC()}
+	if err := store.CreateRoom(context.Background(), sala); err != nil {
+		t.Fatal(err)
+	}
+	join := func() (*httptest.ResponseRecorder, string) {
+		req := httptest.NewRequest("POST", "/rooms/sala-058/join", bytes.NewReader([]byte(`{"name": "Ana", "student_id": "2025116TADS0001"}`)))
+		req.Header.Set("User-Agent", "Navegador/1.0")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		var body map[string]string
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		return rec, body["error"]
+	}
+
+	banned, locked = true, true
+	if rec, msg := join(); rec.Code != http.StatusForbidden || msg != "Você foi removido pelo moderador da transmissão." {
+		t.Fatalf("banido: %d %q", rec.Code, msg)
+	}
+	if gotIP != "10.1.2.3" {
+		t.Fatalf("o IP do join deveria vir do resolvedor, veio %q", gotIP)
+	}
+	banned = false
+	if rec, msg := join(); rec.Code != http.StatusForbidden || msg != "A entrada nesta transmissão está fechada no momento." {
+		t.Fatalf("trancada: %d %q", rec.Code, msg)
+	}
+	locked = false
+	if rec, _ := join(); rec.Code != http.StatusConflict {
+		t.Fatalf("sem moderação vale o 409 da matrícula em uso, veio %d", rec.Code)
+	}
+	if n, _ := store.CountParticipants(context.Background(), "sala-058"); n != 0 || len(audits) != 0 {
+		t.Fatalf("recusas não registram participante nem entrada (count %d, audits %d)", n, len(audits))
+	}
+	// 058/RF-5840: as recusas entram na auditoria com o motivo.
+	if strings.Join(refused, "|") != "matrícula ou IP banidos|sala trancada|matrícula já conectada" {
+		t.Fatalf("recusas auditadas = %v", refused)
+	}
+
+	handler.SetStudentConnectedChecker(func(string, string) bool { return false })
+	if rec, _ := join(); rec.Code != http.StatusOK {
+		t.Fatalf("entrada liberada: %d", rec.Code)
+	}
+	if len(audits) != 1 || audits[0] != (entrada{"sala-058", "Ana", "2025116TADS0001", "10.1.2.3", "Navegador/1.0"}) {
+		t.Fatalf("auditoria = %+v", audits)
+	}
+}
+
+// TestListActiveRooms (058/RF-5813): só salas não encerradas, da mais nova à mais antiga, como cópias.
+func TestListActiveRooms(t *testing.T) {
+	store := NewInMemoryStore()
+	ctx := context.Background()
+	base := time.Now().UTC()
+	for i, st := range []Status{StatusWaiting, StatusClosed, StatusPublishing} {
+		r := &Room{ID: fmt.Sprintf("r%d", i), Slug: fmt.Sprintf("s%d", i), Status: st, MaxParticipants: 5, CreatedAt: base.Add(time.Duration(i) * time.Minute)}
+		if err := store.CreateRoom(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rooms, err := store.ListActiveRooms(ctx)
+	if err != nil || len(rooms) != 2 || rooms[0].ID != "r2" || rooms[1].ID != "r0" {
+		t.Fatalf("ListActiveRooms = %+v, %v", rooms, err)
+	}
+	rooms[0].Title = "alterado"
+	again, _ := store.ListActiveRooms(ctx)
+	if again[0].Title == "alterado" {
+		t.Fatal("ListActiveRooms deveria devolver cópias")
+	}
+}

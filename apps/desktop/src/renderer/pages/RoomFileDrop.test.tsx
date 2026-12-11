@@ -65,6 +65,8 @@ describe('Room — arrastar arquivos para a aba Arquivos (018)', () => {
       lastHandRaised: null,
       dismissHandToast: vi.fn(),
       lowerStudentHand: vi.fn(),
+      isStudentChatPaused: false,
+      moderatorNotice: '',
       sendChatMessage: vi.fn(),
       pinChatMessage: vi.fn(),
       sendStreamPause: vi.fn(),

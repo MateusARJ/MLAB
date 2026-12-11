@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +29,8 @@ type Store interface {
 	GetRoomBySlug(ctx context.Context, slug string) (*Room, error)
 	GetRoomByOwnerID(ctx context.Context, ownerID string) (*Room, error)
 	GetActiveRoom(ctx context.Context) (*Room, error)
+	// ListActiveRooms devolve cópias das salas não encerradas, da mais nova à mais antiga (058/RF-5813).
+	ListActiveRooms(ctx context.Context) ([]Room, error)
 	UpdateRoomStatus(ctx context.Context, roomID string, status Status, closedAt *time.Time) error
 	// SetSessionStatus registra o status da sessão vindo do hub (waiting, publishing, reconnecting) sem reabrir sala
 	// encerrada (035/RF-3501, RNF-3501).
@@ -146,6 +149,19 @@ func (s *inMemoryStore) GetActiveRoom(_ context.Context) (*Room, error) {
 	}
 	copy := *best
 	return &copy, nil
+}
+
+func (s *inMemoryStore) ListActiveRooms(_ context.Context) ([]Room, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]Room, 0, len(s.rooms))
+	for _, r := range s.rooms {
+		if r.Status != StatusClosed {
+			out = append(out, *r)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	return out, nil
 }
 
 // activeRoomRank define a prioridade de uma sala ativa: publishing > reconnecting > waiting. Sala em outro status

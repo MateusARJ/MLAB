@@ -39,6 +39,7 @@ Decidimos implementar uma arquitetura de segurança em camadas acompanhada por u
 - **Rate Limiting no Chat:** Limite server-side de 5 mensagens/5s e 30 mensagens/minuto por participante com retorno `CHAT_RATE_LIMITED`.
 - **Prevenção XSS:** Sanitização e escape estrito de HTML no servidor e no frontend antes do envio e renderização do chat.
 - **Descarte de Payloads Nulos:** Mensagens vazias ou contendo apenas espaços em branco são descartadas antes da sinalização.
+- **Painel de diagnóstico (ADR 0013, 2026-12-04):** papel `admin` próprio, entrada em dois passos (nome e senha, depois PIN) com bloqueio progressivo por IP, respostas iguais às de página inexistente e moderação (remover, banir, silenciar, apagar mensagem). Os testes ficam em `apps/backend/internal/ops/*_test.go` e `signaling/hub_moderation_test.go` (feature 058): fallback idêntico, papel `admin` recusado nas rotas do professor e no WebSocket, bloqueio de tentativas e ausência de segredos no log.
 
 ---
 

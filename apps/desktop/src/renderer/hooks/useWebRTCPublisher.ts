@@ -89,6 +89,9 @@ export function useWebRTCPublisher({
   >('idle');
   const [error, setError] = useState<string | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
+  // Moderação pelo painel de diagnóstico (058/RF-5830, RF-5832): chat dos alunos pausado e aviso fixado.
+  const [isStudentChatPaused, setIsStudentChatPaused] = useState<boolean>(false);
+  const [moderatorNotice, setModeratorNotice] = useState<string>('');
   const [participants, setParticipants] = useState<any[]>([]);
   const [lastHandRaised, setLastHandRaised] = useState<HandToast | null>(null);
 
@@ -211,6 +214,8 @@ export function useWebRTCPublisher({
       };
 
       pc.oniceconnectionstatechange = () => {
+        // Vai para o log do app, que o painel de diagnóstico mostra (058/RF-5835).
+        console.info(`[WebRTC Publisher] conexão ICE: ${pc.iceConnectionState}`);
         if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
           setConnectionState('connected');
           setIsPublishing(true);
@@ -228,6 +233,7 @@ export function useWebRTCPublisher({
       };
 
       ws.onopen = () => {
+        console.info('[WebRTC Publisher] sinalização conectada');
         // Envia requisição para publicar na sala
         ws.send(
           JSON.stringify({
@@ -306,6 +312,20 @@ export function useWebRTCPublisher({
             if (msg.payload && Array.isArray(msg.payload.messages)) {
               setMessages(msg.payload.messages);
             }
+          } else if (msg.type === 'chat-message-deleted') {
+            // Mensagem apagada pelo moderador: some o conteúdo e a fixação (058/RF-5830).
+            const deletedId = msg.payload?.message_id;
+            if (deletedId) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  (m.message_id || m.id) === deletedId ? { ...m, content: '', pinned: false, deleted: true } : m
+                )
+              );
+            }
+          } else if (msg.type === 'chat-paused') {
+            setIsStudentChatPaused(!!msg.payload?.paused);
+          } else if (msg.type === 'moderator-notice') {
+            setModeratorNotice(typeof msg.payload?.text === 'string' ? msg.payload.text : '');
           } else if (msg.type === 'participants-update') {
             if (msg.payload && Array.isArray(msg.payload.participants)) {
               setParticipants(msg.payload.participants);
@@ -352,7 +372,8 @@ export function useWebRTCPublisher({
         setConnectionState('failed');
       };
 
-      ws.onclose = () => {
+      ws.onclose = (evt) => {
+        console.info(`[WebRTC Publisher] sinalização encerrada (código ${evt?.code ?? '?'})`);
         if (connectionState !== 'closed') {
           setConnectionState('closed');
           setIsPublishing(false);
@@ -614,6 +635,8 @@ export function useWebRTCPublisher({
     connectionState,
     error,
     messages,
+    isStudentChatPaused,
+    moderatorNotice,
     participants,
     lastHandRaised,
     dismissHandToast,
