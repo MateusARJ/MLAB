@@ -48,7 +48,7 @@ Checks:
 - [x] `go.mod`: só `github.com/pion/logging v0.2.4` movida para o bloco direto; `go.sum` intacto.
 
 ### T5902 — Codec trocado e vigia do vídeo do professor (#187)
-[ ] T5902
+[x] T5902
 Depends On: T5901
 Allowed Paths: `apps/backend/internal/webrtc/room.go`, `apps/backend/internal/webrtc/sfu.go`,
 `apps/backend/internal/webrtc/codec.go`, `apps/backend/internal/webrtc/*_test.go`,
@@ -58,13 +58,13 @@ Allowed Paths: `apps/backend/internal/webrtc/room.go`, `apps/backend/internal/we
 Prohibited Paths: `apps/backend/internal/{room,auth,ops}/**`, `apps/desktop/src/main/**`, `apps/web/**`,
 `apps/backend/go.mod`
 Checks:
-- [ ] RF-5904: `resolveTrackCodec` testada (vídeo com `audio/PCMU` → codec de vídeo negociado; áudio intacto);
+- [x] RF-5904: `resolveTrackCodec` testada (vídeo com `audio/PCMU` → codec de vídeo negociado; áudio intacto);
   pacotes com PT de outro tipo descartados com log agregado.
-- [ ] RF-5905: o hub envia `publisher-renegotiate` 5 s depois do `connected` sem vídeo; no máximo 2 por publicação;
+- [x] RF-5905: o hub envia `publisher-renegotiate` 5 s depois do `connected` sem vídeo; no máximo 2 por publicação;
   zera com `stream-started`; não dispara com a transmissão pausada; ignora a mensagem vinda de cliente (testes no hub
   com SFU falsa e relógio controlado).
-- [ ] Desktop: `publisher-renegotiate` chama `startPublishing` com o stream atual e grava log (teste do hook).
-- [ ] `PublisherRenegotiatePayload` em `packages/types`.
+- [x] Desktop: `publisher-renegotiate` chama `startPublishing` com o stream atual e grava log (teste do hook).
+- [x] `PublisherRenegotiatePayload` em `packages/types`.
 
 ### T5903 — Controle de keyframes
 [ ] T5903

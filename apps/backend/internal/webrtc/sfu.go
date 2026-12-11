@@ -24,6 +24,16 @@ type SFUService struct {
 	rooms        map[string]*Room
 	mu           sync.RWMutex
 	onTrackReady func(roomID string)
+	// onVideoMissing é chamado quando a mídia do professor conecta e o vídeo não chega no prazo (059/RF-5905).
+	onVideoMissing func(roomID string)
+}
+
+// SetOnVideoMissing define a função executada quando o vídeo do professor não chega à SFU no prazo depois de a mídia
+// dele conectar (059/RF-5905). Deve ser chamado antes de servir requisições.
+func (s *SFUService) SetOnVideoMissing(fn func(roomID string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onVideoMissing = fn
 }
 
 // SetOnTrackReady define a função executada quando a primeira track de vídeo de um publisher fica ativa no SFU.
@@ -97,6 +107,7 @@ func (s *SFUService) getOrCreateRoom(roomID string) *Room {
 	room, exists := s.rooms[roomID]
 	if !exists {
 		room = newRoom(roomID, s.api, s.onTrackReady)
+		room.onVideoMissing = s.onVideoMissing
 		s.rooms[roomID] = room
 	}
 	return room

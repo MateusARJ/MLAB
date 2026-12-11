@@ -207,6 +207,11 @@ func newServer(cfg serverConfig) (http.Handler, error) {
 		sigHandler.OnTrackReady(roomID)
 	})
 
+	// Vídeo do professor que não chega à SFU: o hub pede uma nova publicação (059/RF-5905)
+	sfuService.SetOnVideoMissing(func(roomID string) {
+		sigHandler.OnVideoMissing(roomID)
+	})
+
 	// ── Roteador ──────────────────────────────────────────────────────────────
 	mux := http.NewServeMux()
 

@@ -143,6 +143,7 @@ export type WsMessageType =
   | 'chat-muted'
   | 'chat-paused'
   | 'moderator-notice'
+  | 'publisher-renegotiate'
   | 'error';
 
 export interface RaiseHandPayload {
@@ -250,6 +251,15 @@ export interface ChatPausedPayload {
 export interface ModeratorNoticePayload {
   /** Texto já sanitizado pelo servidor; vazio remove o aviso. */
   text: string;
+}
+
+// ── Mídia (059 — contracts/signaling-media.md) ────────────────────────────────────────────────────────────────
+
+/** Servidor → professor: o vídeo não chegou à SFU; refazer a publicação (no máximo 2 por publicação). */
+export interface PublisherRenegotiatePayload {
+  attempt: number;
+  /** Hoje sempre "no-video"; outros valores são tratados igual. */
+  reason: string;
 }
 
 // ── API do painel de diagnóstico (058 — contracts/ops-api.md) ─────────────────────────────────────────────────

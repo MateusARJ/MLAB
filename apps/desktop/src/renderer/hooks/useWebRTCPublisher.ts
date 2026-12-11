@@ -105,6 +105,8 @@ export function useWebRTCPublisher({
   const wsRef = useRef<WebSocket | null>(null);
   // Amostras de envio de vídeo no log do app (059/RF-5903).
   const senderStatsTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Versão mais recente de startPublishing, para a renegociação pedida pelo servidor (059/RF-5905).
+  const startPublishingRef = useRef<((directStream?: MediaStream) => Promise<void>) | null>(null);
   const streamRef = useRef<MediaStream | null>(stream);
   streamRef.current = stream;
 
@@ -315,6 +317,14 @@ export function useWebRTCPublisher({
               });
               await applyVideoSenderParameters();
             }
+          } else if (msg.type === 'publisher-renegotiate') {
+            // O vídeo não chegou à SFU: refaz a publicação com a mesma captura (059/RF-5905).
+            const attempt = msg.payload?.attempt ?? '?';
+            console.info(`[WebRTC Publisher] renegociação pedida pelo servidor: vídeo não chegou (tentativa ${attempt})`);
+            const current = streamRef.current;
+            if (current && startPublishingRef.current) {
+              void startPublishingRef.current(current);
+            }
           } else if (msg.type === 'ice-candidate') {
             if (msg.payload && msg.payload.candidate) {
               try {
@@ -419,6 +429,7 @@ export function useWebRTCPublisher({
       setConnectionState('failed');
     }
   }, [token, roomId, wsUrl, connectionState, stopPublishing, startSenderStats, stopSenderStats]);
+  startPublishingRef.current = startPublishing;
 
   const changeStream = useCallback(async (newStream: MediaStream): Promise<boolean> => {
     streamRef.current = newStream;

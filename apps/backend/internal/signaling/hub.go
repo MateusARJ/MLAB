@@ -42,7 +42,11 @@ const (
 	sigPublisherTimeout signal = iota
 	sigRoomClose
 	sigStreamStarted
+	sigVideoMissing
 )
+
+// maxPublisherRenegotiations é o máximo de publisher-renegotiate até o vídeo chegar (059/C-5904, RN-5902).
+const maxPublisherRenegotiations = 2
 
 // chatTracker controla o rate limit de chat por participante.
 type chatTracker struct {
@@ -107,6 +111,8 @@ type Hub struct {
 
 	chatLimits   map[string]*chatTracker
 	streamPaused bool // indica se a transmissão está pausada pelo professor
+	// renegotiations conta os publisher-renegotiate enviados desde o último vídeo que chegou (059/RF-5905).
+	renegotiations int
 
 	chatHistory   []ChatRecvPayload          // mensagens públicas da turma mantidas em memória na sessão
 	sharedFiles   []FileSharedPayload        // arquivos compartilhados pelo professor mantidos em memória na sessão
@@ -250,6 +256,8 @@ func (h *Hub) run() {
 				h.onRoomClose()
 			case sigStreamStarted:
 				h.onStreamStarted()
+			case sigVideoMissing:
+				h.onVideoMissing()
 			}
 
 		case f := <-h.fileShared:
@@ -493,6 +501,8 @@ func (h *Hub) route(env *envelope) {
 		h.onPinMessage(c, env.msg)
 	case TypeEndSession:
 		h.onEndSession(c)
+	case TypePublisherRenegotiate:
+		// Só o servidor envia; vinda de um cliente, é ignorada (059/RNF-5907).
 	default:
 		c.sendError("UNKNOWN_TYPE", fmt.Sprintf("tipo desconhecido: %s", env.msg.Type))
 	}
@@ -755,6 +765,7 @@ func (h *Hub) closeSession() {
 }
 
 func (h *Hub) onStreamStarted() {
+	h.renegotiations = 0
 	h.setStatus(SessionPublishing)
 	log.Printf("hub[%s]: faixa de vídeo ativa — disparando stream-started para todos os participantes", h.roomID)
 	h.broadcastAll(TypeStreamStarted, StreamStartedPayload{
@@ -844,6 +855,31 @@ func (h *Hub) leave(c *Client) {
 	case h.unregister <- c:
 	case <-h.done:
 	}
+}
+
+// onVideoMissing pede ao professor que refaça a publicação quando o vídeo dele não chegou à SFU, até
+// maxPublisherRenegotiations vezes até o vídeo chegar. Com a transmissão pausada ou sem professor publicando, não faz
+// nada (059/RF-5905).
+func (h *Hub) onVideoMissing() {
+	if h.status != SessionPublishing || h.streamPaused || h.publisherID == "" {
+		return
+	}
+	pub, ok := h.clients[h.publisherID]
+	if !ok {
+		return
+	}
+	if h.renegotiations >= maxPublisherRenegotiations {
+		log.Printf("hub[%s]: vídeo do professor ainda não chegou e as %d renegociações já foram pedidas", h.roomID, maxPublisherRenegotiations)
+		return
+	}
+	h.renegotiations++
+	log.Printf("hub[%s]: vídeo do professor não chegou; pedindo nova publicação (tentativa %d de %d)", h.roomID, h.renegotiations, maxPublisherRenegotiations)
+	pub.sendJSON(TypePublisherRenegotiate, PublisherRenegotiatePayload{Attempt: h.renegotiations, Reason: "no-video"})
+}
+
+// VideoMissing é chamado externamente quando o vídeo do professor não chega à SFU no prazo (059/RF-5905).
+func (h *Hub) VideoMissing() {
+	h.sendSignal(sigVideoMissing)
 }
 
 // BroadcastStreamStarted é chamado externamente quando o SFU inicializa a track de vídeo do professor.

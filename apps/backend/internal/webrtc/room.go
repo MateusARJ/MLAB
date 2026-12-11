@@ -52,6 +52,13 @@ type Room struct {
 	pendingPLI   bool
 	closeCh      chan struct{}
 
+	// Vigia do vídeo do professor (059/RF-5905), sob r.mu. publisherGen muda a cada oferta do professor, para que um
+	// temporizador de uma publicação antiga não dispare na nova.
+	onVideoMissing func(roomID string)
+	publisherGen   uint64
+	videoArrived   bool
+	videoWatch     *time.Timer
+
 	// Métricas por aluno para o painel de diagnóstico (058/RF-5815), sob statsMu para não disputar r.mu.
 	statsMu  sync.Mutex
 	receiver map[string]receiverSample
@@ -82,6 +89,10 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 	}
 
 	r.publisherID = publisherID
+	r.publisherGen++
+	gen := r.publisherGen
+	r.videoArrived = false
+	r.stopVideoWatchLocked()
 
 	pc, err := r.api.NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
@@ -96,24 +107,48 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 	})
 	pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		log.Printf("[SFU] Publisher %s mudou connectionState para: %s", publisherID, state.String())
+		if state == webrtc.PeerConnectionStateConnected {
+			r.armVideoWatch(gen)
+		}
 	})
 
 	// Trata o recebimento das tracks de vídeo e áudio do professor
 	pc.OnTrack(func(remoteTrack *webrtc.TrackRemote, receiver *webrtc.RTPReceiver) {
-		log.Printf("[SFU] Nova track recebida do professor (%s): Kind=%s, MimeType=%s, SSRC=%d", publisherID, remoteTrack.Kind().String(), remoteTrack.Codec().MimeType, remoteTrack.SSRC())
+		kind := remoteTrack.Kind()
+		firstCodec := remoteTrack.Codec()
+		log.Printf("[SFU] Nova track recebida do professor (%s): Kind=%s, MimeType=%s, SSRC=%d", publisherID, kind.String(), firstCodec.MimeType, remoteTrack.SSRC())
 
-		localTrack, notifyReady, err := r.ensureLocalTrack(remoteTrack.Kind(), remoteTrack.Codec().RTPCodecCapability)
+		// O codec da track local é sempre do mesmo tipo da track remota (059/RF-5904).
+		var negotiated []webrtc.RTPCodecParameters
+		if receiver != nil {
+			negotiated = receiver.GetParameters().Codecs
+		}
+		codec, ok := resolveTrackCodec(kind, firstCodec, negotiated)
+		if !ok {
+			log.Printf("[SFU] Track %s do professor sem codec negociado do mesmo tipo (chegou %s): ignorada", kind.String(), firstCodec.MimeType)
+			return
+		}
+		if codec.MimeType != firstCodec.MimeType {
+			log.Printf("[SFU] Track %s do professor chegou com codec %s; usando %s", kind.String(), firstCodec.MimeType, codec.MimeType)
+		}
+		allowedPT := payloadTypesOfKind(kind, negotiated)
+
+		localTrack, notifyReady, err := r.ensureLocalTrack(kind, codec.RTPCodecCapability)
 		if err != nil {
-			log.Printf("[SFU] Erro ao criar TrackLocalStaticRTP (%s): %v", remoteTrack.Kind().String(), err)
+			log.Printf("[SFU] Erro ao criar TrackLocalStaticRTP (%s): %v", kind.String(), err)
 			return
 		}
 		if localTrack == nil {
 			return
 		}
 
-		if remoteTrack.Kind() == webrtc.RTPCodecTypeVideo {
+		if kind == webrtc.RTPCodecTypeVideo {
 			r.mu.Lock()
 			r.publisherVideoSSRC = uint32(remoteTrack.SSRC())
+			if r.publisherGen == gen {
+				r.videoArrived = true
+				r.stopVideoWatchLocked()
+			}
 			r.mu.Unlock()
 			r.requestKeyFrame()
 			time.AfterFunc(300*time.Millisecond, r.requestKeyFrame)
@@ -141,6 +176,7 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 			}()
 		}
 		buf := make([]byte, 16384)
+		dropped, lastDropLog := 0, time.Time{}
 		for {
 			n, _, err := remoteTrack.Read(buf)
 			if err != nil {
@@ -148,6 +184,16 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 					log.Printf("[SFU] Erro de leitura RTP da track %s: %v", remoteTrack.ID(), err)
 				}
 				break
+			}
+
+			// Pacote com payload type de outro tipo de mídia não vai para a track dos alunos (059/RF-5904).
+			if pt, ok := payloadTypeOf(buf[:n]); ok && len(allowedPT) > 0 && !allowedPT[pt] {
+				dropped++
+				if now := time.Now(); now.Sub(lastDropLog) >= 10*time.Second {
+					log.Printf("[SFU] %d pacote(s) da track %s do professor com payload type de outro tipo descartados (último: %d)", dropped, kind.String(), pt)
+					dropped, lastDropLog = 0, now
+				}
+				continue
 			}
 
 			if _, err := localTrack.Write(buf[:n]); err != nil && err != io.ErrClosedPipe {
@@ -354,6 +400,41 @@ func (r *Room) handleSubscriberAnswer(subscriberID, sdp string) error {
 	return nil
 }
 
+// videoMissingTimeout é o prazo para o vídeo do professor chegar depois de a mídia dele conectar (059/C-5904).
+var videoMissingTimeout = 5 * time.Second
+
+// armVideoWatch arma o vigia do vídeo da publicação gen: se o vídeo não chegar no prazo, avisa onVideoMissing, que
+// leva o hub a pedir ao professor uma nova publicação (059/RF-5905).
+func (r *Room) armVideoWatch(gen uint64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.publisherGen != gen || r.videoArrived || r.onVideoMissing == nil {
+		return
+	}
+	r.stopVideoWatchLocked()
+	r.videoWatch = time.AfterFunc(videoMissingTimeout, func() {
+		r.mu.Lock()
+		missing := r.publisherGen == gen && !r.videoArrived
+		cb := r.onVideoMissing
+		if r.publisherGen == gen {
+			r.videoWatch = nil
+		}
+		r.mu.Unlock()
+		if missing && cb != nil {
+			log.Printf("[SFU] Vídeo do professor não chegou em %s na sala %s", videoMissingTimeout, r.id)
+			cb(r.id)
+		}
+	})
+}
+
+// stopVideoWatchLocked desarma o vigia do vídeo. Exige r.mu.
+func (r *Room) stopVideoWatchLocked() {
+	if r.videoWatch != nil {
+		r.videoWatch.Stop()
+		r.videoWatch = nil
+	}
+}
+
 func (r *Room) startLivenessKeyFrameTicker() {
 	go func() {
 		ticker := time.NewTicker(10 * time.Second)
@@ -464,6 +545,7 @@ func (r *Room) close() {
 		close(r.closeCh)
 	}
 
+	r.stopVideoWatchLocked()
 	if r.publisherPC != nil {
 		_ = r.publisherPC.Close()
 		r.publisherPC = nil

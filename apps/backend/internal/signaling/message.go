@@ -38,6 +38,9 @@ const (
 	TypeStreamStarted      = "stream-started"      // broadcast: professor iniciou a transmissão e a mídia está pronta
 	TypeHandUpdated        = "hand-updated"        // broadcast: status de mão levantada atualizado
 	TypeChatMessagePinned  = "chat-message-pinned" // broadcast/unicast: mensagem fixada ou desafixada pelo professor
+
+	// TypePublisherRenegotiate é enviado só ao professor quando o vídeo dele não chega à SFU (059/RF-5905).
+	TypePublisherRenegotiate = "publisher-renegotiate"
 )
 
 // SessionStatus reflete o estado da sala de transmissão.
@@ -211,6 +214,12 @@ type FilesHistoryPayload struct {
 // StreamStartedPayload notifica os alunos de que o professor iniciou a transmissão e a mídia está disponível.
 type StreamStartedPayload struct {
 	PublisherID string `json:"publisher_id"`
+}
+
+// PublisherRenegotiatePayload pede ao professor que refaça a publicação (059/RF-5905).
+type PublisherRenegotiatePayload struct {
+	Attempt int    `json:"attempt"`
+	Reason  string `json:"reason"`
 }
 
 // RaiseHandPayload é enviado pelo aluno para levantar/abaixar a mão.
