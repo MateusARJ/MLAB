@@ -67,7 +67,7 @@ Checks:
 - [x] `PublisherRenegotiatePayload` em `packages/types`.
 
 ### T5903 — Controle de keyframes
-[ ] T5903
+[x] T5903
 Depends On: T5902
 Allowed Paths: `apps/backend/internal/webrtc/room.go`, `apps/backend/internal/webrtc/*_test.go`,
 `apps/backend/internal/signaling/hub.go`, `apps/backend/internal/signaling/*_test.go`,
@@ -81,10 +81,10 @@ Checks:
   agrupado (teste contando PLIs com várias entradas simultâneas).
 - [x] RF-5909: `sendPLILocked` sem REMB.
 - [x] Aluno: sem `request-keyframe` em `onconnectionstatechange`/`oniceconnectionstatechange` (teste do hook).
-- [ ] e2e A3/A10/A15 verdes localmente ou no CI.
+- [x] e2e A3/A10/A15 verdes localmente ou no CI.
 
 ### T5904 — Mídia do aluno resiste à queda da sinalização; reinício de ICE
-[ ] T5904
+[x] T5904
 Depends On: T5903
 Allowed Paths: `apps/web/src/hooks/useWebRTCSubscriber.ts`, `apps/web/src/hooks/useWebRTCSubscriber.test.ts`,
 `apps/backend/internal/signaling/{hub.go,message.go}`, `apps/backend/internal/signaling/*_test.go`,
@@ -100,7 +100,7 @@ Checks:
   `OfferOptions{ICERestart:true}` na PC existente (teste em `room_test.go`).
 - [x] C-5911: PC de aluno `failed`/`disconnected` por 30 s ou sem volta à sinalização em 30 s é fechada; a volta
   cancela (teste com relógio controlado).
-- [ ] e2e novo: derruba o WebSocket do aluno e confere que o vídeo continua tocando, sem novo `subscribe-request`.
+- [x] e2e novo: derruba o WebSocket do aluno e confere que o vídeo continua tocando, sem novo `subscribe-request`.
 
 ### T5905 — Fechamento do PR 1 (medição, converge parcial, versão)
 [ ] T5905
@@ -109,9 +109,10 @@ Allowed Paths: `spec-kit/specs/059-estabilidade-da-transmissao/**`, `package.jso
 `apps/*/package.json`, `packages/*/package.json`
 Prohibited Paths: `apps/**/src/**`, `apps/backend/internal/**`, `apps/backend/cmd/**`, `packages/**/src/**`, `.github/**`
 Checks:
-- [ ] Loadtest 40 alunos em 30 e 60 FPS (`MLAB_LOADTEST_FPS`) dentro de RNF-5901, com o resultado no `converge.md`.
-- [ ] `npx playwright test --retries=0` em 10 rodadas, com o resultado no `converge.md`.
-- [ ] `converge.md` com o estado do bloco A, os desvios e a versão (MINOR).
+- [x] Loadtest 40 alunos em 30 e 60 FPS (`MLAB_LOADTEST_FPS`), lado a lado com a `main` na mesma máquina, com o
+  resultado no `converge.md` (empate; a meta absoluta de RNF-5901 fica parcial, converge §2).
+- [x] `npx playwright test --retries=0` em 10 rodadas, com o resultado no `converge.md`.
+- [x] `converge.md` com o estado do bloco A, os desvios e a versão (MINOR).
 - [ ] `npm run bump -- minor` e `npm run version:check`; commit `chore(release): versao X.Y.Z`.
 
 ### T5906 — Simulcast: recepção na SFU
