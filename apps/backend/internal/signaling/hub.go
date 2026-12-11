@@ -100,6 +100,8 @@ type SFU interface {
 	// 30 s é fechada (059/C-5911).
 	SubscriberLeft(roomID, subscriberID string)
 	SubscriberReturned(roomID, subscriberID string)
+	// RecordQualityReport repassa o quality-report validado do aluno à escolha de camada dele (059/RF-5913).
+	RecordQualityReport(roomID, subscriberID string, fps, freezeCount int)
 }
 
 // Hub gerencia todos os clientes WebSocket de uma sala.
@@ -115,8 +117,10 @@ type Hub struct {
 	statusMu sync.RWMutex
 	status   SessionStatus
 
-	chatLimits   map[string]*chatTracker
-	streamPaused bool // indica se a transmissão está pausada pelo professor
+	chatLimits map[string]*chatTracker
+	// qualityReportAt é o último quality-report aceito de cada aluno, para o limite de 1 por segundo (059/C-5910).
+	qualityReportAt map[string]time.Time
+	streamPaused    bool // indica se a transmissão está pausada pelo professor
 	// renegotiations conta os publisher-renegotiate enviados desde o último vídeo que chegou (059/RF-5905).
 	renegotiations int
 	// videoMissingPending guarda o aviso de vídeo ausente recebido com a transmissão pausada, para tratá-lo na
@@ -185,21 +189,22 @@ func newHub(roomID string, sfu SFU, onClosed ...func(roomID string)) *Hub {
 // Os callbacks são fixados antes de a goroutine run() começar.
 func newHubWithCallbacks(roomID string, sfu SFU, cb hubCallbacks) *Hub {
 	h := &Hub{
-		roomID:        roomID,
-		clients:       make(map[string]*Client),
-		chatLimits:    make(map[string]*chatTracker),
-		chatHistory:   make([]ChatRecvPayload, 0, 50),
-		sharedFiles:   make([]FileSharedPayload, 0, 10),
-		pinnedPublic:  make(map[string]bool),
-		pinnedPrivate: make(map[string]map[string]bool),
-		status:        SessionWaiting,
-		register:      make(chan *Client),
-		unregister:    make(chan *Client),
-		inbound:       make(chan *envelope, 256),
-		internal:      make(chan signal, 8),
-		fileShared:    make(chan FileSharedPayload, 16),
-		done:          make(chan struct{}),
-		sfu:           sfu,
+		roomID:          roomID,
+		clients:         make(map[string]*Client),
+		chatLimits:      make(map[string]*chatTracker),
+		qualityReportAt: make(map[string]time.Time),
+		chatHistory:     make([]ChatRecvPayload, 0, 50),
+		sharedFiles:     make([]FileSharedPayload, 0, 10),
+		pinnedPublic:    make(map[string]bool),
+		pinnedPrivate:   make(map[string]map[string]bool),
+		status:          SessionWaiting,
+		register:        make(chan *Client),
+		unregister:      make(chan *Client),
+		inbound:         make(chan *envelope, 256),
+		internal:        make(chan signal, 8),
+		fileShared:      make(chan FileSharedPayload, 16),
+		done:            make(chan struct{}),
+		sfu:             sfu,
 
 		connectedStudents: make(map[string]string),
 		mod:               newModerationState(),
@@ -435,6 +440,7 @@ func (h *Hub) onUnregister(c *Client) {
 
 	delete(h.clients, c.participantID)
 	delete(h.chatLimits, c.participantID)
+	delete(h.qualityReportAt, c.participantID)
 	c.close()
 
 	// Libera a matrícula do aluno que saiu (027/RF-2705).
@@ -518,12 +524,35 @@ func (h *Hub) route(env *envelope) {
 		h.onEndSession(c)
 	case TypePublisherRenegotiate:
 		// Só o servidor envia; vinda de um cliente, é ignorada (059/RNF-5907).
+	case TypeQualityReport:
+		h.onQualityReport(c, env.msg, time.Now())
 	default:
 		c.sendError("UNKNOWN_TYPE", fmt.Sprintf("tipo desconhecido: %s", env.msg.Type))
 	}
 }
 
 // ── Handlers individuais ──────────────────────────────────────────────────────
+
+// qualityReportInterval é o intervalo mínimo entre dois quality-report aceitos do mesmo aluno (059/C-5910).
+const qualityReportInterval = time.Second
+
+// onQualityReport aceita o relatório de recepção só de aluno, no máximo 1 por segundo, e só sobre a própria conexão:
+// o payload não diz de quem é, e a SFU usa o participantID da conexão (059/RNF-5907). Relatório inválido ou em excesso
+// é descartado em silêncio, sem erro ao cliente (C-5910).
+func (h *Hub) onQualityReport(c *Client, msg WsMessage, now time.Time) {
+	if c.role != RoleAluno || h.sfu == nil {
+		return
+	}
+	if last, ok := h.qualityReportAt[c.participantID]; ok && now.Sub(last) < qualityReportInterval {
+		return
+	}
+	report, ok := parseQualityReport(msg.Payload)
+	if !ok {
+		return
+	}
+	h.qualityReportAt[c.participantID] = now
+	h.sfu.RecordQualityReport(h.roomID, c.participantID, report.FPS, report.FreezeCount)
+}
 
 func (h *Hub) onPublishRequest(c *Client) {
 	if c.role != RoleProfessor {
@@ -821,6 +850,7 @@ func (h *Hub) release() {
 	}
 	h.clients = make(map[string]*Client)
 	h.chatLimits = nil
+	h.qualityReportAt = make(map[string]time.Time)
 	h.chatHistory = nil
 	h.sharedFiles = nil
 	h.pinnedPublic = nil

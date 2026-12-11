@@ -13,10 +13,11 @@ import (
 	"github.com/pion/webrtc/v3"
 )
 
-// Limites do estimador de banda (GCC) de cada aluno (059/T5906, plan §3.5): começa perto da camada h, em que o aluno
-// entra, e nunca passa do que a camada f pode precisar.
+// Limites do estimador de banda (GCC) de cada aluno (059/T5906, plan §3.5). Começa no máximo: o GCC só cai com
+// congestionamento de verdade, e uma subida lenta a partir de um valor baixo faria o aluno recém-chegado a f descer
+// por banda (revisão de C-5903).
 const (
-	gccInitialBitrate = 2_500_000
+	gccInitialBitrate = 8_000_000
 	gccMinBitrate     = 150_000
 	gccMaxBitrate     = 8_000_000
 )

@@ -163,20 +163,20 @@ Checks:
 - [x] `createSubscriberOffer` usa a track do aluno; sem simulcast, o vídeo continua igual (testes atuais verdes).
 
 ### T5908 — Escolha da camada e `quality-report` no servidor
-[ ] T5908
+[x] T5908
 Depends On: T5907
 Allowed Paths: `apps/backend/internal/webrtc/{layerpolicy.go,room.go,stats.go,sfu.go}`,
 `apps/backend/internal/webrtc/*_test.go`, `apps/backend/internal/signaling/{hub.go,message.go}`,
 `apps/backend/internal/signaling/*_test.go`, `packages/types/src/index.ts`
 Prohibited Paths: `apps/backend/internal/{room,auth,ops}/**`, `apps/desktop/**`, `apps/web/**`
 Checks:
-- [ ] `decide` testada com todas as regras de C-5903, com a revisão de 2026-12-11 (descida por banda contra a taxa
+- [x] `decide` testada com todas as regras de C-5903, com a revisão de 2026-12-11 (descida por banda contra a taxa
   medida, perda, decodificação contra o FPS medido e congelamento; subida com 10 s/30 s e recuo até 120 s; camada
   indisponível; entrada em `h`).
-- [ ] Taxa e FPS por camada medidos na SFU, numa janela de 2 s (teste).
-- [ ] `quality-report`: só de aluno, só sobre si mesmo, 1/s, faixas de C-5910; inválido é descartado (testes no hub).
-- [ ] Log de cada troca com o motivo; RN-5901 (um aluno ruim não muda os outros) em teste com 3 alunos.
-- [ ] `QualityReportPayload` em `packages/types`.
+- [x] Taxa e FPS por camada medidos na SFU, numa janela de 2 s (teste).
+- [x] `quality-report`: só de aluno, só sobre si mesmo, 1/s, faixas de C-5910; inválido é descartado (testes no hub).
+- [x] Log de cada troca com o motivo; RN-5901 (um aluno ruim não muda os outros) em teste com 3 alunos.
+- [x] `QualityReportPayload` em `packages/types`.
 
 ### T5909 — Professor publica 3 camadas
 [ ] T5909

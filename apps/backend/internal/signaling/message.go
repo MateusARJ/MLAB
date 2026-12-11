@@ -1,6 +1,9 @@
 package signaling
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strconv"
+)
 
 // ── Tipos de mensagem ─────────────────────────────────────────────────────────
 
@@ -41,6 +44,8 @@ const (
 
 	// TypePublisherRenegotiate é enviado só ao professor quando o vídeo dele não chega à SFU (059/RF-5905).
 	TypePublisherRenegotiate = "publisher-renegotiate"
+	// TypeQualityReport é enviado pelo aluno a cada 2 s com o que ele decodifica (059/RF-5913).
+	TypeQualityReport = "quality-report"
 )
 
 // SessionStatus reflete o estado da sala de transmissão.
@@ -257,4 +262,62 @@ type ChatMessagePinnedPayload struct {
 	Pinned    bool   `json:"pinned"`
 	IsPrivate bool   `json:"is_private"`
 	TargetID  string `json:"target_id,omitempty"`
+}
+
+// QualityReportPayload é o relatório de recepção de vídeo do aluno (059/RF-5913): contadores acumulados desde o
+// início da conexão de mídia, a partir do inbound-rtp do navegador.
+type QualityReportPayload struct {
+	FPS             int `json:"fps"`
+	FramesReceived  int `json:"frames_received"`
+	FramesDecoded   int `json:"frames_decoded"`
+	FramesDropped   int `json:"frames_dropped"`
+	FreezeCount     int `json:"freeze_count"`
+	PacketsLost     int `json:"packets_lost"`
+	PacketsReceived int `json:"packets_received"`
+	Width           int `json:"width"`
+	Height          int `json:"height"`
+}
+
+// Faixas aceitas no quality-report (059/C-5910).
+const (
+	qualityMaxFPS       = 120
+	qualityMaxDimension = 7680
+	qualityMaxCounter   = 1 << 31
+)
+
+// parseQualityReport valida o quality-report (059/C-5910): todos os campos presentes, inteiros não negativos, FPS em
+// 0–120, resolução em 0–7680 e contadores até 2³¹. Qualquer campo inválido descarta o relatório inteiro.
+func parseQualityReport(raw json.RawMessage) (QualityReportPayload, bool) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return QualityReportPayload{}, false
+	}
+	var p QualityReportPayload
+	targets := []struct {
+		name string
+		dst  *int
+		max  int64
+	}{
+		{"fps", &p.FPS, qualityMaxFPS},
+		{"frames_received", &p.FramesReceived, qualityMaxCounter},
+		{"frames_decoded", &p.FramesDecoded, qualityMaxCounter},
+		{"frames_dropped", &p.FramesDropped, qualityMaxCounter},
+		{"freeze_count", &p.FreezeCount, qualityMaxCounter},
+		{"packets_lost", &p.PacketsLost, qualityMaxCounter},
+		{"packets_received", &p.PacketsReceived, qualityMaxCounter},
+		{"width", &p.Width, qualityMaxDimension},
+		{"height", &p.Height, qualityMaxDimension},
+	}
+	for _, t := range targets {
+		v, ok := fields[t.name]
+		if !ok {
+			return QualityReportPayload{}, false
+		}
+		n, err := strconv.ParseInt(string(v), 10, 64)
+		if err != nil || n < 0 || n > t.max {
+			return QualityReportPayload{}, false
+		}
+		*t.dst = int(n)
+	}
+	return p, true
 }

@@ -41,6 +41,11 @@ type publisherLayer struct {
 	// Limitador de PLI da camada (059/C-5906), sob r.mu.
 	lastPLI    time.Time
 	pendingPLI bool
+
+	// Medição da camada para a escolha de camada (059/C-5903): bytes e quadros recebidos e o último pacote (ns).
+	bytes      atomic.Uint64
+	frames     atomic.Uint64
+	lastPacket atomic.Int64
 }
 
 // Room gerencia as PeerConnections do publisher (professor) e subscribers (alunos) de uma sala.
@@ -69,6 +74,8 @@ type Room struct {
 	// pacote, sem disputar r.mu (059/RF-5911).
 	videos map[string]*subscriberVideo
 	fanout atomic.Pointer[[]*subscriberVideo]
+	// layerReason é o motivo da última troca de camada de cada aluno (059/RF-5914), sob r.mu.
+	layerReason map[string]string
 
 	// trackGen muda sempre que uma track local é criada. subscriberGen guarda a geração usada na oferta de cada
 	// aluno, para que uma oferta pendente só seja reaproveitada com o mesmo conjunto de tracks (023/RF-2303).
@@ -98,6 +105,7 @@ type Room struct {
 	statsMu  sync.Mutex
 	receiver map[string]receiverSample
 	sent     map[string]bytesSample
+	quality  map[string]qualitySample
 }
 
 func newRoom(id string, api *webrtc.API, onTrackReady func(roomID string)) *Room {
@@ -108,14 +116,17 @@ func newRoom(id string, api *webrtc.API, onTrackReady func(roomID string)) *Room
 		subscribers:   make(map[string]*webrtc.PeerConnection),
 		estimators:    make(map[string]cc.BandwidthEstimator),
 		videos:        make(map[string]*subscriberVideo),
+		layerReason:   make(map[string]string),
 		subscriberGen: make(map[string]uint64),
 		onTrackReady:  onTrackReady,
 		closeCh:       make(chan struct{}),
 		receiver:      make(map[string]receiverSample),
 		sent:          make(map[string]bytesSample),
+		quality:       make(map[string]qualitySample),
 		mediaDown:     make(map[string]pcTimer),
 		signalingGone: make(map[string]pcTimer),
 	}
+	go r.runLayerPolicy()
 	return r
 }
 
@@ -275,6 +286,11 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 			stripHeaderExtensions(&pkt)
 			keyStart := isKeyFrameStart(layer.mimeType, pkt.Payload)
 			now := time.Now()
+			layer.bytes.Add(uint64(n))
+			if pkt.Marker {
+				layer.frames.Add(1)
+			}
+			layer.lastPacket.Store(now.UnixNano())
 			if videos := r.fanout.Load(); videos != nil {
 				for _, v := range *videos {
 					v.writeFrom(layer, &pkt, keyStart, now)
@@ -585,6 +601,7 @@ func (r *Room) removeSubscriberLocked(subscriberID string) (*webrtc.PeerConnecti
 		delete(r.videos, subscriberID)
 		r.rebuildFanoutLocked()
 	}
+	delete(r.layerReason, subscriberID)
 	stopTimerLocked(r.mediaDown, subscriberID)
 	stopTimerLocked(r.signalingGone, subscriberID)
 	return pc, ok
@@ -662,6 +679,142 @@ func (r *Room) closeSubscriberPC(subscriberID string, pc *webrtc.PeerConnection)
 	r.dropSubscriberStats(subscriberID)
 	_ = pc.Close()
 	return true
+}
+
+// layerCounterSample é a leitura anterior dos contadores de uma camada, para medir taxa e FPS na janela.
+type layerCounterSample struct {
+	bytes  uint64
+	frames uint64
+	at     time.Time
+}
+
+// runLayerPolicy avalia a camada de cada aluno a cada 2 s, até a sala fechar (059/RF-5912). O estado das decisões e
+// as amostras das camadas são só desta goroutine.
+func (r *Room) runLayerPolicy() {
+	ticker := time.NewTicker(layerEvalInterval)
+	defer ticker.Stop()
+	states := make(map[string]*layerPolicyState)
+	samples := make(map[*publisherLayer]layerCounterSample)
+	for {
+		select {
+		case <-r.closeCh:
+			return
+		case now := <-ticker.C:
+			r.evaluateLayers(now, states, samples)
+		}
+	}
+}
+
+// measureLayers mede a taxa e o FPS de cada camada desde a amostra anterior e devolve as que estão chegando.
+func measureLayers(layers map[string]*publisherLayer, samples map[*publisherLayer]layerCounterSample, now time.Time) (map[string]*publisherLayer, map[string]layerStats) {
+	active := make(map[string]*publisherLayer, len(layers))
+	stats := make(map[string]layerStats, len(layers))
+	seen := make(map[*publisherLayer]bool, len(layers))
+	for rid, layer := range layers {
+		seen[layer] = true
+		cur := layerCounterSample{bytes: layer.bytes.Load(), frames: layer.frames.Load(), at: now}
+		var st layerStats
+		if prev, ok := samples[layer]; ok {
+			if dt := now.Sub(prev.at).Seconds(); dt > 0 {
+				st.bitrate = float64(cur.bytes-prev.bytes) * 8 / dt
+				st.fps = float64(cur.frames-prev.frames) / dt
+			}
+		}
+		samples[layer] = cur
+		if last := layer.lastPacket.Load(); last != 0 && now.Sub(time.Unix(0, last)) < layerActiveWindow {
+			active[rid] = layer
+			stats[rid] = st
+		}
+	}
+	for layer := range samples {
+		if !seen[layer] {
+			delete(samples, layer)
+		}
+	}
+	return active, stats
+}
+
+// evaluateLayers aplica a regra de camada a todos os alunos da sala. Lê a sala sob r.mu e as métricas sob statsMu,
+// nunca os dois juntos; o encaminhamento dos pacotes não espera a avaliação.
+func (r *Room) evaluateLayers(now time.Time, states map[string]*layerPolicyState, samples map[*publisherLayer]layerCounterSample) {
+	r.mu.RLock()
+	layers := make(map[string]*publisherLayer, len(r.layers))
+	for rid, layer := range r.layers {
+		layers[rid] = layer
+	}
+	videos := make(map[string]*subscriberVideo, len(r.videos))
+	for id, v := range r.videos {
+		videos[id] = v
+	}
+	estimators := make(map[string]cc.BandwidthEstimator, len(r.estimators))
+	for id, est := range r.estimators {
+		estimators[id] = est
+	}
+	r.mu.RUnlock()
+
+	for id := range states {
+		if videos[id] == nil {
+			delete(states, id)
+		}
+	}
+	active, stats := measureLayers(layers, samples, now)
+	if len(videos) == 0 || len(active) == 0 {
+		return
+	}
+
+	type decision struct {
+		want, reason string
+	}
+	decisions := make(map[string]decision, len(videos))
+	for id, v := range videos {
+		st := states[id]
+		if st == nil {
+			st = newLayerPolicyState(now)
+			states[id] = st
+		}
+		in := layerInputs{current: closestLayer(v.targetRID(), active), layers: stats}
+		if est := estimators[id]; est != nil {
+			in.estimate = float64(est.GetTargetBitrate())
+		}
+		r.fillQualityInputs(id, &in, now)
+		want, reason := decide(st, in, now)
+		decisions[id] = decision{want: want, reason: reason}
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for id, d := range decisions {
+		v := videos[id]
+		if r.videos[id] != v {
+			continue
+		}
+		before := v.targetRID()
+		reason := d.reason
+		if reason != "" {
+			v.mu.Lock()
+			v.want = d.want
+			v.mu.Unlock()
+		}
+		rid, needKey := v.retarget(active)
+		if rid != before && reason == "" {
+			reason = reasonUnavailable
+		}
+		if needKey {
+			r.requestLayerKeyFrameLocked(active[rid])
+		}
+		if rid != before {
+			r.layerReason[id] = reason
+			log.Printf("[SFU] Aluno %s camada %s→%s (%s)", id, layerName(before), layerName(rid), reason)
+		}
+	}
+}
+
+// layerName mostra a camada única (sem simulcast) como f, como no painel.
+func layerName(rid string) string {
+	if rid == "" {
+		return "f"
+	}
+	return rid
 }
 
 // videoMissingTimeout é o prazo para o vídeo do professor chegar depois de a mídia dele conectar (059/C-5904).
@@ -837,6 +990,7 @@ func (r *Room) close() {
 		delete(r.estimators, id)
 	}
 	r.videos = make(map[string]*subscriberVideo)
+	r.layerReason = make(map[string]string)
 	r.rebuildFanoutLocked()
 
 	r.resetLayersLocked()

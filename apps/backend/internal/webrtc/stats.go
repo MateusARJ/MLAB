@@ -34,6 +34,49 @@ type bytesSample struct {
 	bitrate float64
 }
 
+// qualitySample é o último quality-report do aluno, já validado pelo hub (059/RF-5913). newFreezes acumula os
+// congelamentos novos até a próxima avaliação de camada.
+type qualitySample struct {
+	fps         int
+	freezeCount int
+	newFreezes  int
+	at          time.Time
+}
+
+// recordQualityReport guarda o quality-report do aluno com mídia ativa; sem conexão de mídia, é ignorado
+// (059/C-5910). Um contador de congelamentos menor que o anterior indica conexão nova, e a referência recomeça.
+func (r *Room) recordQualityReport(subscriberID string, fps, freezeCount int, now time.Time) {
+	r.mu.RLock()
+	_, ok := r.subscribers[subscriberID]
+	r.mu.RUnlock()
+	if !ok {
+		return
+	}
+	r.statsMu.Lock()
+	defer r.statsMu.Unlock()
+	prev, had := r.quality[subscriberID]
+	next := qualitySample{fps: fps, freezeCount: freezeCount, newFreezes: prev.newFreezes, at: now}
+	if had && freezeCount >= prev.freezeCount {
+		next.newFreezes += freezeCount - prev.freezeCount
+	}
+	r.quality[subscriberID] = next
+}
+
+// fillQualityInputs completa a avaliação de camada do aluno com a perda do último Receiver Report e o quality-report
+// recente, e zera os congelamentos já contados.
+func (r *Room) fillQualityInputs(subscriberID string, in *layerInputs, now time.Time) {
+	r.statsMu.Lock()
+	defer r.statsMu.Unlock()
+	if rs, ok := r.receiver[subscriberID]; ok {
+		in.fractionLost, in.hasLoss = rs.fractionLost, true
+	}
+	if q, ok := r.quality[subscriberID]; ok && now.Sub(q.at) <= qualityReportMaxAge {
+		in.decodedFPS, in.hasReport, in.newFreezes = float64(q.fps), true, q.newFreezes
+		q.newFreezes = 0
+		r.quality[subscriberID] = q
+	}
+}
+
 // recordReceiverReport guarda a perda e o jitter do último Receiver Report de vídeo do aluno.
 func (r *Room) recordReceiverReport(subscriberID string, rr *rtcp.ReceiverReport) {
 	if len(rr.Reports) == 0 {
@@ -118,6 +161,7 @@ func (r *Room) dropSubscriberStats(subscriberID string) {
 	r.statsMu.Lock()
 	delete(r.receiver, subscriberID)
 	delete(r.sent, subscriberID)
+	delete(r.quality, subscriberID)
 	r.statsMu.Unlock()
 }
 
@@ -134,5 +178,13 @@ func (s *SFUService) SubscriberStats(roomID string) map[string]SubscriberStats {
 func (s *SFUService) CloseSubscriber(roomID, subscriberID string) {
 	if room, ok := s.getRoom(roomID); ok {
 		room.closeSubscriber(subscriberID)
+	}
+}
+
+// RecordQualityReport repassa o quality-report validado do aluno à escolha de camada da sala (059/RF-5913): o FPS
+// decodificado e o total de congelamentos. Sem efeito se a sala não existe.
+func (s *SFUService) RecordQualityReport(roomID, subscriberID string, fps, freezeCount int) {
+	if room, ok := s.getRoom(roomID); ok {
+		room.recordQualityReport(subscriberID, fps, freezeCount, time.Now())
 	}
 }
