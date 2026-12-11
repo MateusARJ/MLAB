@@ -101,6 +101,8 @@ envia.
   continua valendo, porque remete a C-5903. O contrato `ops-api.md` não muda (mesmos motivos). Sem dependência nova.
 - Na mesma revisão: o limite de 10 FPS vale também para o congelamento, e o GCC começa em 8 Mbps (plan §3.5). Os
   dois evitam que alunos com rede boa desçam por engano (tela parada; estimativa ainda subindo).
+- Pelo mesmo motivo, o FPS enviado do fallback de C-5902 só conta com a captura entregando quadros; impacto só na
+  T5909 (`publisherStats.ts`, dentro dos paths dela).
 
 ## 7. Resultado
 

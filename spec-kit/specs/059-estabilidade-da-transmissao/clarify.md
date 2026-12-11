@@ -37,6 +37,9 @@ Somente registre perguntas que possam alterar código, comportamento, contrato, 
 - Resposta aprovada: (a). O app avalia as amostras de RF-5903. Se, em 3 amostras seguidas (30 s), a camada `f` tiver
   `qualityLimitationReason = cpu` ou FPS enviado abaixo de 90% do FPS escolhido, ele desativa a camada `h`
   (`encodings[h].active = false`, sem renegociar) e registra no log. A `h` não volta sozinha na mesma publicação.
+  O FPS enviado só conta quando a captura entrega pelo menos 90% do FPS escolhido (`media-source`): com a tela
+  parada, o Chrome envia poucos quadros sem que a CPU seja o problema (detalhe registrado em 2026-12-11, com a
+  revisão de C-5903).
 - Impacto em spec: RNF-5902, RF-5910.
 - Impacto em plan/contracts/tasks: T5909; a SFU já trata camadas ausentes (RF-5912).
 
