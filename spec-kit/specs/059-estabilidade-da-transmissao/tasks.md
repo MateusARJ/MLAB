@@ -93,12 +93,12 @@ Allowed Paths: `apps/web/src/hooks/useWebRTCSubscriber.ts`, `apps/web/src/hooks/
 Prohibited Paths: `apps/web/src/pages/**`, `apps/web/src/components/**`, `apps/backend/internal/{room,auth,ops}/**`,
 `apps/desktop/**`
 Checks:
-- [ ] RF-5906: WebSocket reconectado com a PC `connected` não recria a PC nem pede assinatura; candidatos seguem pelo
+- [x] RF-5906: WebSocket reconectado com a PC `connected` não recria a PC nem pede assinatura; candidatos seguem pelo
   `wsRef.current`; `stream-started` continua recriando (testes do hook com PC e WS falsos).
-- [ ] RF-5907: `disconnected` por 3 s ou `failed` → `subscribe-request {ice_restart:true}`; oferta aplicada na mesma
+- [x] RF-5907: `disconnected` por 3 s ou `failed` → `subscribe-request {ice_restart:true}`; oferta aplicada na mesma
   PC; 10 s sem `connected` → recria; sem `pc.restartIce()`; no backend, `RestartSubscriberICE` com
   `OfferOptions{ICERestart:true}` na PC existente (teste em `room_test.go`).
-- [ ] C-5911: PC de aluno `failed`/`disconnected` por 30 s ou sem volta à sinalização em 30 s é fechada; a volta
+- [x] C-5911: PC de aluno `failed`/`disconnected` por 30 s ou sem volta à sinalização em 30 s é fechada; a volta
   cancela (teste com relógio controlado).
 - [ ] e2e novo: derruba o WebSocket do aluno e confere que o vídeo continua tocando, sem novo `subscribe-request`.
 

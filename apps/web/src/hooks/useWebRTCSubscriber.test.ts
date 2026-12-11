@@ -163,6 +163,137 @@ describe('useWebRTCSubscriber Hook', () => {
     expect(sentTypes).not.toContain('request-keyframe');
   });
 
+  describe('mídia que resiste à queda da sinalização (059/T5904)', () => {
+    beforeEach(() => {
+      class FakeInit {
+        constructor(init: any) {
+          Object.assign(this, init);
+        }
+      }
+      vi.stubGlobal('RTCSessionDescription', FakeInit);
+      vi.stubGlobal('RTCIceCandidate', FakeInit);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const sentOn = (ws: any) => ws.send.mock.calls.map((c: any[]) => JSON.parse(c[0]));
+
+    const connectMedia = async () => {
+      await renderSubscriber();
+      const firstWs = mockWsInstance;
+      await act(async () => {
+        firstWs.onopen?.();
+      });
+      const pc = mockPcInstances[mockPcInstances.length - 1];
+      pc.connectionState = 'connected';
+      pc.iceConnectionState = 'connected';
+      await act(async () => {
+        pc.oniceconnectionstatechange?.();
+      });
+      return { firstWs, pc };
+    };
+
+    it('mantém a PeerConnection quando só o WebSocket cai e volta (RF-5906)', async () => {
+      vi.useFakeTimers();
+      try {
+        const { firstWs, pc } = await connectMedia();
+        const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+        await act(async () => {
+          firstWs.readyState = 3;
+          firstWs.onclose({ code: 1006 });
+        });
+        await act(async () => {
+          vi.advanceTimersByTime(1000);
+        });
+        const secondWs = mockWsInstances[mockWsInstances.length - 1];
+        expect(secondWs).not.toBe(firstWs);
+        await act(async () => {
+          secondWs.onopen?.();
+        });
+
+        expect(mockPcInstances).toHaveLength(1);
+        expect(pc.close).not.toHaveBeenCalled();
+        expect(sentOn(secondWs).map((m: any) => m.type)).not.toContain('subscribe-request');
+
+        // Candidatos da PC mantida saem pela sinalização nova.
+        await act(async () => {
+          pc.onicecandidate?.({ candidate: { candidate: 'cand-1' } });
+        });
+        expect(sentOn(secondWs).map((m: any) => m.type)).toContain('ice-candidate');
+        expect(sentOn(firstWs).map((m: any) => m.type)).not.toContain('ice-candidate');
+        info.mockRestore();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('pede reinício de ICE ao servidor depois de 3 s em disconnected e responde na mesma PC (RF-5907)', async () => {
+      vi.useFakeTimers();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const { firstWs, pc } = await connectMedia();
+
+        await act(async () => {
+          pc.iceConnectionState = 'disconnected';
+          pc.oniceconnectionstatechange?.();
+        });
+        await act(async () => {
+          vi.advanceTimersByTime(2900);
+        });
+        expect(sentOn(firstWs).some((m: any) => m.payload?.ice_restart)).toBe(false);
+        await act(async () => {
+          vi.advanceTimersByTime(200);
+        });
+        expect(sentOn(firstWs)).toContainEqual({ type: 'subscribe-request', payload: { ice_restart: true } });
+        expect(pc.restartIce).not.toHaveBeenCalled();
+
+        await act(async () => {
+          await firstWs.onmessage({ data: JSON.stringify({ type: 'offer', payload: { sdp: 'sdp-restart' } }) });
+        });
+        expect(pc.setRemoteDescription).toHaveBeenCalled();
+        expect(mockPcInstances).toHaveLength(1);
+
+        // Voltou a connected dentro do prazo: nada é recriado.
+        await act(async () => {
+          pc.iceConnectionState = 'connected';
+          pc.oniceconnectionstatechange?.();
+          vi.advanceTimersByTime(15000);
+        });
+        expect(mockPcInstances).toHaveLength(1);
+      } finally {
+        warn.mockRestore();
+        vi.useRealTimers();
+      }
+    });
+
+    it('em failed pede na hora e recria a conexão se ela não voltar em 10 s (RF-5907)', async () => {
+      vi.useFakeTimers();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const { firstWs, pc } = await connectMedia();
+
+        await act(async () => {
+          pc.iceConnectionState = 'failed';
+          pc.oniceconnectionstatechange?.();
+        });
+        expect(sentOn(firstWs)).toContainEqual({ type: 'subscribe-request', payload: { ice_restart: true } });
+
+        await act(async () => {
+          vi.advanceTimersByTime(10000);
+        });
+        expect(pc.close).toHaveBeenCalled();
+        expect(mockPcInstances).toHaveLength(2);
+        expect(sentOn(firstWs).filter((m: any) => m.type === 'subscribe-request' && !m.payload?.ice_restart)).toHaveLength(2);
+      } finally {
+        warn.mockRestore();
+        vi.useRealTimers();
+      }
+    });
+  });
+
   it('deve configurar playoutDelayHint=0 e jitterBufferTarget=0 no receptor ao receber faixa de vídeo/áudio para ultra-baixa latência', async () => {
     const { result } = await renderSubscriber();
 

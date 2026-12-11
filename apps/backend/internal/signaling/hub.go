@@ -94,6 +94,12 @@ type SFU interface {
 	PublisherDisconnected(roomID, participantID string) error
 	RoomClosed(roomID string) error
 	RequestKeyFrame(roomID string) error
+	// RestartSubscriberICE gera uma oferta com ICE restart na conexão de mídia existente do aluno (059/RF-5907).
+	RestartSubscriberICE(roomID, subscriberID string) (offerSDP string, err error)
+	// SubscriberLeft e SubscriberReturned marcam a saída e a volta do aluno à sinalização: a mídia de quem não volta em
+	// 30 s é fechada (059/C-5911).
+	SubscriberLeft(roomID, subscriberID string)
+	SubscriberReturned(roomID, subscriberID string)
 }
 
 // Hub gerencia todos os clientes WebSocket de uma sala.
@@ -403,6 +409,11 @@ func (h *Hub) onRegister(c *Client) {
 	// Estado da moderação: chat pausado, aviso fixado e silêncio do próprio aluno (058/RF-5823, RF-5826, RF-5827).
 	h.sendModerationState(c)
 
+	// O aluno voltou à sinalização: a mídia dele, se ainda existir, continua (059/RF-5906, C-5911).
+	if c.role == RoleAluno && h.sfu != nil {
+		h.sfu.SubscriberReturned(h.roomID, c.participantID)
+	}
+
 	// Atualiza lista de participantes para todos.
 	h.broadcastParticipantsUpdate()
 
@@ -442,6 +453,12 @@ func (h *Hub) onUnregister(c *Client) {
 	log.Printf("hub[%s]: %s %s desconectado (total=%d)",
 		h.roomID, c.role, c.participantID, len(h.clients))
 	h.audit(c, "disconnect", leaveDetail(c))
+
+	// A mídia do aluno sobrevive a uma queda rápida da sinalização; se ele não voltar no prazo, a SFU a fecha
+	// (059/RF-5906, C-5911).
+	if c.role == RoleAluno && h.sfu != nil {
+		h.sfu.SubscriberLeft(h.roomID, c.participantID)
+	}
 
 	// Se era o publisher, inicia o timer de reconexão (§10a).
 	if c.participantID == h.publisherID && h.status == SessionPublishing {
@@ -553,6 +570,15 @@ func (h *Hub) onSubscribeRequest(c *Client, msg WsMessage) {
 			ParticipantsCount: len(h.clients),
 		})
 		return
+	}
+
+	// Reinício de ICE na mesma conexão (059/RF-5907); sem conexão para reiniciar, vira uma assinatura normal.
+	if p.ICERestart {
+		if offerSDP, err := h.sfu.RestartSubscriberICE(h.roomID, c.participantID); err == nil {
+			log.Printf("hub[%s]: reinício de ICE do aluno %s", h.roomID, c.participantID)
+			c.sendJSON(TypeOffer, SDPPayload{SDP: offerSDP})
+			return
+		}
 	}
 
 	offerSDP, err := h.sfu.CreateSubscriberOffer(h.roomID, c.participantID, publisherID)

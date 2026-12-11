@@ -105,6 +105,8 @@ type IceCandidatePayload struct {
 
 type SubscribeRequestPayload struct {
 	PublisherID string `json:"publisher_id"`
+	// ICERestart pede uma oferta com ICE restart na mesma conexão de mídia do aluno (059/RF-5907).
+	ICERestart bool `json:"ice_restart,omitempty"`
 }
 
 type ChatSendPayload struct {

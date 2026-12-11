@@ -178,6 +178,29 @@ func (s *SFUService) RoomClosed(roomID string) error {
 	return nil
 }
 
+// RestartSubscriberICE gera uma oferta com ICE restart na conexão de mídia existente do aluno (059/RF-5907).
+func (s *SFUService) RestartSubscriberICE(roomID, subscriberID string) (string, error) {
+	room, exists := s.getRoom(roomID)
+	if !exists {
+		return "", ErrNoSubscriberPC
+	}
+	return room.restartSubscriberICE(subscriberID)
+}
+
+// SubscriberLeft arma o fechamento da mídia do aluno que saiu da sinalização (059/C-5911).
+func (s *SFUService) SubscriberLeft(roomID, subscriberID string) {
+	if room, exists := s.getRoom(roomID); exists {
+		room.subscriberLeft(subscriberID)
+	}
+}
+
+// SubscriberReturned desarma o fechamento da mídia do aluno que voltou à sinalização (059/C-5911).
+func (s *SFUService) SubscriberReturned(roomID, subscriberID string) {
+	if room, exists := s.getRoom(roomID); exists {
+		room.subscriberReturned(subscriberID)
+	}
+}
+
 // RequestKeyFrame envia uma solicitação de Keyframe (RTCP PLI) para o publisher da sala.
 func (s *SFUService) RequestKeyFrame(roomID string) error {
 	room, exists := s.getRoom(roomID)

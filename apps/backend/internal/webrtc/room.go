@@ -62,6 +62,11 @@ type Room struct {
 	// pliWriter substitui o envio do PLI ao professor nos testes do limitador; nil = PeerConnection do professor.
 	pliWriter func(ssrc uint32)
 
+	// Fechamento da mídia de aluno abandonada (059/C-5911), sob r.mu: mediaDown arma quando a conexão fica
+	// disconnected/failed; signalingGone arma quando o aluno sai da sinalização.
+	mediaDown     map[string]*time.Timer
+	signalingGone map[string]*time.Timer
+
 	// Métricas por aluno para o painel de diagnóstico (058/RF-5815), sob statsMu para não disputar r.mu.
 	statsMu  sync.Mutex
 	receiver map[string]receiverSample
@@ -78,6 +83,8 @@ func newRoom(id string, api *webrtc.API, onTrackReady func(roomID string)) *Room
 		closeCh:       make(chan struct{}),
 		receiver:      make(map[string]receiverSample),
 		sent:          make(map[string]bytesSample),
+		mediaDown:     make(map[string]*time.Timer),
+		signalingGone: make(map[string]*time.Timer),
 	}
 	return r
 }
@@ -281,6 +288,7 @@ func (r *Room) createSubscriberOffer(subscriberID, publisherID string) (string, 
 		_ = existingPC.Close()
 		delete(r.subscribers, subscriberID)
 		delete(r.subscriberGen, subscriberID)
+		stopTimerLocked(r.mediaDown, subscriberID)
 	}
 
 	pc, err := r.api.NewPeerConnection(webrtc.Configuration{})
@@ -296,8 +304,12 @@ func (r *Room) createSubscriberOffer(subscriberID, publisherID string) (string, 
 	var connectedOnce sync.Once
 	pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		log.Printf("[SFU] Subscriber %s mudou connectionState para: %s", subscriberID, state.String())
-		if state == webrtc.PeerConnectionStateConnected {
+		switch state {
+		case webrtc.PeerConnectionStateConnected:
+			r.cancelMediaDown(subscriberID, pc)
 			connectedOnce.Do(r.RequestKeyFrame)
+		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed:
+			r.armMediaDown(subscriberID, pc)
 		}
 	})
 
@@ -393,6 +405,107 @@ func (r *Room) handleSubscriberAnswer(subscriberID, sdp string) error {
 	}
 
 	return nil
+}
+
+// ErrNoSubscriberPC indica que o aluno não tem conexão de mídia para reiniciar (059/RF-5907).
+var ErrNoSubscriberPC = errors.New("aluno sem conexao de midia")
+
+// restartSubscriberICE gera, na conexão de mídia existente do aluno, uma oferta com ICE restart, sem trocar as tracks
+// (059/RF-5907). Se já houver uma oferta pendente, devolve a mesma.
+func (r *Room) restartSubscriberICE(subscriberID string) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	pc, ok := r.subscribers[subscriberID]
+	if !ok || pc.ConnectionState() == webrtc.PeerConnectionStateClosed {
+		return "", ErrNoSubscriberPC
+	}
+	if pc.SignalingState() == webrtc.SignalingStateHaveLocalOffer && pc.LocalDescription() != nil {
+		return withVideoBandwidth(pc.LocalDescription().SDP), nil
+	}
+	offer, err := pc.CreateOffer(&webrtc.OfferOptions{ICERestart: true})
+	if err != nil {
+		return "", fmt.Errorf("falha ao criar offer de ICE restart do subscriber %s: %w", subscriberID, err)
+	}
+	gatherComplete := webrtc.GatheringCompletePromise(pc)
+	if err := pc.SetLocalDescription(offer); err != nil {
+		return "", fmt.Errorf("falha ao aplicar LocalDescription de ICE restart do subscriber %s: %w", subscriberID, err)
+	}
+	<-gatherComplete
+	log.Printf("[SFU] Subscriber %s: oferta de ICE restart gerada", subscriberID)
+	return withVideoBandwidth(pc.LocalDescription().SDP), nil
+}
+
+// subscriberCleanupDelay é o prazo para a mídia de um aluno voltar antes de ser fechada (059/C-5911).
+var subscriberCleanupDelay = 30 * time.Second
+
+// stopTimerLocked desarma e remove o temporizador do aluno no mapa. Exige r.mu.
+func stopTimerLocked(timers map[string]*time.Timer, subscriberID string) {
+	if t, ok := timers[subscriberID]; ok {
+		t.Stop()
+		delete(timers, subscriberID)
+	}
+}
+
+// armMediaDown fecha a conexão pc do aluno se ela não voltar a connected no prazo.
+func (r *Room) armMediaDown(subscriberID string, pc *webrtc.PeerConnection) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.subscribers[subscriberID] != pc {
+		return
+	}
+	if _, armed := r.mediaDown[subscriberID]; armed {
+		return
+	}
+	r.mediaDown[subscriberID] = time.AfterFunc(subscriberCleanupDelay, func() {
+		log.Printf("[SFU] Subscriber %s sem mídia há %s: conexão fechada", subscriberID, subscriberCleanupDelay)
+		r.closeSubscriberPC(subscriberID, pc)
+	})
+}
+
+// cancelMediaDown desarma o fechamento da conexão pc do aluno, que voltou a connected.
+func (r *Room) cancelMediaDown(subscriberID string, pc *webrtc.PeerConnection) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.subscribers[subscriberID] == pc {
+		stopTimerLocked(r.mediaDown, subscriberID)
+	}
+}
+
+// subscriberLeft arma o fechamento da mídia do aluno que saiu da sinalização; a volta dele desarma.
+func (r *Room) subscriberLeft(subscriberID string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	pc, ok := r.subscribers[subscriberID]
+	if !ok {
+		return
+	}
+	stopTimerLocked(r.signalingGone, subscriberID)
+	r.signalingGone[subscriberID] = time.AfterFunc(subscriberCleanupDelay, func() {
+		log.Printf("[SFU] Subscriber %s não voltou à sinalização em %s: conexão fechada", subscriberID, subscriberCleanupDelay)
+		r.closeSubscriberPC(subscriberID, pc)
+	})
+}
+
+// subscriberReturned desarma o fechamento armado por subscriberLeft.
+func (r *Room) subscriberReturned(subscriberID string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	stopTimerLocked(r.signalingGone, subscriberID)
+}
+
+// closeSubscriberPC fecha a conexão do aluno se ela ainda for pc (uma conexão nova do mesmo aluno não é afetada).
+func (r *Room) closeSubscriberPC(subscriberID string, pc *webrtc.PeerConnection) {
+	r.mu.Lock()
+	current := r.subscribers[subscriberID]
+	if current != pc {
+		r.mu.Unlock()
+		return
+	}
+	stopTimerLocked(r.mediaDown, subscriberID)
+	stopTimerLocked(r.signalingGone, subscriberID)
+	r.mu.Unlock()
+	r.closeSubscriber(subscriberID)
 }
 
 // videoMissingTimeout é o prazo para o vídeo do professor chegar depois de a mídia dele conectar (059/C-5904).
@@ -526,6 +639,12 @@ func (r *Room) close() {
 	}
 
 	r.stopVideoWatchLocked()
+	for id := range r.mediaDown {
+		stopTimerLocked(r.mediaDown, id)
+	}
+	for id := range r.signalingGone {
+		stopTimerLocked(r.signalingGone, id)
+	}
 	if r.publisherPC != nil {
 		_ = r.publisherPC.Close()
 		r.publisherPC = nil

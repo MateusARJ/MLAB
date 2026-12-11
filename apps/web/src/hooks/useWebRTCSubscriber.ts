@@ -6,6 +6,17 @@ import { CLOSE_REMOVED_BY_MODERATOR, MODERATION_TEXT } from '@mlab/types';
 export const CHAT_RATE_LIMITED_FALLBACK = 'Você está enviando mensagens rápido demais. Aguarde alguns segundos.';
 const CHAT_NOTICE_DURATION_MS = 5000;
 
+// Reinício de ICE do aluno (059/C-5905): espera em `disconnected` antes de pedir e prazo para voltar a `connected`.
+export const ICE_RESTART_WAIT_MS = 3000;
+export const ICE_RESTART_DEADLINE_MS = 10000;
+
+/** Mídia já estabelecida que vale manter quando só a sinalização cai (059/RF-5906). */
+function isMediaEstablished(pc: RTCPeerConnection): boolean {
+  const state = (pc as any).connectionState as string | undefined;
+  const ice = pc.iceConnectionState as string | undefined;
+  return state === 'connected' || state === 'disconnected' || ice === 'connected' || ice === 'completed';
+}
+
 function parseJwtSub(token: string): string | null {
   try {
     const parts = token.split('.');
@@ -88,6 +99,9 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectAttemptRef = useRef(0);
   const reconnectTimerRef = useRef<any>(null);
+  // Reinício de ICE em andamento ou agendado (059/RF-5907).
+  const iceRestartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const iceRestartInFlightRef = useRef(false);
   const hasSubscribedStateRef = useRef(false);
   const isCleanedUpRef = useRef(false);
   const isClosedRef = useRef(false);
@@ -122,7 +136,50 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
     const ws = new WebSocket(`${finalWsUrl}?token=${token}`);
     wsRef.current = ws;
 
+    // A mídia pode sobreviver a este WebSocket (059/RF-5906): os handlers da PC enviam pela sinalização atual.
+    const sendSignal = (message: unknown): boolean => {
+      const current = wsRef.current;
+      if (current && current.readyState === WebSocket.OPEN) {
+        current.send(JSON.stringify(message));
+        return true;
+      }
+      return false;
+    };
+
+    const clearIceRestart = () => {
+      if (iceRestartTimerRef.current) {
+        clearTimeout(iceRestartTimerRef.current);
+        iceRestartTimerRef.current = null;
+      }
+      iceRestartInFlightRef.current = false;
+    };
+
+    // Pede ao servidor uma oferta com ICE restart na mesma conexão; se ela não voltar no prazo, recria (059/RF-5907).
+    const requestIceRestart = (pc: RTCPeerConnection) => {
+      if (pcRef.current !== pc || iceRestartInFlightRef.current) return;
+      if (iceRestartTimerRef.current) {
+        clearTimeout(iceRestartTimerRef.current);
+        iceRestartTimerRef.current = null;
+      }
+      // Sem sinalização aberta, o pedido sai quando ela voltar (ws.onopen).
+      if (!sendSignal({ type: 'subscribe-request', payload: { ice_restart: true } })) return;
+      console.warn('[WebRTC] Mídia caiu; pedindo reinício de ICE ao servidor');
+      iceRestartInFlightRef.current = true;
+      iceRestartTimerRef.current = setTimeout(() => {
+        iceRestartTimerRef.current = null;
+        iceRestartInFlightRef.current = false;
+        if (pcRef.current !== pc) return;
+        if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') return;
+        const current = wsRef.current;
+        if (current && current.readyState === WebSocket.OPEN) {
+          console.warn('[WebRTC] Reinício de ICE sem sucesso; recriando a conexão de mídia');
+          setupPeerConnectionAndSubscribe(current);
+        }
+      }, ICE_RESTART_DEADLINE_MS);
+    };
+
     const setupPeerConnectionAndSubscribe = (targetWs: WebSocket) => {
+      clearIceRestart();
       if (pcRef.current) {
         try {
           pcRef.current.close();
@@ -168,13 +225,11 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
       };
 
       pc.onicecandidate = (event) => {
-        if (event.candidate && targetWs.readyState === WebSocket.OPEN) {
-          targetWs.send(
-            JSON.stringify({
-              type: 'ice-candidate',
-              payload: { candidate: JSON.stringify(event.candidate) },
-            })
-          );
+        if (event.candidate) {
+          sendSignal({
+            type: 'ice-candidate',
+            payload: { candidate: JSON.stringify(event.candidate) },
+          });
         }
       };
 
@@ -186,17 +241,24 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
         }
       };
 
-      // Monitoramento de ICE Connection State (RF-25: ICE Restart em falha)
+      // Monitoramento de ICE (RF-25): o aluno só responde ofertas, então o reinício é pedido ao servidor, que manda
+      // uma oferta com ICE restart (059/RF-5907): 3 s em disconnected, ou na hora em failed.
       pc.oniceconnectionstatechange = () => {
+        if (pcRef.current !== pc) return;
         if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
           setConnectionStatus('connected');
-        } else if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
-          console.warn('Conexão ICE falhou/desconectou. Tentando ICE Restart...');
-          try {
-            pc.restartIce();
-          } catch (e) {
-            console.warn('Falha no restartIce:', e);
+          clearIceRestart();
+        } else if (pc.iceConnectionState === 'disconnected') {
+          if (!iceRestartTimerRef.current && !iceRestartInFlightRef.current) {
+            iceRestartTimerRef.current = setTimeout(() => {
+              iceRestartTimerRef.current = null;
+              if (pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed') {
+                requestIceRestart(pc);
+              }
+            }, ICE_RESTART_WAIT_MS);
           }
+        } else if (pc.iceConnectionState === 'failed') {
+          requestIceRestart(pc);
         }
       };
 
@@ -212,6 +274,17 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
 
     ws.onopen = () => {
       if (wsRef.current === ws) setIsChatReady(true);
+      // Só a sinalização caiu e voltou: a mídia já estabelecida continua, sem nova assinatura nem keyframe
+      // (059/RF-5906). Se ela também caiu, pede o reinício de ICE pela sinalização nova.
+      const existing = pcRef.current;
+      if (existing && isMediaEstablished(existing)) {
+        console.info('[WebRTC] Sinalização reconectada; mídia mantida');
+        const ice = existing.iceConnectionState;
+        if ((ice === 'disconnected' || ice === 'failed') && !iceRestartInFlightRef.current) {
+          requestIceRestart(existing);
+        }
+        return;
+      }
       // Solicita a transmissão ao abrir a conexão WebSocket
       setupPeerConnectionAndSubscribe(ws);
     };
@@ -486,6 +559,11 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
     return () => {
       isCleanedUpRef.current = true;
       clearTimeout(initialConnectTimer);
+      if (iceRestartTimerRef.current) {
+        clearTimeout(iceRestartTimerRef.current);
+        iceRestartTimerRef.current = null;
+      }
+      iceRestartInFlightRef.current = false;
       if (reconnectTimerRef.current) {
         clearTimeout(reconnectTimerRef.current);
         reconnectTimerRef.current = null;

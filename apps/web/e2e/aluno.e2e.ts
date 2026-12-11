@@ -119,6 +119,42 @@ test('A18 aluno reconecta sozinho quando o WebSocket cai', async ({ page, prof }
   await expectVideoPlaying(page);
 });
 
+test('A22 queda só do WebSocket do aluno não recria a mídia (059/RF-5906)', async ({ page, prof }) => {
+  const routes: { close: (o?: { code?: number; reason?: string }) => Promise<void>; sent: string[] }[] = [];
+  await page.routeWebSocket(/\/ws\/rooms\//, (ws) => {
+    const server = ws.connectToServer();
+    const sent: string[] = [];
+    ws.onMessage((message) => {
+      sent.push(String(message));
+      server.send(message);
+    });
+    routes.push({ close: (o) => ws.close(o), sent });
+  });
+  await joinAsStudent(page, prof.slug, 'Aluno Midia Mantida', MATRICULA);
+  await expectVideoPlaying(page);
+
+  const video = page.locator('video').first();
+  const trackId = () => video.evaluate((v: HTMLVideoElement) => (v.srcObject as MediaStream | null)?.getVideoTracks()[0]?.id ?? '');
+  const before = await trackId();
+  const count = routes.length;
+
+  await routes[count - 1].close({ code: 4000, reason: 'queda simulada' });
+  await expect.poll(() => routes.length, { timeout: 20_000 }).toBeGreaterThan(count);
+  // Dá tempo para uma eventual nova assinatura sair pela sinalização nova.
+  await page.waitForTimeout(3_000);
+
+  const types = routes[routes.length - 1].sent.map((m) => {
+    try {
+      return JSON.parse(m).type as string;
+    } catch {
+      return '';
+    }
+  });
+  expect(types).not.toContain('subscribe-request');
+  expect(await trackId()).toBe(before);
+  await expectVideoPlaying(page);
+});
+
 test('A3 professor encerra a sala e o aluno volta para a entrada com aviso', async ({ page, prof }, testInfo) => {
   // Registra os frames do WebSocket do aluno como evidência (tipo da mensagem e fechamento).
   const frames: string[] = [];
