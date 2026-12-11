@@ -90,6 +90,14 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 
 	r.publisherPC = pc
 
+	// Estado da mídia do professor no log, como já se faz com a dos alunos (059/RF-5902).
+	pc.OnICEConnectionStateChange(func(state webrtc.ICEConnectionState) {
+		log.Printf("[SFU] Publisher %s mudou iceConnectionState para: %s", publisherID, state.String())
+	})
+	pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
+		log.Printf("[SFU] Publisher %s mudou connectionState para: %s", publisherID, state.String())
+	})
+
 	// Trata o recebimento das tracks de vídeo e áudio do professor
 	pc.OnTrack(func(remoteTrack *webrtc.TrackRemote, receiver *webrtc.RTPReceiver) {
 		log.Printf("[SFU] Nova track recebida do professor (%s): Kind=%s, MimeType=%s, SSRC=%d", publisherID, remoteTrack.Kind().String(), remoteTrack.Codec().MimeType, remoteTrack.SSRC())

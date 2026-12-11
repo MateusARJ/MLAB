@@ -43,6 +43,8 @@ func NewSFUService(cfg Config) (*SFUService, error) {
 	}
 
 	settingEngine := webrtc.SettingEngine{}
+	// Avisos e erros internos do Pion no log do backend, sem repetição em rajada (059/RF-5901).
+	settingEngine.LoggerFactory = newPionLoggerFactory()
 	if err := settingEngine.SetEphemeralUDPPortRange(cfg.UDPPortMin, cfg.UDPPortMax); err != nil {
 		return nil, fmt.Errorf("falha ao configurar faixa de portas UDP: %w", err)
 	}
