@@ -194,14 +194,14 @@ Checks:
 - [x] Publisher do e2e (`apps/web/e2e/fixtures.ts`) publica simulcast.
 
 ### T5910 — Aluno envia `quality-report`
-[ ] T5910
+[x] T5910
 Depends On: T5909
 Allowed Paths: `apps/web/src/hooks/useWebRTCSubscriber.ts`, `apps/web/src/hooks/qualityReport.ts`,
 `apps/web/src/hooks/*.test.ts`
 Prohibited Paths: `apps/web/src/pages/**`, `apps/web/src/components/**`, `apps/web/src/ops/**`, `apps/backend/**`,
 `apps/desktop/**`
 Checks:
-- [ ] `buildQualityReport` testada (campos de RF-5913 a partir de `inbound-rtp`); envio a cada 2 s só com a PC
+- [x] `buildQualityReport` testada (campos de RF-5913 a partir de `inbound-rtp`); envio a cada 2 s só com a PC
   `connected`, pelo `wsRef.current`; o timer é limpo ao sair.
 
 ### T5911 — Camada no painel de diagnóstico

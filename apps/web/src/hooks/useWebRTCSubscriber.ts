@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { ChatMutedPayload, ErrorPayload } from '@mlab/types';
 import { CLOSE_REMOVED_BY_MODERATOR, MODERATION_TEXT } from '@mlab/types';
+import { buildQualityReport, QUALITY_REPORT_INTERVAL_MS } from './qualityReport';
 
 /** Texto padrão do aviso de limite do chat quando o servidor não envia mensagem (005/C-503). */
 export const CHAT_RATE_LIMITED_FALLBACK = 'Você está enviando mensagens rápido demais. Aguarde alguns segundos.';
@@ -102,6 +103,14 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
   // Reinício de ICE em andamento ou agendado (059/RF-5907).
   const iceRestartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const iceRestartInFlightRef = useRef(false);
+  // Envio periódico do quality-report da conexão de mídia atual (059/RF-5913).
+  const qualityTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stopQualityReports = () => {
+    if (qualityTimerRef.current) {
+      clearInterval(qualityTimerRef.current);
+      qualityTimerRef.current = null;
+    }
+  };
   const hasSubscribedStateRef = useRef(false);
   const isCleanedUpRef = useRef(false);
   const isClosedRef = useRef(false);
@@ -178,8 +187,23 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
       }, ICE_RESTART_DEADLINE_MS);
     };
 
+    // A cada 2 s, com a mídia connected, conta à SFU o que o aluno decodifica (059/RF-5913), pela sinalização atual.
+    const startQualityReports = (pc: RTCPeerConnection) => {
+      stopQualityReports();
+      qualityTimerRef.current = setInterval(() => {
+        if (pcRef.current !== pc || pc.connectionState !== 'connected' || typeof pc.getStats !== 'function') return;
+        pc.getStats()
+          .then((stats) => {
+            const report = buildQualityReport(stats as any);
+            if (report && pcRef.current === pc) sendSignal({ type: 'quality-report', payload: report });
+          })
+          .catch(() => {});
+      }, QUALITY_REPORT_INTERVAL_MS);
+    };
+
     const setupPeerConnectionAndSubscribe = (targetWs: WebSocket) => {
       clearIceRestart();
+      stopQualityReports();
       if (pcRef.current) {
         try {
           pcRef.current.close();
@@ -195,6 +219,7 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
       });
       pcRef.current = pc;
       hasSubscribedStateRef.current = true;
+      startQualityReports(pc);
 
       pc.ontrack = (event) => {
         // Reduz o buffer de jitter para zero para latência ultra-baixa em tempo real (< 100ms)
@@ -369,6 +394,7 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
               clearTimeout(reconnectTimerRef.current);
               reconnectTimerRef.current = null;
             }
+            stopQualityReports();
             if (pcRef.current) {
               pcRef.current.close();
               pcRef.current = null;
@@ -398,6 +424,7 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
             clearTimeout(reconnectTimerRef.current);
             reconnectTimerRef.current = null;
           }
+          stopQualityReports();
           if (pcRef.current) {
             pcRef.current.close();
             pcRef.current = null;
@@ -564,6 +591,7 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
         iceRestartTimerRef.current = null;
       }
       iceRestartInFlightRef.current = false;
+      stopQualityReports();
       if (reconnectTimerRef.current) {
         clearTimeout(reconnectTimerRef.current);
         reconnectTimerRef.current = null;
