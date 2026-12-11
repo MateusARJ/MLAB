@@ -70,12 +70,14 @@ Checks:
 [ ] T5903
 Depends On: T5902
 Allowed Paths: `apps/backend/internal/webrtc/room.go`, `apps/backend/internal/webrtc/*_test.go`,
+`apps/backend/internal/signaling/hub.go`, `apps/backend/internal/signaling/*_test.go`,
 `apps/web/src/hooks/useWebRTCSubscriber.ts`, `apps/web/src/hooks/useWebRTCSubscriber.test.ts`
-Prohibited Paths: `apps/backend/internal/{signaling,room,auth,ops}/**`, `apps/desktop/**`, `apps/web/src/pages/**`,
+Prohibited Paths: `apps/backend/internal/{room,auth,ops}/**`, `apps/desktop/**`, `apps/web/src/pages/**`,
 `packages/**`
 Checks:
-- [ ] RF-5908: sem keyframe periódico; um PLI por conexão de aluno estabelecida; os PLIs de ICE, de answer e de
-  criação da oferta removidos; o PLI e o FIR vindos do aluno continuam; intervalo mínimo de 1 s com o pedido pendente
+- [ ] RF-5908: sem keyframe periódico; um PLI por conexão de aluno estabelecida (a primeira vez que fica
+  `connected`); os PLIs de ICE, de answer, de criação da oferta, do `onRegister` e do `onSubscribeRequest` do hub
+  removidos; o PLI e o FIR vindos do aluno continuam; intervalo mínimo de 1 s com o pedido pendente
   agrupado (teste contando PLIs com várias entradas simultâneas).
 - [ ] RF-5909: `sendPLILocked` sem REMB.
 - [ ] Aluno: sem `request-keyframe` em `onconnectionstatechange`/`oniceconnectionstatechange` (teste do hook).

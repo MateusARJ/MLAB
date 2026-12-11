@@ -78,8 +78,11 @@ Evidência que guia o plano: logs das aulas de 04/12 e 10/12 e o `webrtc-interna
 - Remover `startLivenessKeyFrameTicker`.
 - O PLI de entrada fica só no `OnConnectionStateChange(connected)` do assinante, uma vez por conexão: uma flag por
   PeerConnection. Saem os PLIs do `OnICEConnectionStateChange`, do `handleSubscriberAnswer` e o
-  `requestKeyFrameLocked` de `createSubscriberOffer`. O PLI por RTCP do aluno (`PictureLossIndication`/`FIR`)
-  continua.
+  `requestKeyFrameLocked` de `createSubscriberOffer`, e também os do hub: o de `onRegister` (a cada entrada ou
+  reentrada de aluno pela sinalização, 247 em 10/12) e o de `onSubscribeRequest` (depois de cada oferta). O PLI por
+  RTCP do aluno (`PictureLossIndication`/`FIR`), o `request-keyframe` limitado, a retomada da pausa e o
+  `stream-started` continuam. Uma conexão que volta de `disconnected` para `connected` não pede keyframe: se perdeu
+  imagem, o navegador do aluno manda PLI.
 - Intervalo mínimo de 1 s, com o pedido pendente agrupado (C-5906). No bloco B, o limitador passa a ser por camada.
 - `sendPLILocked` passa a enviar só o PLI, sem o REMB de 8 Mbps.
 - Aluno: `requestKeyframeImmediate` não é mais chamado em `onconnectionstatechange`/`oniceconnectionstatechange`.
