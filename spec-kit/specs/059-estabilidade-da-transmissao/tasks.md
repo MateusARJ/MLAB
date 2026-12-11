@@ -179,19 +179,19 @@ Checks:
 - [x] `QualityReportPayload` em `packages/types`.
 
 ### T5909 — Professor publica 3 camadas
-[ ] T5909
+[x] T5909
 Depends On: T5908
 Allowed Paths: `apps/desktop/src/renderer/hooks/useWebRTCPublisher.ts`, `apps/desktop/src/renderer/hooks/publisherStats.ts`,
 `apps/desktop/src/renderer/hooks/*.test.ts`, `apps/web/e2e/**`
 Prohibited Paths: `apps/desktop/src/main/**`, `apps/desktop/src/renderer/hooks/useScreenCapture.ts`,
 `apps/desktop/src/renderer/pages/**`, `apps/backend/**`, `apps/web/src/**`
 Checks:
-- [ ] `sendEncodings` `q`/`h`/`f` de C-5901 nos perfis de 30 e 60 FPS; a camada `f` idêntica à de hoje (teste).
-- [ ] `enforceHighBitrateSDP(simulcast)` sem `min`/`max`/`max-fr`, com `b=AS`/`TIAS` somados; sem simulcast, igual a
+- [x] `sendEncodings` `q`/`h`/`f` de C-5901 nos perfis de 30 e 60 FPS; a camada `f` idêntica à de hoje (teste).
+- [x] `enforceHighBitrateSDP(simulcast)` sem `min`/`max`/`max-fr`, com `b=AS`/`TIAS` somados; sem simulcast, igual a
   hoje (testes atuais verdes).
-- [ ] Fallback para uma camada se `addTransceiver` falhar; fallback de CPU de C-5902 (teste com amostras falsas).
-- [ ] Troca de fonte e mudança 30/60 reaplicam as 3 encodings.
-- [ ] Publisher do e2e (`apps/web/e2e/fixtures.ts`) publica simulcast.
+- [x] Fallback para uma camada se `addTransceiver` falhar; fallback de CPU de C-5902 (teste com amostras falsas).
+- [x] Troca de fonte e mudança 30/60 reaplicam as 3 encodings.
+- [x] Publisher do e2e (`apps/web/e2e/fixtures.ts`) publica simulcast.
 
 ### T5910 — Aluno envia `quality-report`
 [ ] T5910

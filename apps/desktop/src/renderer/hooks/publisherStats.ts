@@ -82,3 +82,36 @@ export function formatSenderStats(stats: SenderVideoStats): string {
   const frames = stats.framesEncoded !== null ? ` quadros=${stats.framesEncoded}` : '';
   return `[WebRTC Publisher] envio rid=${stats.rid} ${resolution} ${fps} ${rate} limit=${stats.limit} enc=${stats.encoder}${frames}`;
 }
+
+/** Amostras seguidas (10 s cada) com a camada f sem dar conta para desligar a camada h (059/C-5902). */
+export const CPU_FALLBACK_SAMPLES = 3;
+
+/** FPS que a captura entrega ao encoder (`media-source` de vídeo), ou null sem a estatística. */
+export function collectSourceFps(report: { forEach: (cb: (entry: StatsEntry) => void) => void }): number | null {
+  let fps: number | null = null;
+  report.forEach((entry) => {
+    if (entry.type === 'media-source' && (entry.kind ?? entry.mediaType) === 'video') {
+      fps = num(entry.framesPerSecond) ?? fps;
+    }
+  });
+  return fps;
+}
+
+/**
+ * Conta as amostras seguidas em que a camada f não dá conta (059/C-5902): o Chrome limita a qualidade pela CPU, ou
+ * envia menos de 90% do FPS escolhido enquanto a captura entrega pelo menos 90% dele. Com a tela parada a captura
+ * entrega poucos quadros, e o FPS enviado baixo não conta. Qualquer amostra boa zera a contagem.
+ */
+export function nextCpuStrikes(
+  strikes: number,
+  stats: SenderVideoStats[],
+  targetFps: number,
+  sourceFps: number | null
+): number {
+  const top = stats.find((s) => s.rid === 'f');
+  if (!top) return 0;
+  const limitedByCpu = top.limit === 'cpu';
+  const sourceMoving = sourceFps !== null && sourceFps >= 0.9 * targetFps;
+  const slow = sourceMoving && top.fps !== null && top.fps < 0.9 * targetFps;
+  return limitedByCpu || slow ? strikes + 1 : 0;
+}
