@@ -103,7 +103,7 @@ Checks:
 - [x] e2e novo: derruba o WebSocket do aluno e confere que o vídeo continua tocando, sem novo `subscribe-request`.
 
 ### T5905 — Fechamento do PR 1 (medição, converge parcial, versão)
-[ ] T5905
+[x] T5905
 Depends On: T5904
 Allowed Paths: `spec-kit/specs/059-estabilidade-da-transmissao/**`, `package.json`, `package-lock.json`,
 `apps/*/package.json`, `packages/*/package.json`
@@ -113,7 +113,7 @@ Checks:
   resultado no `converge.md` (empate; a meta absoluta de RNF-5901 fica parcial, converge §2).
 - [x] `npx playwright test --retries=0` em 10 rodadas, com o resultado no `converge.md`.
 - [x] `converge.md` com o estado do bloco A, os desvios e a versão (MINOR).
-- [ ] `npm run bump -- minor` e `npm run version:check`; commit `chore(release): versao X.Y.Z`.
+- [x] `npm run bump -- minor` e `npm run version:check`; commit `chore(release): versao X.Y.Z`.
 
 ### T5906 — Simulcast: recepção na SFU
 [ ] T5906
