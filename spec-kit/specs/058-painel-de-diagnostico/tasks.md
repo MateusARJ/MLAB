@@ -284,14 +284,14 @@ Checks:
 - [x] `go test ./...` e o smoke verdes.
 
 ### T5816 — Converge, validação manual e versão
-[ ] T5816
+[x] T5816
 Depends On: T5811, T5812, T5813, T5815, T5817, T5818, T5819
 Allowed Paths: `spec-kit/specs/058-painel-de-diagnostico/**`, `package.json`, `package-lock.json`,
 `apps/*/package.json`, `packages/*/package.json`
 Prohibited Paths: `apps/**/src/**`, `apps/backend/internal/**`, `apps/backend/cmd/**`, `packages/**/src/**`, `.github/**`
 Checks:
 - [x] `converge.md` com evidências, desvios e impacto de versão (MINOR, C-5814).
-- [ ] Validação manual (spec §11) registrada: professor, dois alunos de navegadores diferentes, outro PC na LAN.
+- [x] Validação manual (spec §11) registrada: professor, dois alunos de navegadores diferentes, outro PC na LAN.
 - [x] Teste de carga da SFU nos perfis de 30 e 60 FPS (`MLAB_LOADTEST_FPS=30` e `=60`), com o resultado no `converge.md`.
 - [ ] `npm run bump -- minor` e `npm run version:check`; commit `chore(release): versao X.Y.Z`.
 - [ ] `npm run spec:check -- spec-kit/specs/058-painel-de-diagnostico` com PASS.

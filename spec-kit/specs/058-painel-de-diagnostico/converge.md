@@ -4,7 +4,7 @@ Feature: `058-painel-de-diagnostico`
 Mode: READ-ONLY sobre o código (só este arquivo e o `tasks.md` são escritos)
 Data: 2026-12-04
 Commits avaliados: `840bb43` (ADR 0013) a `e52a93a` (T5815), na branch `feat/painel-moderacao-oculto`
-Status: OPEN
+Status: CONVERGED (2026-12-11, depois da validação manual)
 
 ## Entradas
 
@@ -59,9 +59,18 @@ Status: OPEN
 
 ## 2. Requisitos parcialmente atendidos
 
-| Requisito | O que falta | Evidência |
-|---|---|---|
-| spec §11 (validação manual) | rodar o roteiro com professor, dois alunos em navegadores diferentes e outro PC na rede | depende do responsável; o fluxo completo está coberto pelo smoke A21 |
+Nenhum. A validação manual (spec §11) foi declarada concluída pelo responsável em 2026-12-11. Os logs do app instalado
+2.4.0 (`mlab-main.log`, `mlab-backend.log`) mostram o cadastro, a sessão do painel, o aviso e a tranca, sem token,
+chave de host, senha, PIN nem o caminho do painel.
+
+Conferência antes do PR (2026-12-11, Node 26.15.0, sem Go instalado nesta máquina):
+
+- `npx turbo run build lint test` sem o backend: build e lint verdes. O web passa 106 de 106 com
+  `NODE_OPTIONS=--no-experimental-webstorage`; sem a flag, 7 testes do `Room.test.tsx` (049) falham pelo
+  `localStorage` nativo do Node 26 (desvio #188, que não vem da 058);
+- `go vet`/`go test` do backend ficam para o CI do PR (Node 20 + Go), porque a última execução local já está nas
+  Entradas;
+- `npm run spec:check` PASS e `npm run version:check` 2.4.0.
 
 ## 3. Divergências (código ≠ spec/plan/contrato)
 
@@ -86,7 +95,8 @@ Nenhuma.
 
 | Issue | Labels | Bloqueante? | Situação |
 |---|---|---|---|
-| #187 | bug, desvio, area:backend, area:web | não | aberta: e2e A3/A10/A15 com o vídeo do professor que às vezes não chega ao aluno, com a mesma frequência na `main` (rodadas alternadas: 2 de 6 na `main`, 2 de 6 na branch) |
+| #187 | bug, desvio, area:backend, area:web | não | aberta: e2e A3/A10/A15 com o vídeo do professor que às vezes não chega ao aluno, com a mesma frequência na `main` (rodadas alternadas: 2 de 6 na `main`, 2 de 6 na branch). Em 2026-12-11 foi comentada com a forma 2 vista no app instalado 2.4.0 |
+| #188 | bug, desvio, area:web | não | aberta: com Node 26, o `localStorage` nativo encobre o do jsdom e 7 testes do `Room.test.tsx` (049) falham; o CI usa Node 20 |
 
 ## 8. Impacto de versão
 
@@ -96,5 +106,6 @@ Nenhuma.
 
 ## 9. Resultado
 
-- [x] OPEN — só a validação manual (§2) depende do responsável; não há divergência nem código sem requisito.
-- [ ] CONVERGED
+- [ ] OPEN
+- [x] CONVERGED — validação manual declarada pelo responsável em 2026-12-11; não há divergência nem código sem
+  requisito.
