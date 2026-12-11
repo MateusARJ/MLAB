@@ -71,7 +71,7 @@ Somente registre perguntas que possam alterar código, comportamento, contrato, 
   - **Sobe uma camada** depois de 10 s seguidos sem condição de descida (30 s se a última descida foi por `decode`
     ou `freeze`). Não há limiar de banda para subir.
   - **Recuo:** se o aluno desce nos 10 s seguintes a uma subida, a espera para a próxima subida dobra (até 120 s). A
-    espera volta ao valor normal depois de 60 s sem descida.
+    espera volta ao valor normal quando o aluno fica 60 s na camada de cima sem descer.
   - A entrada em `h` e a primeira avaliação de subida depois de 5 s continuam.
 - Impacto em spec: RF-5912, RF-5914.
 - Impacto em plan/contracts/tasks: T5908, T5911; contrato `ops-api.md`.
