@@ -73,7 +73,7 @@ func (f *fakeModerator) SetNotice(_, text string) (string, error) {
 type fakeMetrics struct{ closed []string }
 
 func (m *fakeMetrics) SubscriberStats(string) map[string]webrtc.SubscriberStats {
-	return map[string]webrtc.SubscriberStats{"a1": {ConnectionState: "connected", RTTMs: 4, BitrateKbps: 2800, PacketLoss: 0.01}}
+	return map[string]webrtc.SubscriberStats{"a1": {ConnectionState: "connected", RTTMs: 4, BitrateKbps: 2800, PacketLoss: 0.01, Layer: "h", LayerReason: "loss"}}
 }
 func (m *fakeMetrics) CloseSubscriber(_, sid string) { m.closed = append(m.closed, sid) }
 
@@ -145,7 +145,8 @@ func TestService_ListaEDetalhe(t *testing.T) {
 		t.Fatalf("detalhe = %d %s", rec.Code, rec.Body.String())
 	}
 	a := det.Participants[1]
-	if a.Browser != "Chrome 131" || a.OS != "Windows 10/11" || a.IP != "10.0.0.1" || !a.Muted || a.Metrics == nil || a.Metrics.BitrateKbps != 2800 {
+	if a.Browser != "Chrome 131" || a.OS != "Windows 10/11" || a.IP != "10.0.0.1" || !a.Muted || a.Metrics == nil || a.Metrics.BitrateKbps != 2800 ||
+		a.Metrics.Layer != "h" || a.Metrics.LayerReason != "loss" {
 		t.Fatalf("aluno = %+v", a)
 	}
 	if det.Participants[0].Metrics != nil {

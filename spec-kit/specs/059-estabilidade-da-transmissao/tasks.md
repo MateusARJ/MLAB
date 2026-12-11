@@ -205,7 +205,7 @@ Checks:
   `connected`, pelo `wsRef.current`; o timer é limpo ao sair.
 
 ### T5911 — Camada no painel de diagnóstico
-[ ] T5911
+[x] T5911
 Depends On: T5910
 Allowed Paths: `apps/backend/internal/webrtc/stats.go`, `apps/backend/internal/webrtc/stats_test.go`,
 `apps/backend/internal/ops/service.go`, `apps/backend/internal/ops/service_test.go`, `apps/web/src/ops/RoomView.tsx`,
@@ -213,7 +213,7 @@ Allowed Paths: `apps/backend/internal/webrtc/stats.go`, `apps/backend/internal/w
 Prohibited Paths: `apps/backend/internal/ops/{handler,credentials,setup_token}.go`, `apps/web/src/pages/**`,
 `apps/desktop/**`
 Checks:
-- [ ] RF-5914: `layer` e `layer_reason` na API e na tabela de alunos do painel (testes).
+- [x] RF-5914: `layer` e `layer_reason` na API e na tabela de alunos do painel (testes).
 
 ### T5912 — Fechamento do PR 2 (medição, converge, versão)
 [ ] T5912

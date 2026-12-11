@@ -308,6 +308,10 @@ export interface OpsSubscriberMetrics {
   bitrate_kbps: number;
   packet_loss: number;
   jitter_ms: number;
+  /** Camada de vídeo entregue ao aluno (059/RF-5914): "f", "h", "q", ou "" sem vídeo; sem simulcast, "f". */
+  layer: string;
+  /** Motivo da última troca de camada (bandwidth, loss, decode, freeze, stable, unavailable), ou "" antes da primeira. */
+  layer_reason: string;
 }
 
 export interface OpsParticipant {

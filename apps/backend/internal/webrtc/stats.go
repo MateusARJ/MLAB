@@ -21,6 +21,10 @@ type SubscriberStats struct {
 	BitrateKbps     float64 `json:"bitrate_kbps"`
 	PacketLoss      float64 `json:"packet_loss"` // fração do último Receiver Report (0 a 1)
 	JitterMs        float64 `json:"jitter_ms"`
+	// Layer é a camada de vídeo entregue ao aluno ("f", "h", "q"; "f" sem simulcast; "" sem vídeo) e LayerReason o
+	// motivo da última troca, ou "" antes da primeira (059/RF-5914).
+	Layer       string `json:"layer"`
+	LayerReason string `json:"layer_reason"`
 }
 
 type receiverSample struct {
@@ -95,14 +99,16 @@ func (r *Room) recordReceiverReport(subscriberID string, rr *rtcp.ReceiverReport
 func (r *Room) subscriberStats(now time.Time) map[string]SubscriberStats {
 	r.mu.RLock()
 	pcs := make(map[string]*webrtc.PeerConnection, len(r.subscribers))
+	layers := make(map[string][2]string, len(r.subscribers))
 	for id, pc := range r.subscribers {
 		pcs[id] = pc
+		layers[id] = [2]string{deliveredLayer(r.videos[id]), r.layerReason[id]}
 	}
 	r.mu.RUnlock()
 
 	out := make(map[string]SubscriberStats, len(pcs))
 	for id, pc := range pcs {
-		st := SubscriberStats{ConnectionState: pc.ConnectionState().String()}
+		st := SubscriberStats{ConnectionState: pc.ConnectionState().String(), Layer: layers[id][0], LayerReason: layers[id][1]}
 		var sent uint64
 		for _, s := range pc.GetStats() {
 			switch v := s.(type) {
@@ -128,6 +134,21 @@ func (r *Room) subscriberStats(now time.Time) map[string]SubscriberStats {
 		out[id] = st
 	}
 	return out
+}
+
+// deliveredLayer é a camada que o aluno está recebendo, como o painel mostra: a camada única (sem simulcast) vale
+// como "f"; antes do primeiro keyframe, "" (sem vídeo).
+func deliveredLayer(v *subscriberVideo) string {
+	if v == nil {
+		return ""
+	}
+	v.mu.Lock()
+	current := v.current
+	v.mu.Unlock()
+	if current == nil {
+		return ""
+	}
+	return layerName(current.rid)
 }
 
 // nextBytesSample calcula o bitrate enviado (kbps) desde a amostra anterior, com intervalo mínimo de 1 s; antes disso

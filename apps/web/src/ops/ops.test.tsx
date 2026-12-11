@@ -30,14 +30,14 @@ import { currentBase, OpsApiError } from './api';
 import { Credentials } from './Credentials';
 import { Setup } from './Setup';
 import { SessionBar, formatRemaining } from './SessionBar';
-import { RoomView, studentLog } from './RoomView';
+import { RoomView, layerLabel, studentLog } from './RoomView';
 import { LogPanel } from './LogPanel';
 
 const detail = {
   room: { room_id: 'sala', title: 'Algoritmos', professor_name: 'Prof', status: 'publishing', created_at: '2026-12-04T10:00:00Z', students_connected: 2, locked: false, chat_paused: false, notice: '' },
   participants: [
     { participant_id: 'prof', role: 'professor', name: 'Prof', student_id: '', ip: '127.0.0.1', user_agent: '', browser: 'Electron', os: 'Windows 10/11', connected_at: '2026-12-04T10:00:00Z', muted: false, muted_until: '', metrics: null },
-    { participant_id: 'a1', role: 'aluno', name: 'Ana', student_id: '2025116TADS0001', ip: '10.0.0.5', user_agent: 'UA', browser: 'Chrome 131', os: 'Android 14', connected_at: '2026-12-04T10:01:00Z', muted: false, muted_until: '', metrics: { connection_state: 'connected', rtt_ms: 4, bitrate_kbps: 2800, packet_loss: 0.01, jitter_ms: 1.2 } },
+    { participant_id: 'a1', role: 'aluno', name: 'Ana', student_id: '2025116TADS0001', ip: '10.0.0.5', user_agent: 'UA', browser: 'Chrome 131', os: 'Android 14', connected_at: '2026-12-04T10:01:00Z', muted: false, muted_until: '', metrics: { connection_state: 'connected', rtt_ms: 4, bitrate_kbps: 2800, packet_loss: 0.01, jitter_ms: 1.2, layer: 'h', layer_reason: 'loss' } },
     { participant_id: 'a2', role: 'aluno', name: 'Bia', student_id: '2025116TADS0002', ip: '10.0.0.5', user_agent: 'UA', browser: 'Firefox 133', os: 'Windows 10/11', connected_at: '2026-12-04T10:02:00Z', muted: true, muted_until: '', metrics: null },
   ],
   messages: [
@@ -193,6 +193,17 @@ describe('sessão e renovação (RF-5834)', () => {
   });
 });
 
+describe('camada do aluno no painel (059/RF-5914)', () => {
+  it('mostra a camada e o motivo da última troca', () => {
+    expect(layerLabel('f', 'stable')).toBe('camada f (estável)');
+    expect(layerLabel('q', 'decode')).toBe('camada q (decodificação)');
+    expect(layerLabel('h', 'unavailable')).toBe('camada h (camada indisponível)');
+    expect(layerLabel('h', '')).toBe('camada h');
+    expect(layerLabel('', '')).toBe('sem vídeo');
+    expect(layerLabel(undefined, undefined)).toBe('sem vídeo');
+  });
+});
+
 describe('sala (RF-5814, RF-5820 a RF-5827)', () => {
   it('mostra IP, navegador e métricas e aplica as ações com confirmação', async () => {
     render(<RoomView token="jwt" roomId="sala" onError={vi.fn()} />);
@@ -201,6 +212,7 @@ describe('sala (RF-5814, RF-5820 a RF-5827)', () => {
     expect(row).toHaveTextContent('2 alunos neste IP');
     expect(row).toHaveTextContent('Chrome 131');
     expect(row).toHaveTextContent('2800 kbps');
+    expect(row).toHaveTextContent('camada h (perda)');
 
     fireEvent.click(within(row).getByRole('button', { name: 'Remover e banir' }));
     await waitFor(() => expect(apiMock.kick).toHaveBeenCalledWith('jwt', 'sala', 'a1', true));
