@@ -117,7 +117,7 @@ Checks:
 - [x] `npm run bump -- minor` e `npm run version:check`; commit `chore(release): versao X.Y.Z`.
 
 ### T5905a — Correções da revisão do bloco A (#193)
-[ ] T5905a
+[x] T5905a
 Depends On: T5905
 Allowed Paths: `apps/backend/internal/webrtc/{room.go,stats.go}`, `apps/backend/internal/webrtc/*_test.go`,
 `apps/backend/internal/signaling/hub.go`, `apps/backend/internal/signaling/*_test.go`,
@@ -134,8 +134,8 @@ Checks:
 - [x] RF-5905: o aviso de vídeo ausente recebido com a transmissão pausada fica pendente e é processado na retomada,
   exceto se `stream-started` chegou antes; o limite de 2 renegociações continua (testes no hub).
 - [x] `go vet ./...` e `go test ./...` verdes; e2e do aluno sem regressão.
-- [ ] Resposta aos três apontamentos da revisão no #191 (o de `useWebRTCSubscriber.ts:280` segue o RF-5906).
-- [ ] `converge.md` com a correção e a versão; `npm run bump -- patch` (2.5.1) e `npm run version:check`; commit
+- [x] Resposta aos três apontamentos da revisão no #191 (o de `useWebRTCSubscriber.ts:280` segue o RF-5906).
+- [x] `converge.md` com a correção e a versão; `npm run bump -- patch` (2.5.1) e `npm run version:check`; commit
   `chore(release): versao X.Y.Z`.
 
 ### T5906 — Simulcast: recepção na SFU
