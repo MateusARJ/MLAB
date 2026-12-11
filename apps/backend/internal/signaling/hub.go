@@ -42,7 +42,11 @@ const (
 	sigPublisherTimeout signal = iota
 	sigRoomClose
 	sigStreamStarted
+	sigVideoMissing
 )
+
+// maxPublisherRenegotiations é o máximo de publisher-renegotiate até o vídeo chegar (059/C-5904, RN-5902).
+const maxPublisherRenegotiations = 2
 
 // chatTracker controla o rate limit de chat por participante.
 type chatTracker struct {
@@ -90,6 +94,12 @@ type SFU interface {
 	PublisherDisconnected(roomID, participantID string) error
 	RoomClosed(roomID string) error
 	RequestKeyFrame(roomID string) error
+	// RestartSubscriberICE gera uma oferta com ICE restart na conexão de mídia existente do aluno (059/RF-5907).
+	RestartSubscriberICE(roomID, subscriberID string) (offerSDP string, err error)
+	// SubscriberLeft e SubscriberReturned marcam a saída e a volta do aluno à sinalização: a mídia de quem não volta em
+	// 30 s é fechada (059/C-5911).
+	SubscriberLeft(roomID, subscriberID string)
+	SubscriberReturned(roomID, subscriberID string)
 }
 
 // Hub gerencia todos os clientes WebSocket de uma sala.
@@ -107,6 +117,8 @@ type Hub struct {
 
 	chatLimits   map[string]*chatTracker
 	streamPaused bool // indica se a transmissão está pausada pelo professor
+	// renegotiations conta os publisher-renegotiate enviados desde o último vídeo que chegou (059/RF-5905).
+	renegotiations int
 
 	chatHistory   []ChatRecvPayload          // mensagens públicas da turma mantidas em memória na sessão
 	sharedFiles   []FileSharedPayload        // arquivos compartilhados pelo professor mantidos em memória na sessão
@@ -250,6 +262,8 @@ func (h *Hub) run() {
 				h.onRoomClose()
 			case sigStreamStarted:
 				h.onStreamStarted()
+			case sigVideoMissing:
+				h.onVideoMissing()
 			}
 
 		case f := <-h.fileShared:
@@ -395,9 +409,9 @@ func (h *Hub) onRegister(c *Client) {
 	// Estado da moderação: chat pausado, aviso fixado e silêncio do próprio aluno (058/RF-5823, RF-5826, RF-5827).
 	h.sendModerationState(c)
 
-	// Se for aluno conectando/reconectando e o professor já estiver transmitindo, solicita Keyframe imediato
-	if c.role == RoleAluno && h.status == SessionPublishing && h.sfu != nil {
-		_ = h.sfu.RequestKeyFrame(h.roomID)
+	// O aluno voltou à sinalização: a mídia dele, se ainda existir, continua (059/RF-5906, C-5911).
+	if c.role == RoleAluno && h.sfu != nil {
+		h.sfu.SubscriberReturned(h.roomID, c.participantID)
 	}
 
 	// Atualiza lista de participantes para todos.
@@ -439,6 +453,12 @@ func (h *Hub) onUnregister(c *Client) {
 	log.Printf("hub[%s]: %s %s desconectado (total=%d)",
 		h.roomID, c.role, c.participantID, len(h.clients))
 	h.audit(c, "disconnect", leaveDetail(c))
+
+	// A mídia do aluno sobrevive a uma queda rápida da sinalização; se ele não voltar no prazo, a SFU a fecha
+	// (059/RF-5906, C-5911).
+	if c.role == RoleAluno && h.sfu != nil {
+		h.sfu.SubscriberLeft(h.roomID, c.participantID)
+	}
 
 	// Se era o publisher, inicia o timer de reconexão (§10a).
 	if c.participantID == h.publisherID && h.status == SessionPublishing {
@@ -493,6 +513,8 @@ func (h *Hub) route(env *envelope) {
 		h.onPinMessage(c, env.msg)
 	case TypeEndSession:
 		h.onEndSession(c)
+	case TypePublisherRenegotiate:
+		// Só o servidor envia; vinda de um cliente, é ignorada (059/RNF-5907).
 	default:
 		c.sendError("UNKNOWN_TYPE", fmt.Sprintf("tipo desconhecido: %s", env.msg.Type))
 	}
@@ -550,6 +572,15 @@ func (h *Hub) onSubscribeRequest(c *Client, msg WsMessage) {
 		return
 	}
 
+	// Reinício de ICE na mesma conexão (059/RF-5907); sem conexão para reiniciar, vira uma assinatura normal.
+	if p.ICERestart {
+		if offerSDP, err := h.sfu.RestartSubscriberICE(h.roomID, c.participantID); err == nil {
+			log.Printf("hub[%s]: reinício de ICE do aluno %s", h.roomID, c.participantID)
+			c.sendJSON(TypeOffer, SDPPayload{SDP: offerSDP})
+			return
+		}
+	}
+
 	offerSDP, err := h.sfu.CreateSubscriberOffer(h.roomID, c.participantID, publisherID)
 	if err != nil {
 		c.sendJSON(TypeSessionState, SessionStatePayload{
@@ -558,8 +589,8 @@ func (h *Hub) onSubscribeRequest(c *Client, msg WsMessage) {
 		})
 		return
 	}
+	// Sem PLI aqui: a SFU pede um keyframe quando a conexão do aluno fica connected (059/RF-5908).
 	c.sendJSON(TypeOffer, SDPPayload{SDP: offerSDP})
-	_ = h.sfu.RequestKeyFrame(h.roomID)
 }
 
 func (h *Hub) onOffer(c *Client, msg WsMessage) {
@@ -755,6 +786,7 @@ func (h *Hub) closeSession() {
 }
 
 func (h *Hub) onStreamStarted() {
+	h.renegotiations = 0
 	h.setStatus(SessionPublishing)
 	log.Printf("hub[%s]: faixa de vídeo ativa — disparando stream-started para todos os participantes", h.roomID)
 	h.broadcastAll(TypeStreamStarted, StreamStartedPayload{
@@ -844,6 +876,31 @@ func (h *Hub) leave(c *Client) {
 	case h.unregister <- c:
 	case <-h.done:
 	}
+}
+
+// onVideoMissing pede ao professor que refaça a publicação quando o vídeo dele não chegou à SFU, até
+// maxPublisherRenegotiations vezes até o vídeo chegar. Com a transmissão pausada ou sem professor publicando, não faz
+// nada (059/RF-5905).
+func (h *Hub) onVideoMissing() {
+	if h.status != SessionPublishing || h.streamPaused || h.publisherID == "" {
+		return
+	}
+	pub, ok := h.clients[h.publisherID]
+	if !ok {
+		return
+	}
+	if h.renegotiations >= maxPublisherRenegotiations {
+		log.Printf("hub[%s]: vídeo do professor ainda não chegou e as %d renegociações já foram pedidas", h.roomID, maxPublisherRenegotiations)
+		return
+	}
+	h.renegotiations++
+	log.Printf("hub[%s]: vídeo do professor não chegou; pedindo nova publicação (tentativa %d de %d)", h.roomID, h.renegotiations, maxPublisherRenegotiations)
+	pub.sendJSON(TypePublisherRenegotiate, PublisherRenegotiatePayload{Attempt: h.renegotiations, Reason: "no-video"})
+}
+
+// VideoMissing é chamado externamente quando o vídeo do professor não chega à SFU no prazo (059/RF-5905).
+func (h *Hub) VideoMissing() {
+	h.sendSignal(sigVideoMissing)
 }
 
 // BroadcastStreamStarted é chamado externamente quando o SFU inicializa a track de vídeo do professor.

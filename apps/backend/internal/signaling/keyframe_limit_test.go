@@ -1,6 +1,7 @@
 package signaling
 
 import (
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -22,6 +23,11 @@ func (s *keyframeCountingSFU) HandleSubscriberAnswer(string, string, string) err
 func (s *keyframeCountingSFU) AddICECandidate(string, string, string) error        { return nil }
 func (s *keyframeCountingSFU) PublisherDisconnected(string, string) error          { return nil }
 func (s *keyframeCountingSFU) RoomClosed(string) error                             { return nil }
+func (s *keyframeCountingSFU) RestartSubscriberICE(string, string) (string, error) {
+	return "", errors.New("sem conexão")
+}
+func (s *keyframeCountingSFU) SubscriberLeft(string, string)     {}
+func (s *keyframeCountingSFU) SubscriberReturned(string, string) {}
 func (s *keyframeCountingSFU) RequestKeyFrame(string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

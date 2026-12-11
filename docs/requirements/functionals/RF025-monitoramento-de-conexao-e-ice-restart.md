@@ -24,6 +24,12 @@ Recuperar sessões de mídia travadas quando ocorrem trocas de rede no cliente (
 
 ---
 
+> **Nota (059):** no aluno, o reinício pede ao servidor uma nova oferta com ICE restart na mesma conexão
+> (`subscribe-request` com `ice_restart: true`), depois de 3 s em `disconnected` ou na hora em `failed`, e recria a
+> conexão se ela não voltar em 10 s. Ver `spec-kit/specs/059-estabilidade-da-transmissao/spec.md` (RF-5907).
+
+---
+
 ##  Relação com Regras de Negócio e Outros Requisitos
 
 - **Documento Principal:** [requirements.md](../../requirements.md)

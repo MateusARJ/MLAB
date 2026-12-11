@@ -24,6 +24,16 @@ type SFUService struct {
 	rooms        map[string]*Room
 	mu           sync.RWMutex
 	onTrackReady func(roomID string)
+	// onVideoMissing é chamado quando a mídia do professor conecta e o vídeo não chega no prazo (059/RF-5905).
+	onVideoMissing func(roomID string)
+}
+
+// SetOnVideoMissing define a função executada quando o vídeo do professor não chega à SFU no prazo depois de a mídia
+// dele conectar (059/RF-5905). Deve ser chamado antes de servir requisições.
+func (s *SFUService) SetOnVideoMissing(fn func(roomID string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onVideoMissing = fn
 }
 
 // SetOnTrackReady define a função executada quando a primeira track de vídeo de um publisher fica ativa no SFU.
@@ -43,6 +53,8 @@ func NewSFUService(cfg Config) (*SFUService, error) {
 	}
 
 	settingEngine := webrtc.SettingEngine{}
+	// Avisos e erros internos do Pion no log do backend, sem repetição em rajada (059/RF-5901).
+	settingEngine.LoggerFactory = newPionLoggerFactory()
 	if err := settingEngine.SetEphemeralUDPPortRange(cfg.UDPPortMin, cfg.UDPPortMax); err != nil {
 		return nil, fmt.Errorf("falha ao configurar faixa de portas UDP: %w", err)
 	}
@@ -95,6 +107,7 @@ func (s *SFUService) getOrCreateRoom(roomID string) *Room {
 	room, exists := s.rooms[roomID]
 	if !exists {
 		room = newRoom(roomID, s.api, s.onTrackReady)
+		room.onVideoMissing = s.onVideoMissing
 		s.rooms[roomID] = room
 	}
 	return room
@@ -163,6 +176,29 @@ func (s *SFUService) RoomClosed(roomID string) error {
 		room.close()
 	}
 	return nil
+}
+
+// RestartSubscriberICE gera uma oferta com ICE restart na conexão de mídia existente do aluno (059/RF-5907).
+func (s *SFUService) RestartSubscriberICE(roomID, subscriberID string) (string, error) {
+	room, exists := s.getRoom(roomID)
+	if !exists {
+		return "", ErrNoSubscriberPC
+	}
+	return room.restartSubscriberICE(subscriberID)
+}
+
+// SubscriberLeft arma o fechamento da mídia do aluno que saiu da sinalização (059/C-5911).
+func (s *SFUService) SubscriberLeft(roomID, subscriberID string) {
+	if room, exists := s.getRoom(roomID); exists {
+		room.subscriberLeft(subscriberID)
+	}
+}
+
+// SubscriberReturned desarma o fechamento da mídia do aluno que voltou à sinalização (059/C-5911).
+func (s *SFUService) SubscriberReturned(roomID, subscriberID string) {
+	if room, exists := s.getRoom(roomID); exists {
+		room.subscriberReturned(subscriberID)
+	}
 }
 
 // RequestKeyFrame envia uma solicitação de Keyframe (RTCP PLI) para o publisher da sala.

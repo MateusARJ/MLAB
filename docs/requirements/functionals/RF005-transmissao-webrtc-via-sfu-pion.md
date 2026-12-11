@@ -25,6 +25,12 @@ Evitar o envio de múltiplas streams pelo professor (topologia Mesh) e possibili
 
 ---
 
+> **Nota (059, ADR 0014):** com simulcast, a única track de vídeo do professor chega à SFU em até 3 codificações
+> (camadas `f`, `h`, `q`), e a SFU entrega a cada aluno uma delas, ainda sem transcodificação. Ver
+> `spec-kit/specs/059-estabilidade-da-transmissao/spec.md` (RF-5910 a RF-5912).
+
+---
+
 ##  Relação com Regras de Negócio e Outros Requisitos
 
 - **Documento Principal:** [requirements.md](../../requirements.md)

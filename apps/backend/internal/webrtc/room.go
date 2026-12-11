@@ -52,6 +52,21 @@ type Room struct {
 	pendingPLI   bool
 	closeCh      chan struct{}
 
+	// Vigia do vídeo do professor (059/RF-5905), sob r.mu. publisherGen muda a cada oferta do professor, para que um
+	// temporizador de uma publicação antiga não dispare na nova.
+	onVideoMissing func(roomID string)
+	publisherGen   uint64
+	videoArrived   bool
+	videoWatch     *time.Timer
+
+	// pliWriter substitui o envio do PLI ao professor nos testes do limitador; nil = PeerConnection do professor.
+	pliWriter func(ssrc uint32)
+
+	// Fechamento da mídia de aluno abandonada (059/C-5911), sob r.mu: mediaDown arma quando a conexão fica
+	// disconnected/failed; signalingGone arma quando o aluno sai da sinalização.
+	mediaDown     map[string]*time.Timer
+	signalingGone map[string]*time.Timer
+
 	// Métricas por aluno para o painel de diagnóstico (058/RF-5815), sob statsMu para não disputar r.mu.
 	statsMu  sync.Mutex
 	receiver map[string]receiverSample
@@ -68,8 +83,9 @@ func newRoom(id string, api *webrtc.API, onTrackReady func(roomID string)) *Room
 		closeCh:       make(chan struct{}),
 		receiver:      make(map[string]receiverSample),
 		sent:          make(map[string]bytesSample),
+		mediaDown:     make(map[string]*time.Timer),
+		signalingGone: make(map[string]*time.Timer),
 	}
-	r.startLivenessKeyFrameTicker()
 	return r
 }
 
@@ -82,6 +98,10 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 	}
 
 	r.publisherID = publisherID
+	r.publisherGen++
+	gen := r.publisherGen
+	r.videoArrived = false
+	r.stopVideoWatchLocked()
 
 	pc, err := r.api.NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
@@ -90,22 +110,54 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 
 	r.publisherPC = pc
 
+	// Estado da mídia do professor no log, como já se faz com a dos alunos (059/RF-5902).
+	pc.OnICEConnectionStateChange(func(state webrtc.ICEConnectionState) {
+		log.Printf("[SFU] Publisher %s mudou iceConnectionState para: %s", publisherID, state.String())
+	})
+	pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
+		log.Printf("[SFU] Publisher %s mudou connectionState para: %s", publisherID, state.String())
+		if state == webrtc.PeerConnectionStateConnected {
+			r.armVideoWatch(gen)
+		}
+	})
+
 	// Trata o recebimento das tracks de vídeo e áudio do professor
 	pc.OnTrack(func(remoteTrack *webrtc.TrackRemote, receiver *webrtc.RTPReceiver) {
-		log.Printf("[SFU] Nova track recebida do professor (%s): Kind=%s, MimeType=%s, SSRC=%d", publisherID, remoteTrack.Kind().String(), remoteTrack.Codec().MimeType, remoteTrack.SSRC())
+		kind := remoteTrack.Kind()
+		firstCodec := remoteTrack.Codec()
+		log.Printf("[SFU] Nova track recebida do professor (%s): Kind=%s, MimeType=%s, SSRC=%d", publisherID, kind.String(), firstCodec.MimeType, remoteTrack.SSRC())
 
-		localTrack, notifyReady, err := r.ensureLocalTrack(remoteTrack.Kind(), remoteTrack.Codec().RTPCodecCapability)
+		// O codec da track local é sempre do mesmo tipo da track remota (059/RF-5904).
+		var negotiated []webrtc.RTPCodecParameters
+		if receiver != nil {
+			negotiated = receiver.GetParameters().Codecs
+		}
+		codec, ok := resolveTrackCodec(kind, firstCodec, negotiated)
+		if !ok {
+			log.Printf("[SFU] Track %s do professor sem codec negociado do mesmo tipo (chegou %s): ignorada", kind.String(), firstCodec.MimeType)
+			return
+		}
+		if codec.MimeType != firstCodec.MimeType {
+			log.Printf("[SFU] Track %s do professor chegou com codec %s; usando %s", kind.String(), firstCodec.MimeType, codec.MimeType)
+		}
+		allowedPT := payloadTypesOfKind(kind, negotiated)
+
+		localTrack, notifyReady, err := r.ensureLocalTrack(kind, codec.RTPCodecCapability)
 		if err != nil {
-			log.Printf("[SFU] Erro ao criar TrackLocalStaticRTP (%s): %v", remoteTrack.Kind().String(), err)
+			log.Printf("[SFU] Erro ao criar TrackLocalStaticRTP (%s): %v", kind.String(), err)
 			return
 		}
 		if localTrack == nil {
 			return
 		}
 
-		if remoteTrack.Kind() == webrtc.RTPCodecTypeVideo {
+		if kind == webrtc.RTPCodecTypeVideo {
 			r.mu.Lock()
 			r.publisherVideoSSRC = uint32(remoteTrack.SSRC())
+			if r.publisherGen == gen {
+				r.videoArrived = true
+				r.stopVideoWatchLocked()
+			}
 			r.mu.Unlock()
 			r.requestKeyFrame()
 			time.AfterFunc(300*time.Millisecond, r.requestKeyFrame)
@@ -133,6 +185,7 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 			}()
 		}
 		buf := make([]byte, 16384)
+		dropped, lastDropLog := 0, time.Time{}
 		for {
 			n, _, err := remoteTrack.Read(buf)
 			if err != nil {
@@ -140,6 +193,16 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 					log.Printf("[SFU] Erro de leitura RTP da track %s: %v", remoteTrack.ID(), err)
 				}
 				break
+			}
+
+			// Pacote com payload type de outro tipo de mídia não vai para a track dos alunos (059/RF-5904).
+			if pt, ok := payloadTypeOf(buf[:n]); ok && len(allowedPT) > 0 && !allowedPT[pt] {
+				dropped++
+				if now := time.Now(); now.Sub(lastDropLog) >= 10*time.Second {
+					log.Printf("[SFU] %d pacote(s) da track %s do professor com payload type de outro tipo descartados (último: %d)", dropped, kind.String(), pt)
+					dropped, lastDropLog = 0, now
+				}
+				continue
 			}
 
 			if _, err := localTrack.Write(buf[:n]); err != nil && err != io.ErrClosedPipe {
@@ -225,6 +288,7 @@ func (r *Room) createSubscriberOffer(subscriberID, publisherID string) (string, 
 		_ = existingPC.Close()
 		delete(r.subscribers, subscriberID)
 		delete(r.subscriberGen, subscriberID)
+		stopTimerLocked(r.mediaDown, subscriberID)
 	}
 
 	pc, err := r.api.NewPeerConnection(webrtc.Configuration{})
@@ -235,23 +299,23 @@ func (r *Room) createSubscriberOffer(subscriberID, publisherID string) (string, 
 	r.subscribers[subscriberID] = pc
 	r.subscriberGen[subscriberID] = r.trackGen
 
-	// Escuta mudanças de estado do subscriber para disparar Keyframe (PLI) no momento exato em que a rede estabiliza
+	// Um keyframe por conexão de aluno, na primeira vez que ela fica connected (059/RF-5908). Uma volta de
+	// disconnected para connected não pede: se o aluno perdeu imagem, o navegador dele manda PLI.
+	var connectedOnce sync.Once
 	pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		log.Printf("[SFU] Subscriber %s mudou connectionState para: %s", subscriberID, state.String())
-		if state == webrtc.PeerConnectionStateConnected {
-			r.RequestKeyFrame()
+		switch state {
+		case webrtc.PeerConnectionStateConnected:
+			r.cancelMediaDown(subscriberID, pc)
+			connectedOnce.Do(r.RequestKeyFrame)
+		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed:
+			r.armMediaDown(subscriberID, pc)
 		}
 	})
 
 	pc.OnICEConnectionStateChange(func(state webrtc.ICEConnectionState) {
 		log.Printf("[SFU] Subscriber %s mudou iceConnectionState para: %s", subscriberID, state.String())
-		if state == webrtc.ICEConnectionStateConnected {
-			r.RequestKeyFrame()
-		}
 	})
-
-	// Dispara solicitação imediata de Keyframe (RTCP PLI) e REMB para o novo aluno decodificar o vídeo em 4 Mbps
-	r.requestKeyFrameLocked()
 
 	// Adiciona as tracks ativas do professor (video e audio independentes); o vídeo sempre existe aqui
 	if sender, err := pc.AddTrack(r.videoTrack); err != nil {
@@ -340,36 +404,152 @@ func (r *Room) handleSubscriberAnswer(subscriberID, sdp string) error {
 		return fmt.Errorf("falha ao aplicar RemoteDescription do subscriber %s: %w", subscriberID, err)
 	}
 
-	// Dispara solicitação de Keyframe imediatamente após a aplicação da resposta remota
-	r.RequestKeyFrame()
-
 	return nil
 }
 
-func (r *Room) startLivenessKeyFrameTicker() {
-	go func() {
-		ticker := time.NewTicker(10 * time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-r.closeCh:
-				return
-			case <-ticker.C:
-				r.mu.RLock()
-				hasSubs := len(r.subscribers) > 0
-				pubActive := r.publisherPC != nil && r.publisherPC.ConnectionState() != webrtc.PeerConnectionStateClosed
-				r.mu.RUnlock()
-				if hasSubs && pubActive {
-					r.RequestKeyFrame()
-				}
-			}
-		}
-	}()
+// ErrNoSubscriberPC indica que o aluno não tem conexão de mídia para reiniciar (059/RF-5907).
+var ErrNoSubscriberPC = errors.New("aluno sem conexao de midia")
+
+// restartSubscriberICE gera, na conexão de mídia existente do aluno, uma oferta com ICE restart, sem trocar as tracks
+// (059/RF-5907). Se já houver uma oferta pendente, devolve a mesma.
+func (r *Room) restartSubscriberICE(subscriberID string) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	pc, ok := r.subscribers[subscriberID]
+	if !ok || pc.ConnectionState() == webrtc.PeerConnectionStateClosed {
+		return "", ErrNoSubscriberPC
+	}
+	if pc.SignalingState() == webrtc.SignalingStateHaveLocalOffer && pc.LocalDescription() != nil {
+		return withVideoBandwidth(pc.LocalDescription().SDP), nil
+	}
+	offer, err := pc.CreateOffer(&webrtc.OfferOptions{ICERestart: true})
+	if err != nil {
+		return "", fmt.Errorf("falha ao criar offer de ICE restart do subscriber %s: %w", subscriberID, err)
+	}
+	gatherComplete := webrtc.GatheringCompletePromise(pc)
+	if err := pc.SetLocalDescription(offer); err != nil {
+		return "", fmt.Errorf("falha ao aplicar LocalDescription de ICE restart do subscriber %s: %w", subscriberID, err)
+	}
+	<-gatherComplete
+	log.Printf("[SFU] Subscriber %s: oferta de ICE restart gerada", subscriberID)
+	return withVideoBandwidth(pc.LocalDescription().SDP), nil
 }
+
+// subscriberCleanupDelay é o prazo para a mídia de um aluno voltar antes de ser fechada (059/C-5911).
+var subscriberCleanupDelay = 30 * time.Second
+
+// stopTimerLocked desarma e remove o temporizador do aluno no mapa. Exige r.mu.
+func stopTimerLocked(timers map[string]*time.Timer, subscriberID string) {
+	if t, ok := timers[subscriberID]; ok {
+		t.Stop()
+		delete(timers, subscriberID)
+	}
+}
+
+// armMediaDown fecha a conexão pc do aluno se ela não voltar a connected no prazo.
+func (r *Room) armMediaDown(subscriberID string, pc *webrtc.PeerConnection) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.subscribers[subscriberID] != pc {
+		return
+	}
+	if _, armed := r.mediaDown[subscriberID]; armed {
+		return
+	}
+	r.mediaDown[subscriberID] = time.AfterFunc(subscriberCleanupDelay, func() {
+		log.Printf("[SFU] Subscriber %s sem mídia há %s: conexão fechada", subscriberID, subscriberCleanupDelay)
+		r.closeSubscriberPC(subscriberID, pc)
+	})
+}
+
+// cancelMediaDown desarma o fechamento da conexão pc do aluno, que voltou a connected.
+func (r *Room) cancelMediaDown(subscriberID string, pc *webrtc.PeerConnection) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.subscribers[subscriberID] == pc {
+		stopTimerLocked(r.mediaDown, subscriberID)
+	}
+}
+
+// subscriberLeft arma o fechamento da mídia do aluno que saiu da sinalização; a volta dele desarma.
+func (r *Room) subscriberLeft(subscriberID string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	pc, ok := r.subscribers[subscriberID]
+	if !ok {
+		return
+	}
+	stopTimerLocked(r.signalingGone, subscriberID)
+	r.signalingGone[subscriberID] = time.AfterFunc(subscriberCleanupDelay, func() {
+		log.Printf("[SFU] Subscriber %s não voltou à sinalização em %s: conexão fechada", subscriberID, subscriberCleanupDelay)
+		r.closeSubscriberPC(subscriberID, pc)
+	})
+}
+
+// subscriberReturned desarma o fechamento armado por subscriberLeft.
+func (r *Room) subscriberReturned(subscriberID string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	stopTimerLocked(r.signalingGone, subscriberID)
+}
+
+// closeSubscriberPC fecha a conexão do aluno se ela ainda for pc (uma conexão nova do mesmo aluno não é afetada).
+func (r *Room) closeSubscriberPC(subscriberID string, pc *webrtc.PeerConnection) {
+	r.mu.Lock()
+	current := r.subscribers[subscriberID]
+	if current != pc {
+		r.mu.Unlock()
+		return
+	}
+	stopTimerLocked(r.mediaDown, subscriberID)
+	stopTimerLocked(r.signalingGone, subscriberID)
+	r.mu.Unlock()
+	r.closeSubscriber(subscriberID)
+}
+
+// videoMissingTimeout é o prazo para o vídeo do professor chegar depois de a mídia dele conectar (059/C-5904).
+var videoMissingTimeout = 5 * time.Second
+
+// armVideoWatch arma o vigia do vídeo da publicação gen: se o vídeo não chegar no prazo, avisa onVideoMissing, que
+// leva o hub a pedir ao professor uma nova publicação (059/RF-5905).
+func (r *Room) armVideoWatch(gen uint64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.publisherGen != gen || r.videoArrived || r.onVideoMissing == nil {
+		return
+	}
+	r.stopVideoWatchLocked()
+	r.videoWatch = time.AfterFunc(videoMissingTimeout, func() {
+		r.mu.Lock()
+		missing := r.publisherGen == gen && !r.videoArrived
+		cb := r.onVideoMissing
+		if r.publisherGen == gen {
+			r.videoWatch = nil
+		}
+		r.mu.Unlock()
+		if missing && cb != nil {
+			log.Printf("[SFU] Vídeo do professor não chegou em %s na sala %s", videoMissingTimeout, r.id)
+			cb(r.id)
+		}
+	})
+}
+
+// stopVideoWatchLocked desarma o vigia do vídeo. Exige r.mu.
+func (r *Room) stopVideoWatchLocked() {
+	if r.videoWatch != nil {
+		r.videoWatch.Stop()
+		r.videoWatch = nil
+	}
+}
+
+// keyFrameCooldown é o intervalo mínimo entre PLIs ao professor; os pedidos no intervalo são agrupados num só, enviado
+// no fim dele (059/C-5906).
+var keyFrameCooldown = time.Second
 
 func (r *Room) requestKeyFrameLocked() {
 	now := time.Now()
-	cooldown := 350 * time.Millisecond
+	cooldown := keyFrameCooldown
 
 	if !r.lastPLI.IsZero() && now.Sub(r.lastPLI) < cooldown {
 		// Se já houve um PLI recente, agenda para o término do cooldown para não perder o IDR do novo assinante
@@ -390,14 +570,16 @@ func (r *Room) requestKeyFrameLocked() {
 }
 
 func (r *Room) sendPLILocked() {
+	if r.pliWriter != nil && r.publisherVideoSSRC != 0 {
+		r.lastPLI = time.Now()
+		r.pliWriter(r.publisherVideoSSRC)
+		return
+	}
 	if r.publisherPC != nil && r.publisherVideoSSRC != 0 && r.publisherPC.ConnectionState() != webrtc.PeerConnectionStateClosed {
 		r.lastPLI = time.Now()
+		// Só o PLI: o REMB fixo de 8 Mbps que ia junto saiu; os limites de taxa são os do professor (059/RF-5909).
 		_ = r.publisherPC.WriteRTCP([]rtcp.Packet{
 			&rtcp.PictureLossIndication{MediaSSRC: r.publisherVideoSSRC},
-			&rtcp.ReceiverEstimatedMaximumBitrate{
-				Bitrate: 8_000_000, // REMB dinâmico de 7 Mbps (headroom ótimo para 1080p 60fps sem estourar buffers de Wi-Fi)
-				SSRCs:   []uint32{r.publisherVideoSSRC},
-			},
 		})
 	}
 }
@@ -456,6 +638,13 @@ func (r *Room) close() {
 		close(r.closeCh)
 	}
 
+	r.stopVideoWatchLocked()
+	for id := range r.mediaDown {
+		stopTimerLocked(r.mediaDown, id)
+	}
+	for id := range r.signalingGone {
+		stopTimerLocked(r.signalingGone, id)
+	}
 	if r.publisherPC != nil {
 		_ = r.publisherPC.Close()
 		r.publisherPC = nil

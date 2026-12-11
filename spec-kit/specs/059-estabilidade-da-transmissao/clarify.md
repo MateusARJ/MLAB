@@ -1,0 +1,148 @@
+# Clarify: Estabilidade da transmissão em sala
+
+Feature: `059-estabilidade-da-transmissao`
+Status: RESOLVED
+
+## Regras
+
+Somente registre perguntas que possam alterar código, comportamento, contrato, segurança, performance ou arquitetura.
+
+## Perguntas
+
+### C-5901 — Perfis das camadas
+
+- Contexto: RF-5910 exige 3 camadas com a de topo idêntica à de hoje. Hoje: 60 FPS → 6 Mbps; 30 FPS → 4 Mbps.
+- Decisão necessária: resolução, FPS e taxa máxima de `h` e `q`.
+- Opções: (a) escalas relativas à captura; (b) resoluções fixas.
+- Resposta aprovada: (a) escalas relativas (`scaleResolutionDownBy`), que funcionam para tela e janela de qualquer
+  tamanho:
+
+  | Camada | Escala | Perfil 60 FPS | Perfil 30 FPS |
+  |---|---|---|---|
+  | `f` | 1,0 (1080p) | 60 FPS, 6 Mbps | 30 FPS, 4 Mbps |
+  | `h` | 1,5 (720p) | 60 FPS, 2,5 Mbps | 30 FPS, 1,5 Mbps |
+  | `q` | 3,0 (360p) | 30 FPS, 0,6 Mbps | 30 FPS, 0,5 Mbps |
+
+  `degradationPreference` continua `maintain-resolution`. Com simulcast, o `enforceHighBitrateSDP` deixa de inserir
+  `x-google-min-bitrate`, `x-google-max-bitrate` e `max-fr`; o `x-google-start-bitrate` continua com a taxa da
+  camada `f`. As linhas `b=AS`/`b=TIAS` da m-line de vídeo passam a ser a soma das camadas.
+- Impacto em spec: RF-5910, RNF-5901.
+- Impacto em plan/contracts/tasks: T5909 (desktop), T5906 (SDP com `a=simulcast`).
+
+### C-5902 — Fallback para 2 camadas pela CPU do professor
+
+- Contexto: RNF-5902; 3 codificações VP8 em software a 60 FPS podem pesar no notebook do professor.
+- Decisão necessária: quando e como reduzir.
+- Opções: (a) automático em tempo de execução; (b) configuração manual.
+- Resposta aprovada: (a). O app avalia as amostras de RF-5903. Se, em 3 amostras seguidas (30 s), a camada `f` tiver
+  `qualityLimitationReason = cpu` ou FPS enviado abaixo de 90% do FPS escolhido, ele desativa a camada `h`
+  (`encodings[h].active = false`, sem renegociar) e registra no log. A `h` não volta sozinha na mesma publicação.
+- Impacto em spec: RNF-5902, RF-5910.
+- Impacto em plan/contracts/tasks: T5909; a SFU já trata camadas ausentes (RF-5912).
+
+### C-5903 — Regras de escolha da camada
+
+- Contexto: RF-5912; a banda estimada não revela máquina fraca (o dump tinha 776 quadros descartados por
+  decodificação em software).
+- Decisão necessária: sinais, limiares e histerese.
+- Resposta aprovada:
+  - Entrada na camada `h`; primeira avaliação de subida depois de 5 s.
+  - **Desce uma camada** quando, por 2 avaliações seguidas (uma a cada 2 s):
+    - a banda estimada (GCC) fica abaixo de 1,1 × a taxa máxima da camada atual; ou
+    - a perda do RR (`fraction lost`) passa de 5%; ou
+    - o `quality-report` mostra FPS decodificado abaixo de 70% do FPS da camada, ou um congelamento novo.
+  - **Sobe uma camada** depois de 10 s seguidos sem condição de descida e com a banda estimada ≥ 1,3 × a taxa
+    máxima da camada de cima. Se a última descida foi por FPS ou congelamento (máquina fraca), espera 30 s.
+  - O motivo da última troca (`bandwidth`, `loss`, `decode`, `freeze`, `stable`, `unavailable`) vai para o painel e
+    para o log, numa linha por troca.
+- Impacto em spec: RF-5912, RF-5914.
+- Impacto em plan/contracts/tasks: T5908, T5911; contrato `ops-api.md`.
+
+### C-5904 — Vigia do vídeo do professor
+
+- Decisão necessária: prazo e número de tentativas de RF-5905.
+- Resposta aprovada: prazo de 5 s contados a partir de `connected` da mídia do professor; 2 tentativas por
+  publicação. O contador zera quando chega vídeo e não corre com a transmissão pausada.
+- Impacto em plan/contracts/tasks: T5904; contrato `publisher-renegotiate`.
+
+### C-5905 — Reinício de ICE do aluno
+
+- Contexto: hoje o aluno chama `restartIce()`, mas o aluno só responde ofertas; sem nova oferta do servidor, nada
+  acontece.
+- Resposta aprovada: o aluno pede o reinício depois de 3 s em `disconnected`, ou na hora em `failed`, com
+  `subscribe-request` + `ice_restart: true`. Espera 10 s por `connected`; se não chegar, fecha e recria a conexão
+  como hoje. No máximo um reinício em andamento por vez.
+- Impacto em plan/contracts/tasks: T5905; contrato `subscribe-request`.
+
+### C-5906 — Keyframes
+
+- Contexto: hoje cada PLI pede keyframe de 1080p para todos, há um keyframe forçado a cada 10 s
+  (`startLivenessKeyFrameTicker`) e cada entrada gera de 3 a 6 pedidos (aluno e servidor), com intervalo mínimo de
+  350 ms.
+- Resposta aprovada: o keyframe periódico de 10 s é removido. Cada conexão de aluno estabelecida pede **um**
+  keyframe, no servidor, e o aluno deixa de pedir `request-keyframe` ao conectar. O mecanismo para congelamento
+  continua. Intervalo mínimo de 1 s entre PLIs por camada, com o pedido pendente agrupado e enviado no fim do
+  intervalo, como hoje.
+- Impacto em plan/contracts/tasks: T5906/T5907 (SFU) e T5905 (aluno).
+
+### C-5907 — RNF009 (upload fixo) e RF005 (uma upstream)
+
+- Contexto: com simulcast, o app do professor envia cerca de 9 Mbps à SFU (6 + 2,5 + 0,6). Mas a SFU roda no próprio
+  notebook (ADR 0002, ADR 0005), então esse envio é local (loopback) e não passa pelo Wi-Fi. O que passa pelo Wi-Fi
+  é a saída da SFU para os alunos, que já é N × camada hoje e cai com camadas menores.
+- Resposta aprovada: registrar uma nota no espelho de RNF009: a meta de 3–6 Mbps se refere ao enlace de rede; no
+  backend embarcado, o envio do app para a SFU é local e pode chegar a 9 Mbps com simulcast. RF005 continua valendo:
+  é uma track de vídeo do professor com 3 codificações. RF025 ganha uma nota apontando RF-5907.
+- Impacto: espelho `docs/requirements/**` (T5902 do bloco docs).
+
+### C-5908 — Cenário e hardware de referência
+
+- Resposta aprovada: o notebook do professor usado nas aulas de 04/12 e 10/12 (Windows, Wi-Fi, tela 1080p, tela cheia
+  a 60 FPS) e 2 a 3 PCs de aluno do laboratório. O benchmark VP8 × H.264 (RF-5915) e a validação manual usam esse
+  cenário.
+
+### C-5909 — Entrega e versão
+
+- Resposta aprovada: 2 PRs.
+  - **PR 1**, Bloco A (T5901 a T5905): diagnóstico, correções e reconexão. É MINOR porque acrescenta campos e eventos
+    ao contrato.
+  - **PR 2**, Bloco B (T5906 a T5911): simulcast. Também MINOR.
+
+  O benchmark do codec (T5912) vem depois, com a ADR 0015, sem incremento de versão por ser só `docs`. Cada PR leva
+  seu `chore(release)`.
+
+### C-5910 — Validação do `quality-report`
+
+- Resposta aprovada:
+  - aceito só de aluno com mídia ativa e no máximo 1 por segundo; o excedente é ignorado;
+  - números inteiros não negativos, com FPS em 0–120, resolução em 0–7680 e contadores em até 2³¹;
+  - contadores que diminuem zeram a referência, porque indicam conexão nova;
+  - campo inválido descarta o relatório inteiro, sem resposta de erro;
+  - o relatório só influencia a camada do próprio aluno (RN-5901).
+
+### C-5911 — Conexões de aluno abandonadas
+
+- Contexto: com a mídia sobrevivendo à queda da sinalização (RF-5906), a conexão de mídia de quem saiu de vez ficaria
+  aberta no servidor.
+- Resposta aprovada: o servidor fecha a conexão de mídia do aluno quando ela fica `failed` ou `disconnected` por
+  30 s seguidos, ou quando o aluno não volta à sinalização em 30 s depois de sair. A entrada nova recria a conexão
+  normalmente.
+- Impacto em plan/contracts/tasks: T5905.
+
+## Perguntas resolvidas
+
+- [x] C-5901
+- [x] C-5902
+- [x] C-5903
+- [x] C-5904
+- [x] C-5905
+- [x] C-5906
+- [x] C-5907
+- [x] C-5908
+- [x] C-5909
+- [x] C-5910
+- [x] C-5911
+
+## Resultado da clarificação
+
+Todas as perguntas foram resolvidas com o responsável em 2026-12-11.

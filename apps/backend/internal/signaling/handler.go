@@ -250,6 +250,13 @@ func (h *Handler) HasConnectedStudent(roomID, studentID string) bool {
 	return hub != nil && hub.HasConnectedStudent(studentID)
 }
 
+// OnVideoMissing é invocado quando o vídeo do professor não chega ao SFU no prazo (059/RF-5905).
+func (h *Handler) OnVideoMissing(roomID string) {
+	if hub := h.GetHub(roomID); hub != nil {
+		hub.VideoMissing()
+	}
+}
+
 // OnTrackReady é invocado quando a primeira track de vídeo do professor fica pronta no SFU.
 func (h *Handler) OnTrackReady(roomID string) {
 	if hub := h.GetHub(roomID); hub != nil {
