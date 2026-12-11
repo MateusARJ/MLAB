@@ -13,18 +13,20 @@ Regras:
 - PR 1 = T5900 a T5905; PR 2 = T5906 a T5912; T5913 só documentação, depois da validação em aula.
 
 ### T5900 — Contratos e espelho de requisitos
-[ ] T5900
-Allowed Paths: `spec-kit/specs/001-screen-share-core/contracts/signaling.md`,
+[x] T5900
+Allowed Paths: `spec-kit/specs/059-estabilidade-da-transmissao/contracts/**`,
+`spec-kit/specs/059-estabilidade-da-transmissao/tasks.md`,
+`spec-kit/specs/001-screen-share-core/contracts/signaling.md`,
 `spec-kit/specs/058-painel-de-diagnostico/contracts/ops-api.md`,
 `docs/requirements/functionals/RF005-transmissao-webrtc-via-sfu-pion.md`,
 `docs/requirements/functionals/RF025-monitoramento-de-conexao-e-ice-restart.md`,
 `docs/requirements/non-functionals/RNF009-consumo-fixo-de-upload-do-professor.md`
 Prohibited Paths: `apps/**`, `packages/**`, `spec-kit/docs/adrs/**`, `package.json`
 Checks:
-- [ ] `signaling.md`: `publisher-renegotiate`, `quality-report` (campos e faixas de C-5910), `subscribe-request.ice_restart`
+- [x] `signaling.md`: `publisher-renegotiate`, `quality-report` (campos e faixas de C-5910), `subscribe-request.ice_restart`
   e a nota de simulcast (`a=simulcast`, RIDs `f`/`h`/`q`) na oferta do professor; só adições.
-- [ ] `ops-api.md`: `layer` e `layer_reason` nas métricas por aluno.
-- [ ] Notas em RF005, RF025 e RNF009 conforme C-5907, apontando para a 059.
+- [x] `ops-api.md`: `layer` e `layer_reason` nas métricas por aluno.
+- [x] Notas em RF005, RF025 e RNF009 conforme C-5907, apontando para a 059.
 
 ### T5901 — Diagnóstico de mídia no log
 [ ] T5901

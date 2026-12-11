@@ -96,7 +96,7 @@ Header `Authorization: Bearer <JWT admin>` com `sid` igual à geração atual. S
     "ip": "192.168.0.23", "user_agent": "...", "browser": "Chrome 131", "os": "Windows 10/11",
     "connected_at": "...", "muted_until": "", "muted": false,
     "metrics": {"connection_state": "connected", "rtt_ms": 4.2, "bitrate_kbps": 2810, "packet_loss": 0.01,
-                "jitter_ms": 1.3}
+                "jitter_ms": 1.3, "layer": "f", "layer_reason": "stable"}
   }],
   "messages": [{"message_id": "...", "name": "...", "student_id": "...", "role": "aluno", "content": "...",
                 "sent_at": "...", "pinned": false, "deleted": false}],
@@ -105,6 +105,9 @@ Header `Authorization: Bearer <JWT admin>` com `sid` igual à geração atual. S
 ```
 
 - `muted_until` vazio + `muted: true` = até a sala fechar. `metrics` é `null` sem `PeerConnection`.
+- `layer` (059): camada de vídeo entregue ao aluno, `"f"`, `"h"`, `"q"`, ou `""` sem vídeo. `layer_reason`: motivo da
+  última troca (`bandwidth`, `loss`, `decode`, `freeze`, `stable`, `unavailable`), ou `""` antes da primeira. Sem
+  simulcast, `layer` é `"f"`.
 
 ### GET /\<painel\>/api/rooms/{roomId}/audit
 

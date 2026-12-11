@@ -30,9 +30,10 @@ WebSocket (WSS em produção). Authorization via JWT enviado no handshake inicia
 | `answer` | `{ sdp }` | Aluno envia SDP answer para assinar |
 | `ice-candidate` | `{ candidate }` | Candidato ICE do cliente |
 | `publish-request` | `{}` | Professor solicita permissão para publicar tela+áudio |
-| `subscribe-request` | `{ publisher_id }` | Aluno solicita assinatura da track do professor |
+| `subscribe-request` | `{ publisher_id, ice_restart? }` | Aluno solicita assinatura da track do professor. `ice_restart: true` pede reinício de ICE na mesma conexão (059) |
+| `quality-report` | `{ fps, frames_received, frames_decoded, frames_dropped, freeze_count, packets_lost, packets_received, width, height }` | Aluno informa a qualidade recebida a cada 2 s; usado só para a camada do próprio aluno (059) |
 | `stream-pause` | `{ paused: boolean }` | Professor pausa ou retoma a transmissão (RF-20). Somente professor; outros recebem `error FORBIDDEN` |
-| `request-keyframe` | `{}` | Pede keyframe imediato à SFU. Professor: após troca de fonte (RN-12), sem limite no hub. Aluno: ao conectar e ao detectar vídeo congelado; limitado a rajada de 3 e recarga de 1/s por aluno, excedente descartado sem erro (002/S9, em vigor desde T209) |
+| `request-keyframe` | `{}` | Pede keyframe imediato à SFU. Professor: após troca de fonte (RN-12), sem limite no hub. Aluno: ao detectar vídeo congelado (desde a 059, não pede mais ao conectar); limitado a rajada de 3 e recarga de 1/s por aluno, excedente descartado sem erro (002/S9, em vigor desde T209) |
 | `end-session` | `{}` | Professor encerra a transmissão e a sala pelo WebSocket (RF-15). Somente professor |
 
 ### Servidor → Cliente
@@ -50,6 +51,7 @@ WebSocket (WSS em produção). Authorization via JWT enviado no handshake inicia
 | `ice-servers` | `{ ice_servers: [{ urls, username?, credential? }] }` | Configuração ICE (ver seção IceServers) |
 | `stream-paused` | `{ paused: boolean }` | Broadcast: transmissão pausada ou retomada |
 | `stream-started` | `{ publisher_id }` | Broadcast: mídia do professor pronta para assinatura |
+| `publisher-renegotiate` | `{ attempt, reason }` | Só ao professor: o vídeo não chegou à SFU; refazer a publicação (059, no máximo 2 por publicação) |
 | `participants-update` | `{ count, participants: [{ participant_id, name, student_id?, role, hand_raised, hand_raised_at? }] }` | Broadcast: lista atualizada de participantes (campos de mão em `003-classroom-interaction`) |
 | `error` | `{ code, message }` | Erro de sinalização ou autorização |
 
@@ -106,7 +108,7 @@ Credenciais TURN são temporárias e geradas pelo backend; nunca hardcoded.
 
 - O servidor valida room membership e papel (role) antes de aceitar operações protegidas.
 - Somente `role: professor` e dono da sala pode emitir `publish-request`.
-- `role: aluno` só pode emitir `subscribe-request`, `answer`, `ice-candidate`, `chat-message` e as mensagens de interação definidas na feature 003.
+- `role: aluno` só pode emitir `subscribe-request`, `answer`, `ice-candidate`, `chat-message`, `quality-report` (059) e as mensagens de interação definidas na feature 003.
 - `stream-pause` e `end-session` são exclusivos do professor.
 - Qualquer tentativa de operação não autorizada resulta em mensagem `error` e pode encerrar a conexão.
 
@@ -123,6 +125,9 @@ Fechamentos sem código próprio usam frame vazio. Códigos definidos (RN-04, AD
 Os eventos e erros da moderação (`chat-message-deleted`, `chat-muted`, `chat-paused`, `moderator-notice`,
 `CHAT_MUTED`, `CHAT_PAUSED`, campo `deleted`) e a recusa do handshake com papel diferente de `professor`/`aluno` (`403`)
 estão em `spec-kit/specs/058-painel-de-diagnostico/contracts/signaling-moderation.md`.
+
+A oferta do professor com simulcast (`a=rid`, `a=simulcast`), o reinício de ICE do aluno, o `quality-report` e o
+`publisher-renegotiate` estão detalhados em `spec-kit/specs/059-estabilidade-da-transmissao/contracts/signaling-media.md`.
 
 ### Conexão a sala encerrada
 
