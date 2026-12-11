@@ -99,6 +99,8 @@ envia.
   rede boa ficariam em 720p (RNF-5901).
 - Impacto: só T5908 (`layerpolicy.go` e a medição por camada em `room.go`, dentro dos paths dela). RF-5912
   continua valendo, porque remete a C-5903. O contrato `ops-api.md` não muda (mesmos motivos). Sem dependência nova.
+- Na mesma revisão: o limite de 10 FPS vale também para o congelamento, e o GCC começa em 8 Mbps (plan §3.5). Os
+  dois evitam que alunos com rede boa desçam por engano (tela parada; estimativa ainda subindo).
 
 ## 7. Resultado
 

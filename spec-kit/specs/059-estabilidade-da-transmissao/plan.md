@@ -111,7 +111,9 @@ Evidência que guia o plano: logs das aulas de 04/12 e 10/12 e o `webrtc-interna
 ### 3.5 Simulcast — recepção (T5906)
 
 - `sfu.go`: API do publisher com `webrtc.ConfigureSimulcastExtensionHeaders(mediaEngine)`, e uma **API separada para
-  os assinantes** com o interceptor `cc` (GCC, `NoOpPacer`, inicial 2,5 Mbps, mínimo 150 kbps, máximo 8 Mbps) e
+  os assinantes** com o interceptor `cc` (GCC, `NoOpPacer`, inicial 8 Mbps, mínimo 150 kbps, máximo 8 Mbps; o
+  inicial no máximo é da revisão de C-5903: o GCC só cai com congestionamento de verdade, e a subida lenta a partir
+  de 2,5 Mbps faria o aluno recém-chegado a `f` descer por banda) e
   `ConfigureTWCCHeaderExtensionSender`. O `OnNewPeerConnection` do `cc` entrega o estimador por canal;
   `createSubscriberOffer` cria a PC sob um mutex global da SFU e lê o estimador do canal logo depois do
   `NewPeerConnection`, para associar o estimador à PC certa.

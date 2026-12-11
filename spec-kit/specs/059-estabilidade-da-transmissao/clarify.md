@@ -65,8 +65,9 @@ Somente registre perguntas que possam alterar código, comportamento, contrato, 
   - **Desce uma camada** quando, por 2 avaliações seguidas (uma a cada 2 s):
     - a banda estimada (GCC) fica abaixo de 1,1 × a taxa **medida** da camada atual; ou
     - a perda do RR passa de 5%; ou
-    - o `quality-report` mostra FPS decodificado abaixo de 70% do FPS **medido** da camada (só com a camada a ≥ 10
-      FPS, para que a tela parada não conte), ou um congelamento novo.
+    - o `quality-report` mostra FPS decodificado abaixo de 70% do FPS **medido** da camada, ou um congelamento novo.
+      As duas condições só valem com a camada a ≥ 10 FPS, para que a tela parada não conte: o Chrome compartilha a
+      tela só quando ela muda, e o aluno conta como congelamento a pausa entre um quadro e outro.
   - **Sobe uma camada** depois de 10 s seguidos sem condição de descida (30 s se a última descida foi por `decode`
     ou `freeze`). Não há limiar de banda para subir.
   - **Recuo:** se o aluno desce nos 10 s seguintes a uma subida, a espera para a próxima subida dobra (até 120 s). A
