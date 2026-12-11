@@ -144,6 +144,25 @@ describe('useWebRTCSubscriber Hook', () => {
     );
   });
 
+  it('não deve pedir keyframe ao conectar a mídia; a SFU pede um por conexão (059/RF-5908)', async () => {
+    await renderSubscriber();
+    await act(async () => {
+      mockWsInstance.onopen?.();
+    });
+    const pc = mockPcInstances[mockPcInstances.length - 1];
+
+    await act(async () => {
+      pc.connectionState = 'connected';
+      pc.onconnectionstatechange?.();
+      pc.iceConnectionState = 'connected';
+      pc.oniceconnectionstatechange?.();
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    });
+
+    const sentTypes = mockWsInstance.send.mock.calls.map((c: any[]) => JSON.parse(c[0]).type);
+    expect(sentTypes).not.toContain('request-keyframe');
+  });
+
   it('deve configurar playoutDelayHint=0 e jitterBufferTarget=0 no receptor ao receber faixa de vídeo/áudio para ultra-baixa latência', async () => {
     const { result } = await renderSubscriber();
 

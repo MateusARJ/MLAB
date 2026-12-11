@@ -403,11 +403,6 @@ func (h *Hub) onRegister(c *Client) {
 	// Estado da moderação: chat pausado, aviso fixado e silêncio do próprio aluno (058/RF-5823, RF-5826, RF-5827).
 	h.sendModerationState(c)
 
-	// Se for aluno conectando/reconectando e o professor já estiver transmitindo, solicita Keyframe imediato
-	if c.role == RoleAluno && h.status == SessionPublishing && h.sfu != nil {
-		_ = h.sfu.RequestKeyFrame(h.roomID)
-	}
-
 	// Atualiza lista de participantes para todos.
 	h.broadcastParticipantsUpdate()
 
@@ -568,8 +563,8 @@ func (h *Hub) onSubscribeRequest(c *Client, msg WsMessage) {
 		})
 		return
 	}
+	// Sem PLI aqui: a SFU pede um keyframe quando a conexão do aluno fica connected (059/RF-5908).
 	c.sendJSON(TypeOffer, SDPPayload{SDP: offerSDP})
-	_ = h.sfu.RequestKeyFrame(h.roomID)
 }
 
 func (h *Hub) onOffer(c *Client, msg WsMessage) {

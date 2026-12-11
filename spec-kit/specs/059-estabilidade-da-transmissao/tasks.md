@@ -75,12 +75,12 @@ Allowed Paths: `apps/backend/internal/webrtc/room.go`, `apps/backend/internal/we
 Prohibited Paths: `apps/backend/internal/{room,auth,ops}/**`, `apps/desktop/**`, `apps/web/src/pages/**`,
 `packages/**`
 Checks:
-- [ ] RF-5908: sem keyframe periódico; um PLI por conexão de aluno estabelecida (a primeira vez que fica
+- [x] RF-5908: sem keyframe periódico; um PLI por conexão de aluno estabelecida (a primeira vez que fica
   `connected`); os PLIs de ICE, de answer, de criação da oferta, do `onRegister` e do `onSubscribeRequest` do hub
   removidos; o PLI e o FIR vindos do aluno continuam; intervalo mínimo de 1 s com o pedido pendente
   agrupado (teste contando PLIs com várias entradas simultâneas).
-- [ ] RF-5909: `sendPLILocked` sem REMB.
-- [ ] Aluno: sem `request-keyframe` em `onconnectionstatechange`/`oniceconnectionstatechange` (teste do hook).
+- [x] RF-5909: `sendPLILocked` sem REMB.
+- [x] Aluno: sem `request-keyframe` em `onconnectionstatechange`/`oniceconnectionstatechange` (teste do hook).
 - [ ] e2e A3/A10/A15 verdes localmente ou no CI.
 
 ### T5904 — Mídia do aluno resiste à queda da sinalização; reinício de ICE

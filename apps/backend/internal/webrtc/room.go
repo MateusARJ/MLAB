@@ -59,6 +59,9 @@ type Room struct {
 	videoArrived   bool
 	videoWatch     *time.Timer
 
+	// pliWriter substitui o envio do PLI ao professor nos testes do limitador; nil = PeerConnection do professor.
+	pliWriter func(ssrc uint32)
+
 	// Métricas por aluno para o painel de diagnóstico (058/RF-5815), sob statsMu para não disputar r.mu.
 	statsMu  sync.Mutex
 	receiver map[string]receiverSample
@@ -76,7 +79,6 @@ func newRoom(id string, api *webrtc.API, onTrackReady func(roomID string)) *Room
 		receiver:      make(map[string]receiverSample),
 		sent:          make(map[string]bytesSample),
 	}
-	r.startLivenessKeyFrameTicker()
 	return r
 }
 
@@ -289,23 +291,19 @@ func (r *Room) createSubscriberOffer(subscriberID, publisherID string) (string, 
 	r.subscribers[subscriberID] = pc
 	r.subscriberGen[subscriberID] = r.trackGen
 
-	// Escuta mudanças de estado do subscriber para disparar Keyframe (PLI) no momento exato em que a rede estabiliza
+	// Um keyframe por conexão de aluno, na primeira vez que ela fica connected (059/RF-5908). Uma volta de
+	// disconnected para connected não pede: se o aluno perdeu imagem, o navegador dele manda PLI.
+	var connectedOnce sync.Once
 	pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		log.Printf("[SFU] Subscriber %s mudou connectionState para: %s", subscriberID, state.String())
 		if state == webrtc.PeerConnectionStateConnected {
-			r.RequestKeyFrame()
+			connectedOnce.Do(r.RequestKeyFrame)
 		}
 	})
 
 	pc.OnICEConnectionStateChange(func(state webrtc.ICEConnectionState) {
 		log.Printf("[SFU] Subscriber %s mudou iceConnectionState para: %s", subscriberID, state.String())
-		if state == webrtc.ICEConnectionStateConnected {
-			r.RequestKeyFrame()
-		}
 	})
-
-	// Dispara solicitação imediata de Keyframe (RTCP PLI) e REMB para o novo aluno decodificar o vídeo em 4 Mbps
-	r.requestKeyFrameLocked()
 
 	// Adiciona as tracks ativas do professor (video e audio independentes); o vídeo sempre existe aqui
 	if sender, err := pc.AddTrack(r.videoTrack); err != nil {
@@ -394,9 +392,6 @@ func (r *Room) handleSubscriberAnswer(subscriberID, sdp string) error {
 		return fmt.Errorf("falha ao aplicar RemoteDescription do subscriber %s: %w", subscriberID, err)
 	}
 
-	// Dispara solicitação de Keyframe imediatamente após a aplicação da resposta remota
-	r.RequestKeyFrame()
-
 	return nil
 }
 
@@ -435,30 +430,13 @@ func (r *Room) stopVideoWatchLocked() {
 	}
 }
 
-func (r *Room) startLivenessKeyFrameTicker() {
-	go func() {
-		ticker := time.NewTicker(10 * time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-r.closeCh:
-				return
-			case <-ticker.C:
-				r.mu.RLock()
-				hasSubs := len(r.subscribers) > 0
-				pubActive := r.publisherPC != nil && r.publisherPC.ConnectionState() != webrtc.PeerConnectionStateClosed
-				r.mu.RUnlock()
-				if hasSubs && pubActive {
-					r.RequestKeyFrame()
-				}
-			}
-		}
-	}()
-}
+// keyFrameCooldown é o intervalo mínimo entre PLIs ao professor; os pedidos no intervalo são agrupados num só, enviado
+// no fim dele (059/C-5906).
+var keyFrameCooldown = time.Second
 
 func (r *Room) requestKeyFrameLocked() {
 	now := time.Now()
-	cooldown := 350 * time.Millisecond
+	cooldown := keyFrameCooldown
 
 	if !r.lastPLI.IsZero() && now.Sub(r.lastPLI) < cooldown {
 		// Se já houve um PLI recente, agenda para o término do cooldown para não perder o IDR do novo assinante
@@ -479,14 +457,16 @@ func (r *Room) requestKeyFrameLocked() {
 }
 
 func (r *Room) sendPLILocked() {
+	if r.pliWriter != nil && r.publisherVideoSSRC != 0 {
+		r.lastPLI = time.Now()
+		r.pliWriter(r.publisherVideoSSRC)
+		return
+	}
 	if r.publisherPC != nil && r.publisherVideoSSRC != 0 && r.publisherPC.ConnectionState() != webrtc.PeerConnectionStateClosed {
 		r.lastPLI = time.Now()
+		// Só o PLI: o REMB fixo de 8 Mbps que ia junto saiu; os limites de taxa são os do professor (059/RF-5909).
 		_ = r.publisherPC.WriteRTCP([]rtcp.Packet{
 			&rtcp.PictureLossIndication{MediaSSRC: r.publisherVideoSSRC},
-			&rtcp.ReceiverEstimatedMaximumBitrate{
-				Bitrate: 8_000_000, // REMB dinâmico de 7 Mbps (headroom ótimo para 1080p 60fps sem estourar buffers de Wi-Fi)
-				SSRCs:   []uint32{r.publisherVideoSSRC},
-			},
 		})
 	}
 }

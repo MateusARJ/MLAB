@@ -178,18 +178,11 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
         }
       };
 
-      const requestKeyframeImmediate = () => {
-        if (targetWs.readyState === WebSocket.OPEN) {
-          targetWs.send(JSON.stringify({ type: 'request-keyframe', payload: {} }));
-        }
-      };
-
-      // Dispara solicitação de Keyframe assim que a conexão de rede WebRTC for estabelecida
+      // O keyframe de quem acabou de conectar é pedido pela SFU, uma vez por conexão (059/RF-5908); o aluno só pede
+      // keyframe quando detecta o vídeo congelado (requestKeyframe, usado pela sala).
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'connected') {
           setConnectionStatus('connected');
-          requestKeyframeImmediate();
-          setTimeout(requestKeyframeImmediate, 300);
         }
       };
 
@@ -197,7 +190,6 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
       pc.oniceconnectionstatechange = () => {
         if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
           setConnectionStatus('connected');
-          requestKeyframeImmediate();
         } else if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
           console.warn('Conexão ICE falhou/desconectou. Tentando ICE Restart...');
           try {
