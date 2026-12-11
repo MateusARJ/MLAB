@@ -92,6 +92,14 @@ envia.
   requisito, contrato nem dependência; os paths dela estão dentro das Allowed Paths do plan.
 - O apontamento sobre ICE `failed` com o WebSocket caído não muda nada: o RF-5906 manda recriar a conexão `failed`.
 
+## 6b. Revalidação da revisão de C-5903 (2026-12-11, antes da T5908)
+
+- O responsável aprovou a troca do limiar de banda pela taxa medida da camada e da subida com limiar de banda pela
+  subida por tempo com recuo. Motivo: o GCC sem sondagem não chega a 1,3 × a taxa da camada de cima, e os alunos com
+  rede boa ficariam em 720p (RNF-5901).
+- Impacto: só T5908 (`layerpolicy.go` e a medição por camada em `room.go`, dentro dos paths dela). RF-5912
+  continua valendo, porque remete a C-5903. O contrato `ops-api.md` não muda (mesmos motivos). Sem dependência nova.
+
 ## 7. Resultado
 
 - [ ] FAIL — corrigir upstream antes de implementar.

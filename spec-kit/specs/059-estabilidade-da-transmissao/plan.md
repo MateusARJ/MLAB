@@ -140,9 +140,11 @@ Evidência que guia o plano: logs das aulas de 04/12 e 10/12 e o `webrtc-interna
 
 ### 3.7 Escolha da camada (T5908)
 
-- `webrtc/layerpolicy.go`: função pura `decide(state, inputs, now) (target, reason)` com as regras de C-5903.
+- `webrtc/layerpolicy.go`: função pura `decide(state, inputs, now) (target, reason)` com as regras de C-5903
+  (revisão de 2026-12-11: taxa e FPS medidos, subida por tempo com recuo).
   - Entradas: `gccBitrate` (do estimador do aluno), `fractionLost` do último RR (já em `stats.go`
-    `recordReceiverReport`), último `quality-report` e camadas disponíveis com as taxas de C-5901.
+    `recordReceiverReport`), último `quality-report` e camadas disponíveis com a taxa e o FPS medidos na SFU, numa
+    janela de 2 s, pelos pacotes que chegam do professor.
   - Um ticker de 2 s por sala avalia todos os alunos sem bloquear o encaminhamento.
 - `quality-report`: o hub valida (C-5910) e repassa via `sfu.RecordQualityReport(roomID, subscriberID, report)`.
 - Log de cada troca: `[SFU] Aluno <id> camada h→f (stable)`.
@@ -229,7 +231,7 @@ Precisam existir antes do código (Princípio V), na T5900:
 | Risco | Impacto | Mitigação |
 |---|---|---|
 | CPU do professor com 3 encoders VP8 a 60 FPS | FPS da `f` cai (regressão) | gate RNF-5902; fallback automático de C-5902; medição na T5912 |
-| GCC subestima no Wi-Fi e desce alunos bons | queda de qualidade | histerese de C-5903; subida em 10 s; loadtest com perfis bons |
+| GCC subestima no Wi-Fi e desce alunos bons | queda de qualidade | histerese de C-5903; banda comparada à taxa medida; subida por tempo com recuo, sem limiar de banda (revisão de C-5903); loadtest com perfis bons |
 | Reescrita de timestamp errada | travadas ou saltos no aluno | troca só em keyframe; testes de vetores; e2e com troca forçada |
 | Chrome entrega menos camadas (resolução ou CPU) | alvo indisponível | o encaminhador usa a camada disponível mais próxima (`unavailable`) |
 | Associar o estimador à PC errada | camada errada | criação sob mutex global com canal; teste com várias salas em paralelo |

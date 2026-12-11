@@ -55,6 +55,23 @@ Somente registre perguntas que possam alterar código, comportamento, contrato, 
     máxima da camada de cima. Se a última descida foi por FPS ou congelamento (máquina fraca), espera 30 s.
   - O motivo da última troca (`bandwidth`, `loss`, `decode`, `freeze`, `stable`, `unavailable`) vai para o painel e
     para o log, numa linha por troca.
+- **Revisão aprovada em 2026-12-11 (antes da T5908), que substitui as regras de banda e de subida acima:**
+  - Motivo: o GCC do `pion/interceptor` v0.1.29 não sonda a banda. Depois de uma queda, ele limita a estimativa a
+    1,5 × a taxa que o aluno já recebe, então um aluno em `h` quase nunca chegaria a 1,3 × 6 Mbps para subir, e os
+    alunos com rede boa ficariam presos em 720p (regressão, RNF-5901). Além disso, a SFU não sabe se o professor usa
+    o perfil de 30 ou de 60 FPS.
+  - Taxa e FPS de cada camada são **medidos na SFU**, pelos pacotes que chegam do professor, numa janela de 2 s. As
+    taxas máximas de C-5901 não entram na decisão.
+  - **Desce uma camada** quando, por 2 avaliações seguidas (uma a cada 2 s):
+    - a banda estimada (GCC) fica abaixo de 1,1 × a taxa **medida** da camada atual; ou
+    - a perda do RR passa de 5%; ou
+    - o `quality-report` mostra FPS decodificado abaixo de 70% do FPS **medido** da camada (só com a camada a ≥ 10
+      FPS, para que a tela parada não conte), ou um congelamento novo.
+  - **Sobe uma camada** depois de 10 s seguidos sem condição de descida (30 s se a última descida foi por `decode`
+    ou `freeze`). Não há limiar de banda para subir.
+  - **Recuo:** se o aluno desce nos 10 s seguintes a uma subida, a espera para a próxima subida dobra (até 120 s). A
+    espera volta ao valor normal depois de 60 s sem descida.
+  - A entrada em `h` e a primeira avaliação de subida depois de 5 s continuam.
 - Impacto em spec: RF-5912, RF-5914.
 - Impacto em plan/contracts/tasks: T5908, T5911; contrato `ops-api.md`.
 

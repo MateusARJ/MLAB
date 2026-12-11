@@ -170,8 +170,10 @@ Allowed Paths: `apps/backend/internal/webrtc/{layerpolicy.go,room.go,stats.go,sf
 `apps/backend/internal/signaling/*_test.go`, `packages/types/src/index.ts`
 Prohibited Paths: `apps/backend/internal/{room,auth,ops}/**`, `apps/desktop/**`, `apps/web/**`
 Checks:
-- [ ] `decide` testada com todas as regras de C-5903 (descida por banda, perda, decodificação e congelamento; subida
-  com 10 s/30 s; camada indisponível; entrada em `h`).
+- [ ] `decide` testada com todas as regras de C-5903, com a revisão de 2026-12-11 (descida por banda contra a taxa
+  medida, perda, decodificação contra o FPS medido e congelamento; subida com 10 s/30 s e recuo até 120 s; camada
+  indisponível; entrada em `h`).
+- [ ] Taxa e FPS por camada medidos na SFU, numa janela de 2 s (teste).
 - [ ] `quality-report`: só de aluno, só sobre si mesmo, 1/s, faixas de C-5910; inválido é descartado (testes no hub).
 - [ ] Log de cada troca com o motivo; RN-5901 (um aluno ruim não muda os outros) em teste com 3 alunos.
 - [ ] `QualityReportPayload` em `packages/types`.
