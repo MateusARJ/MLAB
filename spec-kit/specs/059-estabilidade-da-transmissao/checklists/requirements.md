@@ -26,7 +26,8 @@ Status: APPROVED
   muda de formato.
 - [x] RNF009 e RF005 foram conciliados em C-5907 (o envio à SFU é local; continua uma track de vídeo).
 - [x] O codec não muda nesta feature; a ADR 0015 fica só como proposta (RF-5915).
-- [x] Sem dependência nova (RNF-5905): o `pion/interceptor` já está no `go.mod`.
+- [x] Sem dependência nova (RNF-5905): `pion/interceptor` já é direta; `pion/logging` v0.2.4 já está no `go.mod` e só
+  passa de indireta a direta (T5901).
 - [x] Os IDs `59xx` não colidem: a busca por `RF-59`, `RNF-59`, `RN-59`, `C-59`, `T59` em `spec-kit/` e `docs/` só
   acha esta feature.
 

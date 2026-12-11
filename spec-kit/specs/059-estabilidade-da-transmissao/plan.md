@@ -217,6 +217,8 @@ Precisam existir antes do código (Princípio V), na T5900:
 
 - Já presentes e aprovadas: `github.com/pion/webrtc/v3` v3.3.0, `github.com/pion/interceptor` v0.1.29 (`pkg/cc`,
   `pkg/gcc`, `pkg/twcc` passam a ser importados diretamente), `github.com/pion/rtp`, `github.com/pion/rtcp`.
+- `github.com/pion/logging` v0.2.4: já está no `go.mod` como indireta (vem do Pion) e passa a ser direta, porque
+  `SettingEngine.LoggerFactory` exige o tipo `logging.LeveledLogger` (T5901). Mesma versão; não é dependência nova.
 - Nenhuma dependência npm nova.
 
 ## 9. Risks / Failure Modes
@@ -282,13 +284,14 @@ adições compatíveis em contrato (eventos e campos novos, sem remover nada). S
 - `apps/desktop/src/renderer/hooks/useScreenCapture.ts` e `apps/desktop/src/renderer/pages/**`
 - `apps/web/src/pages/**`, `apps/web/src/components/**`
 - `apps/backend/internal/auth/**`, `apps/backend/internal/room/**`, `apps/backend/internal/ops/{handler,credentials,setup_token}.go`
-- `apps/backend/go.mod`, `apps/backend/go.sum` (a dependência já existe)
+- `apps/backend/go.sum`; `apps/backend/go.mod`, exceto a promoção de `github.com/pion/logging` v0.2.4 de indireta
+  para direta (T5901), na mesma versão
 - `.github/**`
 
 ### Dependencies
 
 - `github.com/pion/webrtc/v3` v3.3.0, `github.com/pion/interceptor` v0.1.29, `github.com/pion/rtp`,
-  `github.com/pion/rtcp`, todas já no `go.mod`.
+  `github.com/pion/rtcp`, `github.com/pion/logging` v0.2.4 (de indireta para direta), todas já no `go.mod`.
 - ADR 0014 (aprovada). ADR 0015 só como proposta.
 
 ### Non-Goals

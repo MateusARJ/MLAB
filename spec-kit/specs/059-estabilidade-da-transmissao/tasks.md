@@ -34,9 +34,10 @@ Depends On: T5900
 Allowed Paths: `apps/backend/internal/webrtc/sfu.go`, `apps/backend/internal/webrtc/pionlog.go`,
 `apps/backend/internal/webrtc/pionlog_test.go`, `apps/backend/internal/webrtc/room.go`,
 `apps/desktop/src/renderer/hooks/useWebRTCPublisher.ts`, `apps/desktop/src/renderer/hooks/publisherStats.ts`,
-`apps/desktop/src/renderer/hooks/publisherStats.test.ts`
+`apps/desktop/src/renderer/hooks/publisherStats.test.ts`, `apps/backend/go.mod` (só a promoção de
+`github.com/pion/logging` v0.2.4 para direta)
 Prohibited Paths: `apps/backend/internal/{signaling,room,auth,ops}/**`, `apps/desktop/src/main/**`, `apps/web/**`,
-`packages/**`, `apps/backend/go.mod`
+`packages/**`, `apps/backend/go.sum`
 Checks:
 - [ ] RF-5901: `pionlog.go` grava Warn/Error dos escopos `pc`, `ice`, `dtls`, `srtp`, `sctp` com `[Pion]`; mensagem
   repetida sai no máximo uma vez a cada 10 s, com contador (teste com relógio falso).
@@ -44,6 +45,7 @@ Checks:
 - [ ] RF-5903: `formatSenderStats` testada (uma linha por rid, FPS, taxa, `limit`, `enc`, resolução); intervalo de
   10 s só com o estado `connected`; o timer é limpo em `stopPublishing`.
 - [ ] RNF-5904: nenhuma linha nova contém SDP, token ou chave de host.
+- [ ] `go.mod`: só `github.com/pion/logging v0.2.4` movida para o bloco direto; `go.sum` intacto.
 
 ### T5902 — Codec trocado e vigia do vídeo do professor (#187)
 [ ] T5902

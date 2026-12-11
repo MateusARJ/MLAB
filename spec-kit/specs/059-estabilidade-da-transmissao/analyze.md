@@ -63,7 +63,8 @@ envia.
 ## 4. Tarefas fora do Scope Lock
 
 - Nenhuma. Toda Allowed Path de task está dentro das Allowed Paths do plan. `useScreenCapture.ts`,
-  `apps/desktop/src/main/**`, `room/**`, `auth/**` e `go.mod` estão proibidos em todas as tasks.
+  `apps/desktop/src/main/**`, `room/**`, `auth/**` e `go.sum` estão proibidos em todas as tasks. O `go.mod` só pode
+  mudar na T5901, para tornar direta a `pion/logging` que já estava como indireta (revalidado em 2026-12-11).
 
 ## 5. Riscos de segurança/performance
 
