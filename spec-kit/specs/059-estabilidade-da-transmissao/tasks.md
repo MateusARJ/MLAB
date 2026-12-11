@@ -152,15 +152,15 @@ Checks:
   vídeo (teste com publisher Pion simulcast).
 
 ### T5907 — Encaminhador por aluno com troca em keyframe
-[ ] T5907
+[x] T5907
 Depends On: T5906
 Allowed Paths: `apps/backend/internal/webrtc/{layer.go,keyframe.go,room.go}`, `apps/backend/internal/webrtc/*_test.go`
 Prohibited Paths: `apps/backend/internal/{signaling,room,auth,ops}/**`, `apps/desktop/**`, `apps/web/**`, `packages/**`
 Checks:
-- [ ] `keyframe.go`: detecção VP8 e H.264 (IDR, STAP-A, FU-A) testada com vetores.
-- [ ] `layer.go`: seq e timestamp contínuos na troca; a troca só acontece no início de keyframe da camada-alvo;
+- [x] `keyframe.go`: detecção VP8 e H.264 (IDR, STAP-A, FU-A) testada com vetores.
+- [x] `layer.go`: seq e timestamp contínuos na troca; a troca só acontece no início de keyframe da camada-alvo;
   pacotes de outras camadas não são escritos; PLI só na SSRC-alvo, com limitador por camada (testes).
-- [ ] `createSubscriberOffer` usa a track do aluno; sem simulcast, o vídeo continua igual (testes atuais verdes).
+- [x] `createSubscriberOffer` usa a track do aluno; sem simulcast, o vídeo continua igual (testes atuais verdes).
 
 ### T5908 — Escolha da camada e `quality-report` no servidor
 [ ] T5908

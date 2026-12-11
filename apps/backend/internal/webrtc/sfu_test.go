@@ -105,28 +105,24 @@ func TestSFUService_PublisherSourceChange_TrackReuse(t *testing.T) {
 		t.Fatalf("Erro ao processar primeira offer: %v", err)
 	}
 
-	// Simula que a track de vídeo já havia sido recebida e ativada pelo SFU
+	// Simula que o vídeo já havia sido recebido e ativado pelo SFU
 	room, exists := sfu.getRoom(roomID)
 	if !exists {
 		t.Fatal("Sala deveria existir após primeira offer")
 	}
-	mockTrack, err := webrtc.NewTrackLocalStaticRTP(
-		webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP8, ClockRate: 90000},
-		"video",
-		"mlab-stream",
-	)
-	if err != nil {
-		t.Fatalf("Erro ao criar mockTrack: %v", err)
-	}
-	room.mu.Lock()
-	room.videoTrack = mockTrack
-	room.mu.Unlock()
+	addLocalTrack(t, room, webrtc.RTPCodecTypeVideo)
 
 	// 2. Aluno se conecta à transmissão e recebe o videoTrack ativo
 	subscriberID := "student-watching"
 	subOfferSDP, err := sfu.CreateSubscriberOffer(roomID, subscriberID, publisherID)
 	if err != nil || subOfferSDP == "" {
 		t.Fatalf("Erro ao criar oferta do subscriber: %v", err)
+	}
+	room.mu.RLock()
+	video := room.videos[subscriberID]
+	room.mu.RUnlock()
+	if video == nil {
+		t.Fatal("o aluno deveria ter um encaminhador de vídeo")
 	}
 
 	// 3. Professor altera a fonte (ex: para Janela) e envia uma nova oferta
@@ -149,13 +145,16 @@ func TestSFUService_PublisherSourceChange_TrackReuse(t *testing.T) {
 		t.Fatalf("Erro ao processar segunda offer (troca de fonte): %v", err)
 	}
 
-	// 4. Verifica que a sala continua com o subscriber registrado e com o mesmo videoTrack preservado
+	// 4. Verifica que a sala continua com o subscriber registrado e com a mesma track de vídeo dele (059/RF-5911)
 	room.mu.RLock()
 	if _, ok := room.subscribers[subscriberID]; !ok {
 		t.Errorf("Subscriber %s deveria continuar registrado na sala", subscriberID)
 	}
-	if room.videoTrack != mockTrack {
-		t.Errorf("videoTrack da sala deveria ser o mesmo mockTrack preservado após troca de fonte")
+	if room.videos[subscriberID] != video {
+		t.Errorf("o encaminhador de vídeo do aluno deveria ser preservado após troca de fonte")
+	}
+	if room.videoCodec == nil {
+		t.Errorf("o vídeo da sala deveria continuar pronto após troca de fonte")
 	}
 	room.mu.RUnlock()
 

@@ -9,10 +9,12 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pion/interceptor/pkg/cc"
 	"github.com/pion/rtcp"
+	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v3"
 )
 
@@ -30,13 +32,15 @@ func withVideoBandwidth(sdp string) string {
 // publisherLayer é uma camada de vídeo do professor recebida pela SFU (059/RF-5911): "q", "h", "f", ou "" quando o
 // professor publica sem simulcast, tratada como a camada de topo.
 type publisherLayer struct {
-	rid  string
-	ssrc uint32
-}
+	rid      string
+	ssrc     uint32
+	mimeType string
+	// stale marca a camada de uma publicação substituída: os pacotes dela que ainda chegarem são descartados.
+	stale atomic.Bool
 
-// isTopLayer diz se a camada é a de maior qualidade: "f" no simulcast ou a camada única sem simulcast.
-func isTopLayer(rid string) bool {
-	return rid == "" || rid == "f"
+	// Limitador de PLI da camada (059/C-5906), sob r.mu.
+	lastPLI    time.Time
+	pendingPLI bool
 }
 
 // Room gerencia as PeerConnections do publisher (professor) e subscribers (alunos) de uma sala.
@@ -45,12 +49,12 @@ type Room struct {
 	api *webrtc.API
 	mu  sync.RWMutex
 
-	publisherID        string
-	publisherPC        *webrtc.PeerConnection
-	publisherVideoSSRC uint32
+	publisherID string
+	publisherPC *webrtc.PeerConnection
 
-	// Tracks locais encaminhadas do professor para os alunos (repasse RTP em memória)
-	videoTrack *webrtc.TrackLocalStaticRTP
+	// videoCodec é o codec do vídeo do professor, definido quando a primeira camada chega; cada aluno recebe uma
+	// track própria com ele (059/RF-5911). O áudio continua numa track só, repassada a todos.
+	videoCodec *webrtc.RTPCodecCapability
 	audioTrack *webrtc.TrackLocalStaticRTP
 
 	// layers são as camadas de vídeo da publicação atual, por RID (059/RF-5911), sob r.mu.
@@ -61,6 +65,10 @@ type Room struct {
 	estimators map[string]cc.BandwidthEstimator
 	// newSubscriberPC cria a conexão de um aluno com o estimador dela; nil = r.api, sem estimador.
 	newSubscriberPC func() (*webrtc.PeerConnection, cc.BandwidthEstimator, error)
+	// videos é o encaminhador de vídeo de cada aluno, sob r.mu; fanout é a cópia lida pelos laços das camadas a cada
+	// pacote, sem disputar r.mu (059/RF-5911).
+	videos map[string]*subscriberVideo
+	fanout atomic.Pointer[[]*subscriberVideo]
 
 	// trackGen muda sempre que uma track local é criada. subscriberGen guarda a geração usada na oferta de cada
 	// aluno, para que uma oferta pendente só seja reaproveitada com o mesmo conjunto de tracks (023/RF-2303).
@@ -68,8 +76,6 @@ type Room struct {
 	subscriberGen map[string]uint64
 
 	onTrackReady func(roomID string)
-	lastPLI      time.Time
-	pendingPLI   bool
 	closeCh      chan struct{}
 
 	// Vigia do vídeo do professor (059/RF-5905), sob r.mu. publisherGen muda a cada oferta do professor, para que um
@@ -101,6 +107,7 @@ func newRoom(id string, api *webrtc.API, onTrackReady func(roomID string)) *Room
 		layers:        make(map[string]*publisherLayer),
 		subscribers:   make(map[string]*webrtc.PeerConnection),
 		estimators:    make(map[string]cc.BandwidthEstimator),
+		videos:        make(map[string]*subscriberVideo),
 		subscriberGen: make(map[string]uint64),
 		onTrackReady:  onTrackReady,
 		closeCh:       make(chan struct{}),
@@ -125,7 +132,7 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 	gen := r.publisherGen
 	r.videoArrived = false
 	r.stopVideoWatchLocked()
-	r.layers = make(map[string]*publisherLayer)
+	r.resetLayersLocked()
 
 	pc, err := r.api.NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
@@ -167,45 +174,39 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 		}
 		allowedPT := payloadTypesOfKind(kind, negotiated)
 
-		// Camada de vídeo desta publicação (059/RF-5911). Só a primeira camada sinaliza prontidão, para que os alunos
-		// não assinem de novo a cada camada que chega.
-		firstLayer := false
-		if kind == webrtc.RTPCodecTypeVideo {
-			r.mu.Lock()
-			if r.publisherGen == gen {
-				firstLayer = len(r.layers) == 0
-				r.layers[rid] = &publisherLayer{rid: rid, ssrc: uint32(remoteTrack.SSRC())}
-			}
-			r.mu.Unlock()
+		if kind != webrtc.RTPCodecTypeVideo && kind != webrtc.RTPCodecTypeAudio {
+			return
 		}
-
-		localTrack, notifyReady, err := r.ensureLocalTrack(kind, codec.RTPCodecCapability)
+		audioTrack, notifyReady, err := r.ensureLocalTrack(kind, codec.RTPCodecCapability)
 		if err != nil {
 			log.Printf("[SFU] Erro ao criar TrackLocalStaticRTP (%s): %v", kind.String(), err)
 			return
 		}
-		if localTrack == nil {
-			return
-		}
 
+		// Camada de vídeo desta publicação (059/RF-5911). Só a primeira camada sinaliza prontidão, para que os alunos
+		// não assinem de novo a cada camada que chega.
+		var layer *publisherLayer
 		if kind == webrtc.RTPCodecTypeVideo {
-			notifyReady = notifyReady && firstLayer
+			layer = &publisherLayer{rid: rid, ssrc: uint32(remoteTrack.SSRC()), mimeType: codec.MimeType}
 			r.mu.Lock()
-			if isTopLayer(rid) {
-				r.publisherVideoSSRC = uint32(remoteTrack.SSRC())
-			}
-			if r.publisherGen == gen {
+			current := r.publisherGen == gen
+			firstLayer := false
+			if current {
+				firstLayer = len(r.layers) == 0
+				r.layers[rid] = layer
 				r.videoArrived = true
 				r.stopVideoWatchLocked()
+				r.retargetLocked()
+			} else {
+				layer.stale.Store(true)
 			}
 			r.mu.Unlock()
-			if isTopLayer(rid) {
-				r.requestKeyFrame()
-				time.AfterFunc(300*time.Millisecond, r.requestKeyFrame)
+			notifyReady = notifyReady && firstLayer
+			if current {
+				r.requestLayerKeyFrame(layer)
+				time.AfterFunc(300*time.Millisecond, func() { r.requestLayerKeyFrame(layer) })
 			}
 		}
-		// Até o encaminhador por aluno (T5907), só a camada de topo vai para os alunos; as outras são lidas e descartadas.
-		forward := kind != webrtc.RTPCodecTypeVideo || isTopLayer(rid)
 
 		// Notifica que a mídia está pronta na SFU: no vídeo, e de novo no áudio que chega depois dele (023/RF-2304)
 		if notifyReady {
@@ -236,6 +237,7 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 			}()
 		}
 		buf := make([]byte, 16384)
+		var pkt rtp.Packet
 		dropped, lastDropLog := 0, time.Time{}
 		for {
 			n, _, err := remoteTrack.Read(buf)
@@ -256,11 +258,27 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 				continue
 			}
 
-			if !forward {
+			if layer == nil {
+				if _, err := audioTrack.Write(buf[:n]); err != nil && err != io.ErrClosedPipe {
+					// Pipe fechado quando nao ha subscribers ou track encerrada
+				}
 				continue
 			}
-			if _, err := localTrack.Write(buf[:n]); err != nil && err != io.ErrClosedPipe {
-				// Pipe fechado quando nao ha subscribers ou track encerrada
+
+			// Vídeo: cada aluno recebe o pacote se ele for da camada dele (059/RF-5911).
+			if layer.stale.Load() {
+				continue
+			}
+			if err := pkt.Unmarshal(buf[:n]); err != nil {
+				continue
+			}
+			stripHeaderExtensions(&pkt)
+			keyStart := isKeyFrameStart(layer.mimeType, pkt.Payload)
+			now := time.Now()
+			if videos := r.fanout.Load(); videos != nil {
+				for _, v := range *videos {
+					v.writeFrom(layer, &pkt, keyStart, now)
+				}
 			}
 		}
 	})
@@ -288,24 +306,22 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 	return pc.LocalDescription().SDP, nil
 }
 
-// ensureLocalTrack devolve a track local do tipo pedido, criando-a na primeira vez (e mudando trackGen). notifyReady
-// indica se a sala deve sinalizar prontidão: sempre no vídeo; no áudio, só quando ele é criado depois do vídeo, para
-// que quem assinou no intervalo receba uma oferta nova com áudio (023/RF-2304). Outros tipos devolvem nil.
-func (r *Room) ensureLocalTrack(kind webrtc.RTPCodecType, codec webrtc.RTPCodecCapability) (localTrack *webrtc.TrackLocalStaticRTP, notifyReady bool, err error) {
+// ensureLocalTrack prepara a mídia do tipo pedido na primeira vez (e muda trackGen). No vídeo, guarda o codec que as
+// tracks dos alunos vão usar e não devolve track; no áudio, devolve a track compartilhada. notifyReady indica se a
+// sala deve sinalizar prontidão: sempre no vídeo; no áudio, só quando ele é criado depois do vídeo, para que quem
+// assinou no intervalo receba uma oferta nova com áudio (023/RF-2304).
+func (r *Room) ensureLocalTrack(kind webrtc.RTPCodecType, codec webrtc.RTPCodecCapability) (audioTrack *webrtc.TrackLocalStaticRTP, notifyReady bool, err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	switch kind {
 	case webrtc.RTPCodecTypeVideo:
-		if r.videoTrack == nil {
-			track, err := webrtc.NewTrackLocalStaticRTP(codec, "video", "mlab-stream")
-			if err != nil {
-				return nil, false, err
-			}
-			r.videoTrack = track
+		if r.videoCodec == nil {
+			c := codec
+			r.videoCodec = &c
 			r.trackGen++
 		}
-		return r.videoTrack, true, nil
+		return nil, true, nil
 	case webrtc.RTPCodecTypeAudio:
 		if r.audioTrack == nil {
 			track, err := webrtc.NewTrackLocalStaticRTP(codec, "audio", "mlab-stream")
@@ -314,11 +330,41 @@ func (r *Room) ensureLocalTrack(kind webrtc.RTPCodecType, codec webrtc.RTPCodecC
 			}
 			r.audioTrack = track
 			r.trackGen++
-			return r.audioTrack, r.videoTrack != nil, nil
+			return r.audioTrack, r.videoCodec != nil, nil
 		}
 		return r.audioTrack, false, nil
 	}
 	return nil, false, nil
+}
+
+// resetLayersLocked descarta as camadas da publicação anterior. Os alunos continuam com as suas tracks e trocam para
+// a camada nova no primeiro keyframe dela, sem salto de sequência. Exige r.mu.
+func (r *Room) resetLayersLocked() {
+	for _, layer := range r.layers {
+		layer.stale.Store(true)
+	}
+	r.layers = make(map[string]*publisherLayer)
+}
+
+// retargetLocked recalcula a camada de destino de cada aluno entre as que estão chegando e pede keyframe à camada
+// nova de quem mudou. Exige r.mu.
+func (r *Room) retargetLocked() {
+	for _, v := range r.videos {
+		if rid, changed := v.retarget(r.layers); changed {
+			if layer := r.layers[rid]; layer != nil {
+				r.requestLayerKeyFrameLocked(layer)
+			}
+		}
+	}
+}
+
+// rebuildFanoutLocked refaz a cópia dos encaminhadores lida pelos laços das camadas. Exige r.mu.
+func (r *Room) rebuildFanoutLocked() {
+	videos := make([]*subscriberVideo, 0, len(r.videos))
+	for _, v := range r.videos {
+		videos = append(videos, v)
+	}
+	r.fanout.Store(&videos)
 }
 
 func (r *Room) createSubscriberOffer(subscriberID, publisherID string) (string, error) {
@@ -327,7 +373,7 @@ func (r *Room) createSubscriberOffer(subscriberID, publisherID string) (string, 
 
 	// Sem a track de vídeo do professor não há o que assinar: a oferta sairia vazia e o aluno ficaria com tela
 	// preta. O hub responde "waiting" e o stream-started dispara a nova assinatura (023/RF-2302).
-	if r.videoTrack == nil {
+	if r.videoCodec == nil {
 		return "", ErrMediaNotReady
 	}
 
@@ -362,7 +408,7 @@ func (r *Room) createSubscriberOffer(subscriberID, publisherID string) (string, 
 		switch state {
 		case webrtc.PeerConnectionStateConnected:
 			r.cancelMediaDown(subscriberID, pc)
-			connectedOnce.Do(r.RequestKeyFrame)
+			connectedOnce.Do(func() { r.requestSubscriberKeyFrame(subscriberID) })
 		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed:
 			r.armMediaDown(subscriberID, pc)
 		}
@@ -372,8 +418,19 @@ func (r *Room) createSubscriberOffer(subscriberID, publisherID string) (string, 
 		log.Printf("[SFU] Subscriber %s mudou iceConnectionState para: %s", subscriberID, state.String())
 	})
 
-	// Adiciona as tracks ativas do professor (video e audio independentes); o vídeo sempre existe aqui
-	if sender, err := pc.AddTrack(r.videoTrack); err != nil {
+	// Track de vídeo própria do aluno, alimentada pela camada dele (059/RF-5911); o SDP do aluno não muda.
+	videoTrack, err := webrtc.NewTrackLocalStaticRTP(*r.videoCodec, "video", "mlab-stream")
+	if err != nil {
+		r.removeSubscriberLocked(subscriberID)
+		_ = pc.Close()
+		return "", fmt.Errorf("falha ao criar a track de video do subscriber %s: %w", subscriberID, err)
+	}
+	video := newSubscriberVideo(videoTrack, r.videoCodec.ClockRate)
+	r.videos[subscriberID] = video
+	video.retarget(r.layers)
+	r.rebuildFanoutLocked()
+
+	if sender, err := pc.AddTrack(videoTrack); err != nil {
 		log.Printf("[SFU] Erro ao adicionar videoTrack para %s: %v", subscriberID, err)
 	} else {
 		go func() {
@@ -390,7 +447,7 @@ func (r *Room) createSubscriberOffer(subscriberID, publisherID string) (string, 
 				for _, pkt := range packets {
 					switch p := pkt.(type) {
 					case *rtcp.PictureLossIndication, *rtcp.FullIntraRequest:
-						r.RequestKeyFrame()
+						r.requestSubscriberKeyFrame(subscriberID)
 					case *rtcp.ReceiverReport:
 						r.recordReceiverReport(subscriberID, p)
 					}
@@ -524,6 +581,10 @@ func (r *Room) removeSubscriberLocked(subscriberID string) (*webrtc.PeerConnecti
 	delete(r.subscribers, subscriberID)
 	delete(r.subscriberGen, subscriberID)
 	delete(r.estimators, subscriberID)
+	if _, ok := r.videos[subscriberID]; ok {
+		delete(r.videos, subscriberID)
+		r.rebuildFanoutLocked()
+	}
 	stopTimerLocked(r.mediaDown, subscriberID)
 	stopTimerLocked(r.signalingGone, subscriberID)
 	return pc, ok
@@ -642,52 +703,76 @@ func (r *Room) stopVideoWatchLocked() {
 // no fim dele (059/C-5906).
 var keyFrameCooldown = time.Second
 
-func (r *Room) requestKeyFrameLocked() {
+// requestLayerKeyFrameLocked pede um keyframe à camada, respeitando o intervalo mínimo dela; os pedidos no intervalo
+// são agrupados num só, enviado no fim dele (059/C-5906). Exige r.mu.
+func (r *Room) requestLayerKeyFrameLocked(layer *publisherLayer) {
 	now := time.Now()
-	cooldown := keyFrameCooldown
-
-	if !r.lastPLI.IsZero() && now.Sub(r.lastPLI) < cooldown {
-		// Se já houve um PLI recente, agenda para o término do cooldown para não perder o IDR do novo assinante
-		if !r.pendingPLI {
-			r.pendingPLI = true
-			remaining := cooldown - now.Sub(r.lastPLI)
-			time.AfterFunc(remaining, func() {
+	if !layer.lastPLI.IsZero() && now.Sub(layer.lastPLI) < keyFrameCooldown {
+		if !layer.pendingPLI {
+			layer.pendingPLI = true
+			time.AfterFunc(keyFrameCooldown-now.Sub(layer.lastPLI), func() {
 				r.mu.Lock()
 				defer r.mu.Unlock()
-				r.pendingPLI = false
-				r.sendPLILocked()
+				layer.pendingPLI = false
+				if r.layers[layer.rid] == layer {
+					r.sendPLILocked(layer)
+				}
 			})
 		}
 		return
 	}
-
-	r.sendPLILocked()
+	r.sendPLILocked(layer)
 }
 
-func (r *Room) sendPLILocked() {
-	if r.pliWriter != nil && r.publisherVideoSSRC != 0 {
-		r.lastPLI = time.Now()
-		r.pliWriter(r.publisherVideoSSRC)
+func (r *Room) sendPLILocked(layer *publisherLayer) {
+	if layer.ssrc == 0 {
 		return
 	}
-	if r.publisherPC != nil && r.publisherVideoSSRC != 0 && r.publisherPC.ConnectionState() != webrtc.PeerConnectionStateClosed {
-		r.lastPLI = time.Now()
-		// Só o PLI: o REMB fixo de 8 Mbps que ia junto saiu; os limites de taxa são os do professor (059/RF-5909).
+	if r.pliWriter != nil {
+		layer.lastPLI = time.Now()
+		r.pliWriter(layer.ssrc)
+		return
+	}
+	if r.publisherPC != nil && r.publisherPC.ConnectionState() != webrtc.PeerConnectionStateClosed {
+		layer.lastPLI = time.Now()
+		// Só o PLI, e só na SSRC da camada: o REMB fixo de 8 Mbps que ia junto saiu (059/RF-5909).
 		_ = r.publisherPC.WriteRTCP([]rtcp.Packet{
-			&rtcp.PictureLossIndication{MediaSSRC: r.publisherVideoSSRC},
+			&rtcp.PictureLossIndication{MediaSSRC: layer.ssrc},
 		})
 	}
 }
 
-func (r *Room) requestKeyFrame() {
+// requestLayerKeyFrame pede keyframe à camada, se ela ainda for da publicação atual.
+func (r *Room) requestLayerKeyFrame(layer *publisherLayer) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.requestKeyFrameLocked()
+	if r.layers[layer.rid] == layer {
+		r.requestLayerKeyFrameLocked(layer)
+	}
 }
 
-// RequestKeyFrame solicita um RTCP PLI (Keyframe) e REMB de forma controlada.
+// requestSubscriberKeyFrame pede keyframe só à camada de destino do aluno: a entrada ou o PLI de um aluno não
+// gera keyframe nas outras camadas (059/RF-5911).
+func (r *Room) requestSubscriberKeyFrame(subscriberID string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	video, ok := r.videos[subscriberID]
+	if !ok {
+		return
+	}
+	if layer := r.layers[video.targetRID()]; layer != nil {
+		r.requestLayerKeyFrameLocked(layer)
+	}
+}
+
+// RequestKeyFrame pede keyframe a todas as camadas, com o limitador de cada uma: usado quando o pedido não é de um
+// aluno só (retomada da pausa, troca de fonte, request-keyframe pela sinalização).
 func (r *Room) RequestKeyFrame() {
-	r.requestKeyFrame()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, layer := range r.layers {
+		r.requestLayerKeyFrameLocked(layer)
+	}
 }
 
 func (r *Room) addICECandidate(participantID, candidateStr string) error {
@@ -751,9 +836,10 @@ func (r *Room) close() {
 		delete(r.subscriberGen, id)
 		delete(r.estimators, id)
 	}
+	r.videos = make(map[string]*subscriberVideo)
+	r.rebuildFanoutLocked()
 
-	r.layers = make(map[string]*publisherLayer)
-	r.videoTrack = nil
+	r.resetLayersLocked()
+	r.videoCodec = nil
 	r.audioTrack = nil
-	r.publisherVideoSSRC = 0
 }

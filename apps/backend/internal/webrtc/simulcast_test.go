@@ -136,7 +136,7 @@ func (p *testPublisher) sendFrames(t *testing.T) {
 					Header: rtp.Header{
 						Version: 2, SequenceNumber: frame, Timestamp: uint32(frame) * 1800, Marker: true,
 					},
-					Payload: vp8Frame(frame%25 == 0),
+					Payload: append(vp8Frame(frame%25 == 0), track.RID()...),
 				}
 				if track.RID() != "" {
 					_ = pkt.Header.SetExtension(p.midID, []byte("0"))
@@ -233,14 +233,10 @@ func TestSimulcast_SFUGuardaAsTresCamadas(t *testing.T) {
 		t.Fatalf("stream-started deve sair uma vez por publicação, saiu %d", n)
 	}
 	room.mu.RLock()
-	videoTrack, top := room.videoTrack, room.layers["f"]
-	ssrc := room.publisherVideoSSRC
+	hasVideo := room.videoCodec != nil
 	room.mu.RUnlock()
-	if videoTrack == nil {
+	if !hasVideo {
 		t.Fatal("a sala deveria ter vídeo para os alunos")
-	}
-	if ssrc != top.ssrc {
-		t.Fatalf("PLI deveria ir para a camada f (ssrc %d), vai para %d", top.ssrc, ssrc)
 	}
 }
 
@@ -314,5 +310,131 @@ func TestSimulcast_EstimadorDeBandaPorConexaoComSalasEmParalelo(t *testing.T) {
 	room.mu.RUnlock()
 	if left {
 		t.Fatal("o estimador do aluno removido deveria sair da sala")
+	}
+}
+
+// testSubscriber é um aluno Pion que guarda os pacotes de vídeo recebidos, com a camada de origem (o último byte do
+// payload do testPublisher).
+type testSubscriber struct {
+	pc   *webrtc.PeerConnection
+	mu   sync.Mutex
+	pkts []recordedPacket
+}
+
+func connectTestSubscriber(t *testing.T, sfu *SFUService, roomID, id string) *testSubscriber {
+	t.Helper()
+	offer, err := sfu.CreateSubscriberOffer(roomID, id, "prof")
+	if err != nil {
+		t.Fatalf("oferta do aluno: %v", err)
+	}
+	pc, err := webrtc.NewPeerConnection(webrtc.Configuration{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &testSubscriber{pc: pc}
+	t.Cleanup(func() { _ = pc.Close() })
+	pc.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
+		if track.Kind() != webrtc.RTPCodecTypeVideo {
+			return
+		}
+		for {
+			pkt, _, err := track.ReadRTP()
+			if err != nil {
+				return
+			}
+			tag := ""
+			if n := len(pkt.Payload); n > 0 {
+				tag = string(pkt.Payload[n-1:])
+			}
+			s.mu.Lock()
+			s.pkts = append(s.pkts, recordedPacket{seq: pkt.SequenceNumber, ts: pkt.Timestamp, payload: tag})
+			s.mu.Unlock()
+		}
+	})
+	if err := pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer}); err != nil {
+		t.Fatal(err)
+	}
+	answer, err := pc.CreateAnswer(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gather := webrtc.GatheringCompletePromise(pc)
+	if err := pc.SetLocalDescription(answer); err != nil {
+		t.Fatal(err)
+	}
+	<-gather
+	if err := sfu.HandleSubscriberAnswer(roomID, id, pc.LocalDescription().SDP); err != nil {
+		t.Fatalf("answer do aluno: %v", err)
+	}
+	if err := waitPCConnected(pc, 10*time.Second); err != nil {
+		t.Fatalf("aluno sem conexão: %v", err)
+	}
+	return s
+}
+
+func (s *testSubscriber) count(tag string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, p := range s.pkts {
+		if p.payload == tag {
+			n++
+		}
+	}
+	return n
+}
+
+func (s *testSubscriber) packets() []recordedPacket {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]recordedPacket(nil), s.pkts...)
+}
+
+func TestSimulcast_AlunoRecebeUmaCamadaETrocaSemSalto(t *testing.T) {
+	sfu, _ := newSimulcastSFU(t, 51060)
+	defer sfu.RoomClosed("sala-troca")
+
+	pub := newTestPublisher(t, "q", "h", "f")
+	pub.publishTo(t, sfu, "sala-troca", "prof")
+	pub.sendFrames(t)
+	room, _ := sfu.getRoom("sala-troca")
+	waitFor(t, 10*time.Second, "as três camadas", func() bool { return len(layerRIDs(room)) == 3 })
+
+	sub := connectTestSubscriber(t, sfu, "sala-troca", "aluno-1")
+	waitFor(t, 10*time.Second, "vídeo da camada h", func() bool { return sub.count("h") >= 10 })
+	if n := sub.count("q") + sub.count("f"); n != 0 {
+		t.Fatalf("o aluno entra em h e não deveria receber outra camada; recebeu %d pacote(s)", n)
+	}
+
+	// A SFU escolhe f para o aluno (na T5908, pela regra de camada).
+	room.mu.Lock()
+	video := room.videos["aluno-1"]
+	video.mu.Lock()
+	video.want = "f"
+	video.mu.Unlock()
+	room.retargetLocked()
+	room.mu.Unlock()
+	waitFor(t, 5*time.Second, "vídeo da camada f", func() bool { return sub.count("f") >= 10 })
+
+	pkts := sub.packets()
+	switchAt := -1
+	for i, p := range pkts {
+		if p.payload == "f" {
+			switchAt = i
+			break
+		}
+	}
+	for _, p := range pkts[switchAt:] {
+		if p.payload != "f" {
+			t.Fatalf("depois da troca chegou pacote de %q", p.payload)
+		}
+	}
+	for i := 1; i < len(pkts); i++ {
+		if pkts[i].seq != pkts[i-1].seq+1 {
+			t.Fatalf("sequência com salto no pacote %d (%q): %d depois de %d", i, pkts[i].payload, pkts[i].seq, pkts[i-1].seq)
+		}
+		if !tsNewer(pkts[i].ts, pkts[i-1].ts) && pkts[i].ts != pkts[i-1].ts {
+			t.Fatalf("timestamp voltou no pacote %d: %d depois de %d", i, pkts[i].ts, pkts[i-1].ts)
+		}
 	}
 }
