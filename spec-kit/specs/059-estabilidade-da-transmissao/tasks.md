@@ -139,16 +139,16 @@ Checks:
   `chore(release): versao X.Y.Z`.
 
 ### T5906 — Simulcast: recepção na SFU
-[ ] T5906
+[x] T5906
 Depends On: T5905
 Allowed Paths: `apps/backend/internal/webrtc/{sfu.go,room.go}`, `apps/backend/internal/webrtc/*_test.go`
 Prohibited Paths: `apps/backend/internal/{signaling,room,auth,ops}/**`, `apps/desktop/**`, `apps/web/**`, `packages/**`,
 `apps/backend/go.mod`
 Checks:
-- [ ] API do publisher com `ConfigureSimulcastExtensionHeaders`; API dos assinantes separada, com `cc`/GCC
+- [x] API do publisher com `ConfigureSimulcastExtensionHeaders`; API dos assinantes separada, com `cc`/GCC
   (`NoOpPacer`) e `ConfigureTWCCHeaderExtensionSender`; o estimador fica associado à PC certa mesmo com várias salas
   em paralelo (teste).
-- [ ] `OnTrack` por RID guarda as camadas; sem RID, vira `f` (o caso de hoje); `stream-started` na primeira camada de
+- [x] `OnTrack` por RID guarda as camadas; sem RID, vira `f` (o caso de hoje); `stream-started` na primeira camada de
   vídeo (teste com publisher Pion simulcast).
 
 ### T5907 — Encaminhador por aluno com troca em keyframe

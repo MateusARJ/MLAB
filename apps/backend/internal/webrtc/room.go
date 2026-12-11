@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/pion/interceptor/pkg/cc"
 	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v3"
 )
@@ -24,6 +25,18 @@ var videoMLineRe = regexp.MustCompile(`(m=video [^\r\n]+)\r\n`)
 // withVideoBandwidth insere as linhas de banda b=AS/b=TIAS logo após a linha m=video da oferta.
 func withVideoBandwidth(sdp string) string {
 	return videoMLineRe.ReplaceAllString(sdp, "$1\r\nb=AS:6000\r\nb=TIAS:6000000\r\n")
+}
+
+// publisherLayer é uma camada de vídeo do professor recebida pela SFU (059/RF-5911): "q", "h", "f", ou "" quando o
+// professor publica sem simulcast, tratada como a camada de topo.
+type publisherLayer struct {
+	rid  string
+	ssrc uint32
+}
+
+// isTopLayer diz se a camada é a de maior qualidade: "f" no simulcast ou a camada única sem simulcast.
+func isTopLayer(rid string) bool {
+	return rid == "" || rid == "f"
 }
 
 // Room gerencia as PeerConnections do publisher (professor) e subscribers (alunos) de uma sala.
@@ -40,7 +53,14 @@ type Room struct {
 	videoTrack *webrtc.TrackLocalStaticRTP
 	audioTrack *webrtc.TrackLocalStaticRTP
 
+	// layers são as camadas de vídeo da publicação atual, por RID (059/RF-5911), sob r.mu.
+	layers map[string]*publisherLayer
+
 	subscribers map[string]*webrtc.PeerConnection
+	// estimators é o estimador de banda (GCC) da conexão de cada aluno (059/RF-5912), sob r.mu.
+	estimators map[string]cc.BandwidthEstimator
+	// newSubscriberPC cria a conexão de um aluno com o estimador dela; nil = r.api, sem estimador.
+	newSubscriberPC func() (*webrtc.PeerConnection, cc.BandwidthEstimator, error)
 
 	// trackGen muda sempre que uma track local é criada. subscriberGen guarda a geração usada na oferta de cada
 	// aluno, para que uma oferta pendente só seja reaproveitada com o mesmo conjunto de tracks (023/RF-2303).
@@ -78,7 +98,9 @@ func newRoom(id string, api *webrtc.API, onTrackReady func(roomID string)) *Room
 	r := &Room{
 		id:            id,
 		api:           api,
+		layers:        make(map[string]*publisherLayer),
 		subscribers:   make(map[string]*webrtc.PeerConnection),
+		estimators:    make(map[string]cc.BandwidthEstimator),
 		subscriberGen: make(map[string]uint64),
 		onTrackReady:  onTrackReady,
 		closeCh:       make(chan struct{}),
@@ -103,6 +125,7 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 	gen := r.publisherGen
 	r.videoArrived = false
 	r.stopVideoWatchLocked()
+	r.layers = make(map[string]*publisherLayer)
 
 	pc, err := r.api.NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
@@ -126,7 +149,8 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 	pc.OnTrack(func(remoteTrack *webrtc.TrackRemote, receiver *webrtc.RTPReceiver) {
 		kind := remoteTrack.Kind()
 		firstCodec := remoteTrack.Codec()
-		log.Printf("[SFU] Nova track recebida do professor (%s): Kind=%s, MimeType=%s, SSRC=%d", publisherID, kind.String(), firstCodec.MimeType, remoteTrack.SSRC())
+		rid := remoteTrack.RID()
+		log.Printf("[SFU] Nova track recebida do professor (%s): Kind=%s, MimeType=%s, SSRC=%d, RID=%q", publisherID, kind.String(), firstCodec.MimeType, remoteTrack.SSRC(), rid)
 
 		// O codec da track local é sempre do mesmo tipo da track remota (059/RF-5904).
 		var negotiated []webrtc.RTPCodecParameters
@@ -143,6 +167,18 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 		}
 		allowedPT := payloadTypesOfKind(kind, negotiated)
 
+		// Camada de vídeo desta publicação (059/RF-5911). Só a primeira camada sinaliza prontidão, para que os alunos
+		// não assinem de novo a cada camada que chega.
+		firstLayer := false
+		if kind == webrtc.RTPCodecTypeVideo {
+			r.mu.Lock()
+			if r.publisherGen == gen {
+				firstLayer = len(r.layers) == 0
+				r.layers[rid] = &publisherLayer{rid: rid, ssrc: uint32(remoteTrack.SSRC())}
+			}
+			r.mu.Unlock()
+		}
+
 		localTrack, notifyReady, err := r.ensureLocalTrack(kind, codec.RTPCodecCapability)
 		if err != nil {
 			log.Printf("[SFU] Erro ao criar TrackLocalStaticRTP (%s): %v", kind.String(), err)
@@ -153,16 +189,23 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 		}
 
 		if kind == webrtc.RTPCodecTypeVideo {
+			notifyReady = notifyReady && firstLayer
 			r.mu.Lock()
-			r.publisherVideoSSRC = uint32(remoteTrack.SSRC())
+			if isTopLayer(rid) {
+				r.publisherVideoSSRC = uint32(remoteTrack.SSRC())
+			}
 			if r.publisherGen == gen {
 				r.videoArrived = true
 				r.stopVideoWatchLocked()
 			}
 			r.mu.Unlock()
-			r.requestKeyFrame()
-			time.AfterFunc(300*time.Millisecond, r.requestKeyFrame)
+			if isTopLayer(rid) {
+				r.requestKeyFrame()
+				time.AfterFunc(300*time.Millisecond, r.requestKeyFrame)
+			}
 		}
+		// Até o encaminhador por aluno (T5907), só a camada de topo vai para os alunos; as outras são lidas e descartadas.
+		forward := kind != webrtc.RTPCodecTypeVideo || isTopLayer(rid)
 
 		// Notifica que a mídia está pronta na SFU: no vídeo, e de novo no áudio que chega depois dele (023/RF-2304)
 		if notifyReady {
@@ -175,11 +218,18 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 		}
 
 		// Repasse de pacotes RTP em memória (Zero gravação em disco, RNF-15 / RNF-16)
+		// No simulcast cada camada tem o seu RTCP: Read leria a primeira camada, que pode nem ter chegado (059/T5906).
 		if receiver != nil {
 			go func() {
 				rtcpBuf := make([]byte, 1500)
 				for {
-					if _, _, rtcpErr := receiver.Read(rtcpBuf); rtcpErr != nil {
+					var rtcpErr error
+					if rid != "" {
+						_, _, rtcpErr = receiver.ReadSimulcast(rtcpBuf, rid)
+					} else {
+						_, _, rtcpErr = receiver.Read(rtcpBuf)
+					}
+					if rtcpErr != nil {
 						return
 					}
 				}
@@ -206,6 +256,9 @@ func (r *Room) handlePublisherOffer(publisherID, sdp string) (string, error) {
 				continue
 			}
 
+			if !forward {
+				continue
+			}
 			if _, err := localTrack.Write(buf[:n]); err != nil && err != io.ErrClosedPipe {
 				// Pipe fechado quando nao ha subscribers ou track encerrada
 			}
@@ -290,12 +343,15 @@ func (r *Room) createSubscriberOffer(subscriberID, publisherID string) (string, 
 		_ = existingPC.Close()
 	}
 
-	pc, err := r.api.NewPeerConnection(webrtc.Configuration{})
+	pc, estimator, err := r.createSubscriberPC()
 	if err != nil {
 		return "", fmt.Errorf("falha ao criar PeerConnection do subscriber %s: %w", subscriberID, err)
 	}
 
 	r.subscribers[subscriberID] = pc
+	if estimator != nil {
+		r.estimators[subscriberID] = estimator
+	}
 	r.subscriberGen[subscriberID] = r.trackGen
 
 	// Um keyframe por conexão de aluno, na primeira vez que ela fica connected (059/RF-5908). Uma volta de
@@ -371,6 +427,15 @@ func (r *Room) createSubscriberOffer(subscriberID, publisherID string) (string, 
 	<-gatherComplete
 
 	return withVideoBandwidth(pc.LocalDescription().SDP), nil
+}
+
+// createSubscriberPC cria a conexão de um aluno com o estimador de banda dela (059/T5906).
+func (r *Room) createSubscriberPC() (*webrtc.PeerConnection, cc.BandwidthEstimator, error) {
+	if r.newSubscriberPC != nil {
+		return r.newSubscriberPC()
+	}
+	pc, err := r.api.NewPeerConnection(webrtc.Configuration{})
+	return pc, nil, err
 }
 
 func (r *Room) handleSubscriberAnswer(subscriberID, sdp string) error {
@@ -458,6 +523,7 @@ func (r *Room) removeSubscriberLocked(subscriberID string) (*webrtc.PeerConnecti
 	pc, ok := r.subscribers[subscriberID]
 	delete(r.subscribers, subscriberID)
 	delete(r.subscriberGen, subscriberID)
+	delete(r.estimators, subscriberID)
 	stopTimerLocked(r.mediaDown, subscriberID)
 	stopTimerLocked(r.signalingGone, subscriberID)
 	return pc, ok
@@ -683,8 +749,10 @@ func (r *Room) close() {
 		_ = pc.Close()
 		delete(r.subscribers, id)
 		delete(r.subscriberGen, id)
+		delete(r.estimators, id)
 	}
 
+	r.layers = make(map[string]*publisherLayer)
 	r.videoTrack = nil
 	r.audioTrack = nil
 	r.publisherVideoSSRC = 0
