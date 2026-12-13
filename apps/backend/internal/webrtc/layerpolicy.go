@@ -58,7 +58,7 @@ type layerInputs struct {
 	hasLoss      bool
 	decodedFPS   float64
 	hasReport    bool
-	newFreezes   int
+	newFreezes   int64
 }
 
 // layerPolicyState é o histórico de decisões de um aluno.

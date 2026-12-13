@@ -267,15 +267,15 @@ type ChatMessagePinnedPayload struct {
 // QualityReportPayload é o relatório de recepção de vídeo do aluno (059/RF-5913): contadores acumulados desde o
 // início da conexão de mídia, a partir do inbound-rtp do navegador.
 type QualityReportPayload struct {
-	FPS             int `json:"fps"`
-	FramesReceived  int `json:"frames_received"`
-	FramesDecoded   int `json:"frames_decoded"`
-	FramesDropped   int `json:"frames_dropped"`
-	FreezeCount     int `json:"freeze_count"`
-	PacketsLost     int `json:"packets_lost"`
-	PacketsReceived int `json:"packets_received"`
-	Width           int `json:"width"`
-	Height          int `json:"height"`
+	FPS             int64 `json:"fps"`
+	FramesReceived  int64 `json:"frames_received"`
+	FramesDecoded   int64 `json:"frames_decoded"`
+	FramesDropped   int64 `json:"frames_dropped"`
+	FreezeCount     int64 `json:"freeze_count"`
+	PacketsLost     int64 `json:"packets_lost"`
+	PacketsReceived int64 `json:"packets_received"`
+	Width           int64 `json:"width"`
+	Height          int64 `json:"height"`
 }
 
 // Faixas aceitas no quality-report (059/C-5910).
@@ -295,7 +295,7 @@ func parseQualityReport(raw json.RawMessage) (QualityReportPayload, bool) {
 	var p QualityReportPayload
 	targets := []struct {
 		name string
-		dst  *int
+		dst  *int64
 		max  int64
 	}{
 		{"fps", &p.FPS, qualityMaxFPS},
@@ -317,7 +317,7 @@ func parseQualityReport(raw json.RawMessage) (QualityReportPayload, bool) {
 		if err != nil || n < 0 || n > t.max {
 			return QualityReportPayload{}, false
 		}
-		*t.dst = int(n)
+		*t.dst = n
 	}
 	return p, true
 }

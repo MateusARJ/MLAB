@@ -38,7 +38,7 @@ func (s *mediaRecordingSFU) RestartSubscriberICE(_, id string) (string, error) {
 
 func (s *mediaRecordingSFU) SubscriberLeft(_, id string)     { s.record("left:" + id) }
 func (s *mediaRecordingSFU) SubscriberReturned(_, id string) { s.record("returned:" + id) }
-func (s *mediaRecordingSFU) RecordQualityReport(_, id string, fps, freezes int) {
+func (s *mediaRecordingSFU) RecordQualityReport(_, id string, fps, freezes int64) {
 	s.record(fmt.Sprintf("quality:%s:%d:%d", id, fps, freezes))
 }
 

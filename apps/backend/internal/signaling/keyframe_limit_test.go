@@ -27,9 +27,9 @@ func (s *keyframeCountingSFU) RoomClosed(string) error                          
 func (s *keyframeCountingSFU) RestartSubscriberICE(string, string) (string, error) {
 	return "", errors.New("sem conexão")
 }
-func (s *keyframeCountingSFU) SubscriberLeft(string, string)                {}
-func (s *keyframeCountingSFU) SubscriberReturned(string, string)            {}
-func (s *keyframeCountingSFU) RecordQualityReport(string, string, int, int) {}
+func (s *keyframeCountingSFU) SubscriberLeft(string, string)                    {}
+func (s *keyframeCountingSFU) SubscriberReturned(string, string)                {}
+func (s *keyframeCountingSFU) RecordQualityReport(string, string, int64, int64) {}
 func (s *keyframeCountingSFU) RequestKeyFrame(string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

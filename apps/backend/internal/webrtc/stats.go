@@ -41,15 +41,15 @@ type bytesSample struct {
 // qualitySample é o último quality-report do aluno, já validado pelo hub (059/RF-5913). newFreezes acumula os
 // congelamentos novos até a próxima avaliação de camada.
 type qualitySample struct {
-	fps         int
-	freezeCount int
-	newFreezes  int
+	fps         int64
+	freezeCount int64
+	newFreezes  int64
 	at          time.Time
 }
 
 // recordQualityReport guarda o quality-report do aluno com mídia ativa; sem conexão de mídia, é ignorado
 // (059/C-5910). Um contador de congelamentos menor que o anterior indica conexão nova, e a referência recomeça.
-func (r *Room) recordQualityReport(subscriberID string, fps, freezeCount int, now time.Time) {
+func (r *Room) recordQualityReport(subscriberID string, fps, freezeCount int64, now time.Time) {
 	r.mu.RLock()
 	_, ok := r.subscribers[subscriberID]
 	r.mu.RUnlock()
@@ -204,7 +204,7 @@ func (s *SFUService) CloseSubscriber(roomID, subscriberID string) {
 
 // RecordQualityReport repassa o quality-report validado do aluno à escolha de camada da sala (059/RF-5913): o FPS
 // decodificado e o total de congelamentos. Sem efeito se a sala não existe.
-func (s *SFUService) RecordQualityReport(roomID, subscriberID string, fps, freezeCount int) {
+func (s *SFUService) RecordQualityReport(roomID, subscriberID string, fps, freezeCount int64) {
 	if room, ok := s.getRoom(roomID); ok {
 		room.recordQualityReport(subscriberID, fps, freezeCount, time.Now())
 	}

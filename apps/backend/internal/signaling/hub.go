@@ -103,7 +103,7 @@ type SFU interface {
 	SubscriberLeft(roomID, subscriberID string)
 	SubscriberReturned(roomID, subscriberID string)
 	// RecordQualityReport repassa o quality-report validado do aluno à escolha de camada dele (059/RF-5913).
-	RecordQualityReport(roomID, subscriberID string, fps, freezeCount int)
+	RecordQualityReport(roomID, subscriberID string, fps, freezeCount int64)
 }
 
 // Hub gerencia todos os clientes WebSocket de uma sala.
