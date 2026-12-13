@@ -87,8 +87,8 @@ Somente registre perguntas que possam alterar código, comportamento, contrato, 
     sobe, o GCC não está vendo congestionamento na taxa que o aluno já recebe; congestionamento real aparece como
     estimativa caindo ou parada, ou como perda (regra própria).
   - A descida por **banda** passa a exigir **3 avaliações seguidas** (o problema dura ≥ 4 s). Perda, decodificação
-    e congelamento continuam com 2. Se a sequência tiver banda e outra causa, vale a contagem da causa da
-    avaliação atual.
+    e congelamento continuam com 2. Se a mesma avaliação tiver banda baixa e outra causa, vale a outra causa; se a
+    sequência tiver banda e outra causa, vale a contagem da causa da avaliação atual.
 - Impacto em spec: RF-5912, RF-5914.
 - Impacto em plan/contracts/tasks: T5908, T5911; contrato `ops-api.md`.
 
