@@ -35,14 +35,19 @@ func (l *keyframeLimiter) allow(now time.Time) bool {
 	return true
 }
 
-// onRequestKeyFrame repassa o pedido de keyframe à SFU. Pedidos de aluno acima do limite são
-// descartados em silêncio: o web app não trata erro desta mensagem e o aluno não deve ver aviso.
+// onRequestKeyFrame repassa o pedido de keyframe à SFU. O do professor (troca de fonte) vale para todas as camadas; o
+// do aluno (vídeo congelado) só para a camada dele (059/RF-5911). Pedidos de aluno acima do limite são descartados em
+// silêncio: o web app não trata erro desta mensagem e o aluno não deve ver aviso.
 func (h *Hub) onRequestKeyFrame(c *Client, now time.Time) {
 	if h.sfu == nil {
 		return
 	}
-	if c.role != RoleProfessor && !c.keyframeLimit.allow(now) {
+	if c.role == RoleProfessor {
+		_ = h.sfu.RequestKeyFrame(h.roomID)
 		return
 	}
-	_ = h.sfu.RequestKeyFrame(h.roomID)
+	if !c.keyframeLimit.allow(now) {
+		return
+	}
+	_ = h.sfu.RequestSubscriberKeyFrame(h.roomID, c.participantID)
 }

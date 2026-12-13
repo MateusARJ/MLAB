@@ -298,6 +298,17 @@ func (s *SFUService) SubscriberReturned(roomID, subscriberID string) {
 	}
 }
 
+// RequestSubscriberKeyFrame pede keyframe só à camada que o aluno recebe (059/RF-5911): o vídeo congelado de um aluno
+// não força keyframe nas outras camadas.
+func (s *SFUService) RequestSubscriberKeyFrame(roomID, subscriberID string) error {
+	room, exists := s.getRoom(roomID)
+	if !exists {
+		return fmt.Errorf("sala nao encontrada: %s", roomID)
+	}
+	room.requestSubscriberKeyFrame(subscriberID)
+	return nil
+}
+
 // RequestKeyFrame envia uma solicitação de Keyframe (RTCP PLI) para o publisher da sala.
 func (s *SFUService) RequestKeyFrame(roomID string) error {
 	room, exists := s.getRoom(roomID)

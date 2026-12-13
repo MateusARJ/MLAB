@@ -7,10 +7,11 @@ import (
 	"time"
 )
 
-// keyframeCountingSFU conta os pedidos de keyframe que chegam à SFU.
+// keyframeCountingSFU conta os pedidos de keyframe que chegam à SFU, para a sala toda ou para um aluno.
 type keyframeCountingSFU struct {
-	mu       sync.Mutex
-	requests int
+	mu          sync.Mutex
+	requests    int
+	subscribers []string // alunos com pedido só para a camada deles, em ordem
 }
 
 func (s *keyframeCountingSFU) HandlePublisherOffer(string, string, string) (string, error) {
@@ -33,6 +34,14 @@ func (s *keyframeCountingSFU) RequestKeyFrame(string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.requests++
+	return nil
+}
+
+func (s *keyframeCountingSFU) RequestSubscriberKeyFrame(_, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.requests++
+	s.subscribers = append(s.subscribers, id)
 	return nil
 }
 
@@ -124,6 +133,22 @@ func TestHub_RequestKeyFrame_ProfessorUnlimitedStudentLimited(t *testing.T) {
 	hub.onRequestKeyFrame(student, now.Add(studentKeyFrameInterval))
 	if got := sfu.count() - 11 - studentKeyFrameBurst; got != 1 {
 		t.Fatalf("aluno deveria ser atendido após recarga, obtido %d", got)
+	}
+}
+
+// 059/RF-5911: o pedido do aluno vai só para a camada dele; o do professor, para a sala toda.
+func TestHub_RequestKeyFrame_AlunoPedeSoASuaCamada(t *testing.T) {
+	sfu := &keyframeCountingSFU{}
+	hub := &Hub{roomID: "room-kf-camada", sfu: sfu}
+	now := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+
+	hub.onRequestKeyFrame(&Client{participantID: "aluno-1", role: RoleAluno}, now)
+	if len(sfu.subscribers) != 1 || sfu.subscribers[0] != "aluno-1" || sfu.count() != 1 {
+		t.Fatalf("pedido do aluno deveria ir só para a camada dele; por aluno %v, total %d", sfu.subscribers, sfu.count())
+	}
+	hub.onRequestKeyFrame(&Client{participantID: "prof", role: RoleProfessor}, now)
+	if len(sfu.subscribers) != 1 || sfu.count() != 2 {
+		t.Fatalf("pedido do professor deveria ir para a sala toda; por aluno %v, total %d", sfu.subscribers, sfu.count())
 	}
 }
 

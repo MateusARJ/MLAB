@@ -94,6 +94,8 @@ type SFU interface {
 	PublisherDisconnected(roomID, participantID string) error
 	RoomClosed(roomID string) error
 	RequestKeyFrame(roomID string) error
+	// RequestSubscriberKeyFrame pede keyframe só à camada que o aluno recebe (059/RF-5911).
+	RequestSubscriberKeyFrame(roomID, subscriberID string) error
 	// RestartSubscriberICE gera uma oferta com ICE restart na conexão de mídia existente do aluno (059/RF-5907).
 	RestartSubscriberICE(roomID, subscriberID string) (offerSDP string, err error)
 	// SubscriberLeft e SubscriberReturned marcam a saída e a volta do aluno à sinalização: a mídia de quem não volta em
