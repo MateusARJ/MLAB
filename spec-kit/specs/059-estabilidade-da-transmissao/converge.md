@@ -1,4 +1,4 @@
-# Converge: Estabilidade da transmissão em sala — Bloco A (PR 1)
+# Converge: Estabilidade da transmissão em sala — Blocos A (PR 1) e B (PR 2)
 
 Feature: `059-estabilidade-da-transmissao`
 Mode: READ-ONLY sobre o código (só este arquivo e o `tasks.md` são escritos)
@@ -112,4 +112,121 @@ Checks: `go vet ./...` e `go test ./...` verdes; e2e do aluno `--retries=0` em 2
 ## 9. Resultado
 
 - [x] OPEN — o bloco A convergiu; seguem pendentes o bloco B (PR 2), a T5913 e a validação em aula.
+- [ ] CONVERGED
+
+---
+
+# Bloco B (PR 2) — simulcast e camada por aluno
+
+Data: 2026-12-12
+Commits avaliados: `a17c4b0` (revisão de C-5903) a `6330502` (loadtest), na branch `feat/simulcast-camada-por-aluno`,
+a partir da `main` `c851914`
+Status: OPEN
+
+## B. Entradas
+
+- `spec.md` (RF-5910 a RF-5914, RNF-5901 a RNF-5907, RN-5901, RN-5903), `clarify.md` (C-5901 a C-5903 com as revisões
+  de 2026-12-11 e o ajuste de 2026-12-12, C-5910), `plan.md` §3.5 a §3.9, `tasks.md` (T5906 a T5912), ADR 0014,
+  `contracts/signaling-media.md` e `contracts/ops-api.md` (058).
+- Mesmo ambiente do bloco A (Windows 11, 4 CPUs lógicas, Go 1.26.11 sem `-race` local, Node 26.15.0 com
+  `--no-experimental-webstorage`).
+- Suítes na branch, depois do último commit:
+  - backend: `go vet ./...` e `go vet -tags loadtest ./internal/webrtc/` limpos; `go test -count=1 ./...` verde em
+    todos os pacotes;
+  - desktop: 41 arquivos e 445 testes verdes; web: 8 arquivos e 116 testes verdes; `npm run lint` com 5 de 5 tarefas;
+  - `npm run spec:check` PASS;
+  - e2e do aluno (`npx playwright test --retries=0`), 16 testes com o A23 novo (entra em 640 px e sobe para 960 px
+    com o publisher em 3 camadas): **10 rodadas seguidas, 160 de 160**.
+
+### Loadtest (40 alunos, mesma máquina, rodadas alternadas com a `main` `c851914`)
+
+O publisher sintético da branch envia as 3 camadas e responde ao PLI de cada uma com keyframe. Na cópia da `main`, só
+para esta comparação (sem commit), o publisher também passou a responder ao PLI com keyframe, para medir o mesmo
+"tempo até o 1º keyframe". Números da branch depois do ajuste de C-5903 de 2026-12-12.
+
+| Perfil | Rodadas | FPS mín. (bons, `f`) | Perda pós-NACK máx. | p95 encaminhamento, mediana (faixa) | CPU, mediana | 1º keyframe, p50 | Descidas falsas |
+|---|---|---|---|---|---|---|---|
+| 30 FPS — `main` | 6 | 30,0 | 0% | 22,5 ms (22,4–22,7) | 1,75 núcleo | 2.393 ms (2 rodadas) | — |
+| 30 FPS — branch | 12 | 30,0 | 0% | 23,4 ms (23,1–23,7) | 1,85 núcleo | 1.894 ms | 0 |
+| 60 FPS — `main` | 6 | 59,8 | 0% | 11,7 ms (11,3–32,7) | 1,84 núcleo | 2.378 ms (2 rodadas) | — |
+| 60 FPS — branch | 7 | 60,0 | 0% | 11,6 ms (11,4–11,6) | 1,91 núcleo | 1.912 ms | 0 |
+| 30 FPS — branch, 25% com 10% de perda | 2 | 30,0 | 0% | 21,2 ms | 1,78 núcleo | — | 0 (10/10 limitados desceram) |
+| 60 FPS — branch, 25% com 10% de perda | 2 | 60,0 | 0% | 11,2 ms | 1,87 núcleo | — | 0 (10/10 limitados desceram) |
+| 30 FPS — branch, sem simulcast | 1 | 30,0 | 0% | 23,7 ms | 1,86 núcleo | 1.929 ms | — |
+| 60 FPS — branch, sem simulcast | 1 | 60,0 | 0% | 11,1 ms | 1,79 núcleo | 1.899 ms | — |
+
+- **Tempo de entrada.** O "1º pacote" da branch (p50 ~1,9 s) é ~0,6 s maior que o da `main` (~1,3 s), porque a SFU
+  só entrega a partir de um keyframe. Na `main`, os primeiros pacotes não decodificam; o primeiro quadro visível
+  depende do keyframe, que chegava em ~2,4 s. Até o primeiro quadro decodificável, a branch é ~0,5 s mais rápida.
+- **Troca de camada:** da decisão à camada nova, máximo de 56 ms em todas as rodadas (RNF-5903: até 2 s; a
+  resolução da medição é de 20 ms).
+- **Upload do professor:** 6,07 Mbps (30 FPS) e 9,21 Mbps (60 FPS) com as 3 camadas, contra 4,05 e 6,07 Mbps numa
+  camada. Esse trecho vai do app ao backend embarcado na mesma máquina (localhost), sem passar pelo Wi-Fi.
+- **Descidas falsas antes do ajuste.** Com a regra de C-5903 de 2026-12-11, 3 de 18 rodadas tiveram um aluno de rede
+  boa que desceu de camada. Com o log da SFU ligado, o traço mostrou um só evento de sobrecarga do GCC na rajada de
+  keyframes da subida dos outros alunos. O ajuste de 2026-12-12 (banda baixa só conta com a estimativa sem subir, e
+  a descida por banda exige 3 avaliações) zerou as descidas falsas nas 22 rodadas seguintes. Os alunos com perda
+  continuam descendo pela regra de perda, em 2 avaliações.
+
+## B1. Requisitos atendidos
+
+| Requisito | Evidência |
+|---|---|
+| RF-5910 | `desktop/.../useWebRTCPublisher.ts` (`simulcastLayers`, `buildVideoSenderParameters`, `addPublisherVideo`, `enforceHighBitrateSDP(simulcast)`), `publisherStats.ts` (fallback de CPU de C-5902); `publisherSimulcast.test.ts`; e2e A23 |
+| RF-5911 | `webrtc/layer.go` (`subscriberVideo`: reescrita de SSRC, sequência e timestamp; troca só no keyframe), `keyframe.go`, `room.go` (PLI por camada); `layer_test.go`, `keyframe_test.go`, `simulcast_test.go` (`AlunoRecebeUmaCamadaETrocaSemSalto`) |
+| RF-5912 | `webrtc/layerpolicy.go` (`decide`, `measureLayers`), `room.go` (`evaluateLayers`), `sfu.go` (GCC por conexão); `layerpolicy_test.go`; loadtest |
+| RF-5913 | `web/src/hooks/qualityReport.ts`, `useWebRTCSubscriber.ts`; `signaling/message.go` (`parseQualityReport`), `hub.go` (`onQualityReport`); `qualityReport.test.ts`, `useWebRTCSubscriber.test.ts`, `hub_quality_test.go` |
+| RF-5914 | `webrtc/stats.go` (`layer`, `layer_reason`), `web/src/ops/RoomView.tsx`; `stats_test.go`, `ops/service_test.go`, `ops.test.tsx` |
+| RNF-5903 | troca só no keyframe da camada de destino (`layer_test.go`); loadtest: máximo de 56 ms da decisão à camada nova |
+| RNF-5905 | `go.mod`, `go.sum` e `package-lock.json` sem mudança; o GCC vem do `pion/interceptor` v0.1.29 já presente |
+| RNF-5906 | camadas, estimadores, relatórios e motivos no `Room`, apagados na saída do aluno e no `close()` |
+| RNF-5907 | `quality-report` só de `aluno`, sobre si mesmo, 1/s, faixas de C-5910, inválido descartado (`hub_quality_test.go`) |
+| RN-5901 | `TestEvaluateLayers_UmAlunoRuimNaoMudaOsOutros`; loadtest com 25% limitados: os outros 30 ficam em `f` |
+| RN-5903 | `TestSimulcast_SemSimulcastViraCamadaUnica`, `TestSFU_SemSimulcastAlunoRecebeACamadaUnica`; loadtest sem simulcast |
+
+## B2. Requisitos parcialmente atendidos
+
+| Requisito | O que falta | Evidência |
+|---|---|---|
+| RNF-5901 | A camada `f` mantém 1080p, o FPS e a taxa máxima de hoje (6 ou 4 Mbps), e no loadtest os alunos bons recebem 30,0 e 60,0 FPS. O p95 ficou a +4% (30 FPS) e −1% (60 FPS) da `main` na mesma máquina; como no bloco A, os números absolutos da 058 não se repetem nesta máquina nem na `main`. Falta a confirmação em aula | loadtest acima |
+| RNF-5902 | CPU do professor com 3 camadas a 60 FPS no hardware de referência (C-5908); o fallback de C-5902 está implementado e testado | validação em aula |
+| RF-5915 | T5913 (VP8 × H.264, ADR 0015 proposta), depois da validação em aula | — |
+| spec §11 (aula real) | roteiro de validação no cenário de C-5908 (Wi-Fi, tela cheia, 60 FPS, 15+ alunos), com o painel mostrando a camada e o motivo de cada aluno | depende do responsável |
+
+## B3. Divergências (código ≠ spec/plan/contrato)
+
+Nenhuma. As regras de camada seguem C-5903 com as revisões aprovadas de 2026-12-11 e 2026-12-12.
+
+## B4. Código sem requisito
+
+| Comportamento | Onde | Encaminhamento |
+|---|---|---|
+| `rtpWriter` (interface da track do aluno, para os testes do encaminhador) | `layer.go` | apoio de teste da T5907; sem efeito em produção |
+
+## B5. Testes faltantes
+
+- O efeito real na sala (FPS exibido, congelamentos, camadas por aluno no Wi-Fi) só se mede na aula (spec §11).
+
+## B6. Novas tasks necessárias
+
+- Nenhuma. Seguem a T5913 e a validação em aula.
+
+## B7. Desvios registrados
+
+| Issue | Labels | Bloqueante? | Situação |
+|---|---|---|---|
+| #188 | bug, desvio, area:web | não | segue aberta: testes do web com Node 26 pedem `--no-experimental-webstorage` |
+
+Nenhum desvio novo no bloco B.
+
+## B8. Impacto de versão
+
+| Nível | Versão resultante | Justificativa |
+|---|---|---|
+| MINOR | 2.6.0 | capacidade nova (simulcast, camada por aluno, `quality-report`, camada no painel) e adições compatíveis em contrato (`quality-report`, `layer` e `layer_reason` nas métricas do painel), sem remover campo, rota ou evento; sem simulcast, o vídeo segue como antes (RN-5903) (`docs/versionamento.md` §2) |
+
+## B9. Resultado
+
+- [x] OPEN — o bloco B convergiu no código e nas medições locais; seguem pendentes a validação em aula (RNF-5901 em
+  sala, RNF-5902 e spec §11) e a T5913.
 - [ ] CONVERGED

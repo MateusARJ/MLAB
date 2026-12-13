@@ -218,18 +218,18 @@ Checks:
 - [x] RF-5914: `layer` e `layer_reason` na API e na tabela de alunos do painel (testes).
 
 ### T5912 — Fechamento do PR 2 (medição, converge, versão)
-[ ] T5912
+[x] T5912
 Depends On: T5911
 Allowed Paths: `spec-kit/specs/059-estabilidade-da-transmissao/**`, `apps/backend/internal/webrtc/loadtest_test.go`,
 `package.json`, `package-lock.json`, `apps/*/package.json`, `packages/*/package.json`
 Prohibited Paths: `apps/**/src/**`, `apps/backend/internal/{signaling,room,auth,ops}/**`, `apps/backend/cmd/**`,
 `packages/**/src/**`, `.github/**`
 Checks:
-- [ ] Loadtest com publisher simulcast, 40 alunos, 30 e 60 FPS, dentro de RNF-5901, mais o cenário de 25% dos alunos
+- [x] Loadtest com publisher simulcast, 40 alunos, 30 e 60 FPS, dentro de RNF-5901, mais o cenário de 25% dos alunos
   com perda/banda limitada: os limitados descem em ≤ 2 s (RNF-5903) e os outros ficam em `f`.
-- [ ] `npx playwright test --retries=0` em 10 rodadas.
-- [ ] `converge.md` completo, com o roteiro da validação em aula (spec §11) pendente para o responsável.
-- [ ] `npm run bump -- minor` e `npm run version:check`; commit `chore(release): versao X.Y.Z`.
+- [x] `npx playwright test --retries=0` em 10 rodadas.
+- [x] `converge.md` completo, com o roteiro da validação em aula (spec §11) pendente para o responsável.
+- [x] `npm run bump -- minor` e `npm run version:check`; commit `chore(release): versao X.Y.Z`.
 
 ### T5913 — Medição VP8 × H.264 e ADR 0015 proposta
 [ ] T5913
