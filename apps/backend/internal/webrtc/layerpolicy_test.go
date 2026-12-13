@@ -123,6 +123,18 @@ func TestDecide_BandaBaixaSemSubirDesceDepoisDeTresAvaliacoes(t *testing.T) {
 	}
 }
 
+// Banda baixa e perda na mesma avaliação: vale a perda, que desce em 2 avaliações.
+func TestDecide_BandaEPerdaJuntasDescemPelaPerda(t *testing.T) {
+	p := newPolicyRun("f")
+	both := layerInputs{estimate: 5_000_000, hasLoss: true, fractionLost: 0.08}
+	if r := p.step(both); r != "" {
+		t.Fatalf("uma avaliação ruim não desce; motivo %q", r)
+	}
+	if r := p.step(both); r != reasonLoss || p.current != "h" {
+		t.Fatalf("banda e perda juntas descem pela perda na 2ª; camada %s motivo %q", p.current, r)
+	}
+}
+
 // Banda baixa seguida de outra causa: vale a contagem da causa da avaliação atual.
 func TestDecide_BandaSeguidaDePerdaDesceNaSegunda(t *testing.T) {
 	p := newPolicyRun("f")

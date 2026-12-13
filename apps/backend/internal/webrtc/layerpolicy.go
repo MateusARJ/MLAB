@@ -77,7 +77,8 @@ func newLayerPolicyState(now time.Time) *layerPolicyState {
 }
 
 // descentReason devolve o motivo para descer nesta avaliação, ou "" sem problema. Com a estimativa subindo
-// (estimateRising), a banda baixa não conta: o GCC está se recuperando e não vê congestionamento na taxa atual.
+// (estimateRising), a banda baixa não conta: o GCC está se recuperando e não vê congestionamento na taxa atual. A
+// banda é a última causa: com outra causa na mesma avaliação, vale a outra, que desce em 2 avaliações.
 func descentReason(in layerInputs, estimateRising bool) string {
 	cur, ok := in.layers[in.current]
 	if !ok {
@@ -85,14 +86,14 @@ func descentReason(in layerInputs, estimateRising bool) string {
 	}
 	moving := cur.fps >= minLayerFPSToJudge
 	switch {
-	case in.estimate > 0 && cur.bitrate > 0 && in.estimate < bandwidthMargin*cur.bitrate && !estimateRising:
-		return reasonBandwidth
 	case in.hasLoss && in.fractionLost > lossLimit:
 		return reasonLoss
 	case in.hasReport && moving && in.decodedFPS < decodeRatio*cur.fps:
 		return reasonDecode
 	case in.newFreezes > 0 && moving:
 		return reasonFreeze
+	case in.estimate > 0 && cur.bitrate > 0 && in.estimate < bandwidthMargin*cur.bitrate && !estimateRising:
+		return reasonBandwidth
 	}
 	return ""
 }
