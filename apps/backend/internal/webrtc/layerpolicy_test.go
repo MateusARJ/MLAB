@@ -62,16 +62,17 @@ func TestDecide_EntraEmHESobeParaFDepoisDe5s(t *testing.T) {
 	}
 }
 
-func TestDecide_DesceSoDepoisDeDuasAvaliacoesRuins(t *testing.T) {
+func TestDecide_DesceSoDepoisDeAvaliacoesRuinsSeguidas(t *testing.T) {
 	cases := []struct {
 		name   string
 		bad    layerInputs
 		reason string
+		needed int
 	}{
-		{"banda abaixo de 1,1 × a taxa medida", layerInputs{estimate: 5_200_000}, reasonBandwidth},
-		{"perda acima de 5%", layerInputs{estimate: 8_000_000, hasLoss: true, fractionLost: 0.08}, reasonLoss},
-		{"decodifica menos de 70% do FPS da camada", layerInputs{estimate: 8_000_000, hasReport: true, decodedFPS: 30}, reasonDecode},
-		{"congelamento novo", layerInputs{estimate: 8_000_000, newFreezes: 1}, reasonFreeze},
+		{"banda abaixo de 1,1 × a taxa medida", layerInputs{estimate: 5_200_000}, reasonBandwidth, 3},
+		{"perda acima de 5%", layerInputs{estimate: 8_000_000, hasLoss: true, fractionLost: 0.08}, reasonLoss, 2},
+		{"decodifica menos de 70% do FPS da camada", layerInputs{estimate: 8_000_000, hasReport: true, decodedFPS: 30}, reasonDecode, 2},
+		{"congelamento novo", layerInputs{estimate: 8_000_000, newFreezes: 1}, reasonFreeze, 2},
 	}
 	for _, c := range cases {
 		p := newPolicyRun("f")
@@ -79,12 +80,55 @@ func TestDecide_DesceSoDepoisDeDuasAvaliacoesRuins(t *testing.T) {
 			t.Fatalf("%s: uma avaliação ruim não desce; motivo %q", c.name, r)
 		}
 		p.step(good())
-		if r := p.step(c.bad); r != "" {
-			t.Fatalf("%s: avaliações ruins não seguidas não descem; motivo %q", c.name, r)
+		for i := 1; i < c.needed; i++ {
+			if r := p.step(c.bad); r != "" {
+				t.Fatalf("%s: %d avaliação(ões) ruim(ns) seguida(s) não descem; motivo %q", c.name, i, r)
+			}
 		}
 		if r := p.step(c.bad); r != c.reason || p.current != "h" {
-			t.Fatalf("%s: duas seguidas descem para h com %q; camada %s motivo %q", c.name, c.reason, p.current, r)
+			t.Fatalf("%s: %d seguidas descem para h com %q; camada %s motivo %q", c.name, c.needed, c.reason, p.current, r)
 		}
+	}
+}
+
+// Ajuste de C-5903 de 2026-12-12: os traços medidos no loadtest. Um só evento de sobrecarga do GCC derruba a
+// estimativa para 0,85 × a taxa recebida, e ela volta a subir uns 8% por segundo. O aluno com rede boa não desce em h
+// nem depois de subir para f com a estimativa ainda se recuperando.
+func TestDecide_UmEventoDeSobrecargaDoGCCNaoDerrubaOAluno(t *testing.T) {
+	layers := map[string]layerStats{"q": {bitrate: 510_000, fps: 30}, "h": {bitrate: 1_530_000, fps: 30}, "f": {bitrate: 4_080_000, fps: 30}}
+	p := newPolicyRun("h")
+	estimates := []float64{8_000_000, 1_370_000, 1_610_000, 1_860_000, 2_170_000, 2_410_000, 2_810_000, 3_300_000,
+		3_820_000, 4_490_000, 5_190_000, 6_100_000, 7_100_000, 8_000_000, 8_000_000, 8_000_000}
+	for _, est := range estimates {
+		if r := p.step(layerInputs{layers: layers, estimate: est}); r != "" && r != reasonStable {
+			t.Fatalf("estimativa %.0f se recuperando de uma sobrecarga: não desce; camada %s motivo %q", est, p.current, r)
+		}
+	}
+	if p.current != "f" {
+		t.Fatalf("termina em f; camada %s", p.current)
+	}
+}
+
+// A banda baixa conta quando a estimativa cai ou fica parada.
+func TestDecide_BandaBaixaSemSubirDesceDepoisDeTresAvaliacoes(t *testing.T) {
+	p := newPolicyRun("f")
+	for i, est := range []float64{5_000_000, 4_800_000, 4_800_000} {
+		r := p.step(layerInputs{estimate: est})
+		if i < 2 && r != "" {
+			t.Fatalf("avaliação %d: ainda não desce; motivo %q", i+1, r)
+		}
+		if i == 2 && (r != reasonBandwidth || p.current != "h") {
+			t.Fatalf("estimativa caindo e parada abaixo de 1,1 × a taxa: desce na 3ª; camada %s motivo %q", p.current, r)
+		}
+	}
+}
+
+// Banda baixa seguida de outra causa: vale a contagem da causa da avaliação atual.
+func TestDecide_BandaSeguidaDePerdaDesceNaSegunda(t *testing.T) {
+	p := newPolicyRun("f")
+	p.step(layerInputs{estimate: 5_200_000})
+	if r := p.step(layerInputs{estimate: 8_000_000, hasLoss: true, fractionLost: 0.08}); r != reasonLoss || p.current != "h" {
+		t.Fatalf("banda e depois perda descem pela perda; camada %s motivo %q", p.current, r)
 	}
 }
 

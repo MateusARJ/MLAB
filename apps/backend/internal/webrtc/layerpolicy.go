@@ -5,7 +5,8 @@ import "time"
 // Escolha da camada de cada aluno (059/RF-5912, C-5903 com a revisão de 2026-12-11). A SFU avalia cada aluno a cada
 // 2 s, com a banda estimada (GCC), a perda do Receiver Report e o quality-report do aluno, comparados com a taxa e o
 // FPS medidos de cada camada. O aluno desce depois de 2 avaliações seguidas com problema e sobe por tempo sem
-// problema, com recuo quando a subida não se sustenta. A decisão de um aluno usa só os dados dele (RN-5901).
+// problema, com recuo quando a subida não se sustenta. Ajuste de 2026-12-12: a banda baixa só conta com a estimativa
+// sem subir, e a descida por banda exige 3 avaliações. A decisão de um aluno usa só os dados dele (RN-5901).
 
 const (
 	layerEvalInterval = 2 * time.Second
@@ -14,11 +15,14 @@ const (
 	// qualityReportMaxAge é a idade máxima de um quality-report para entrar na decisão.
 	qualityReportMaxAge = 3 * layerEvalInterval
 
-	downEvaluations    = 2
-	bandwidthMargin    = 1.1
-	lossLimit          = 0.05
-	decodeRatio        = 0.7
-	minLayerFPSToJudge = 10
+	downEvaluations = 2
+	// bandwidthDownEvaluations: um só evento de sobrecarga do GCC derruba a estimativa para 0,85 × a taxa recebida,
+	// e ela leva uns 4 s para voltar acima de 1,1 ×; só a banda baixa por mais tempo que isso faz descer.
+	bandwidthDownEvaluations = 3
+	bandwidthMargin          = 1.1
+	lossLimit                = 0.05
+	decodeRatio              = 0.7
+	minLayerFPSToJudge       = 10
 
 	firstUpWait   = 5 * time.Second
 	upWaitNormal  = 10 * time.Second
@@ -64,21 +68,24 @@ type layerPolicyState struct {
 	upWait      time.Duration
 	lastUpAt    time.Time
 	lastDownAt  time.Time
+	// lastEstimate é a banda estimada da avaliação anterior; 0 = nenhuma.
+	lastEstimate float64
 }
 
 func newLayerPolicyState(now time.Time) *layerPolicyState {
 	return &layerPolicyState{stableSince: now, upWait: firstUpWait}
 }
 
-// descentReason devolve o motivo para descer nesta avaliação, ou "" sem problema.
-func descentReason(in layerInputs) string {
+// descentReason devolve o motivo para descer nesta avaliação, ou "" sem problema. Com a estimativa subindo
+// (estimateRising), a banda baixa não conta: o GCC está se recuperando e não vê congestionamento na taxa atual.
+func descentReason(in layerInputs, estimateRising bool) string {
 	cur, ok := in.layers[in.current]
 	if !ok {
 		return ""
 	}
 	moving := cur.fps >= minLayerFPSToJudge
 	switch {
-	case in.estimate > 0 && cur.bitrate > 0 && in.estimate < bandwidthMargin*cur.bitrate:
+	case in.estimate > 0 && cur.bitrate > 0 && in.estimate < bandwidthMargin*cur.bitrate && !estimateRising:
 		return reasonBandwidth
 	case in.hasLoss && in.fractionLost > lossLimit:
 		return reasonLoss
@@ -119,10 +126,16 @@ func decide(st *layerPolicyState, in layerInputs, now time.Time) (string, string
 		st.upWait = upWaitNormal
 	}
 
-	if reason := descentReason(in); reason != "" {
+	rising := in.estimate > 0 && st.lastEstimate > 0 && in.estimate > st.lastEstimate
+	st.lastEstimate = in.estimate
+	if reason := descentReason(in, rising); reason != "" {
 		st.stableSince = now
 		st.downStreak++
-		if st.downStreak < downEvaluations {
+		needed := downEvaluations
+		if reason == reasonBandwidth {
+			needed = bandwidthDownEvaluations
+		}
+		if st.downStreak < needed {
 			return in.current, ""
 		}
 		st.downStreak = 0
