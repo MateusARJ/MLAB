@@ -103,6 +103,10 @@ envia.
   dois evitam que alunos com rede boa desçam por engano (tela parada; estimativa ainda subindo).
 - Pelo mesmo motivo, o FPS enviado do fallback de C-5902 só conta com a captura entregando quadros; impacto só na
   T5909 (`publisherStats.ts`, dentro dos paths dela).
+- Ajuste de 2026-12-12 (medição da T5912): a banda baixa só conta com a estimativa sem subir, e a descida por banda
+  exige 3 avaliações seguidas, porque um único evento de sobrecarga do GCC derrubava alunos com rede boa. Impacto só em `layerpolicy.go` e no teste dela (paths da T5908);
+  RF-5912, RNF-5903 (os limitados descem por perda em 2 avaliações) e o contrato `ops-api.md` não mudam. Sem
+  dependência nova. Resultado continua PASS.
 
 ## 7. Resultado
 

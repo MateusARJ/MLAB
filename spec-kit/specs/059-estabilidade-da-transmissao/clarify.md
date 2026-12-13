@@ -76,6 +76,19 @@ Somente registre perguntas que possam alterar código, comportamento, contrato, 
   - **Recuo:** se o aluno desce nos 10 s seguintes a uma subida, a espera para a próxima subida dobra (até 120 s). A
     espera volta ao valor normal quando o aluno fica 60 s na camada de cima sem descer.
   - A entrada em `h` e a primeira avaliação de subida depois de 5 s continuam.
+- **Ajuste aprovado em 2026-12-12 (na medição da T5912), que muda só a descida por banda:**
+  - Motivo: no loadtest com 40 alunos, um aluno com rede boa desceu de `h` para `q` em 3 de 18 rodadas com
+    simulcast. O traço da estimativa mostrou um só evento de sobrecarga do GCC (atraso na rajada de keyframes quando
+    os outros subiram para `f`): a estimativa caiu para 0,85 × a taxa recebida e, 2 s depois, estava em 1,05 ×,
+    ainda abaixo de 1,1 ×. Com 2 avaliações, um único evento de atraso já derruba o aluno. Em regime, a estimativa
+    ficou em 8 Mbps. Num segundo caso, o aluno subiu para `f` por tempo com a estimativa ainda se recuperando
+    (2,4 Mbps, subindo uns 8% por segundo) e desceu por banda logo depois, embora recebesse `f` sem perda.
+  - A banda baixa só conta como problema quando a estimativa **não subiu** desde a avaliação anterior. Enquanto ela
+    sobe, o GCC não está vendo congestionamento na taxa que o aluno já recebe; congestionamento real aparece como
+    estimativa caindo ou parada, ou como perda (regra própria).
+  - A descida por **banda** passa a exigir **3 avaliações seguidas** (o problema dura ≥ 4 s). Perda, decodificação
+    e congelamento continuam com 2. Se a sequência tiver banda e outra causa, vale a contagem da causa da
+    avaliação atual.
 - Impacto em spec: RF-5912, RF-5914.
 - Impacto em plan/contracts/tasks: T5908, T5911; contrato `ops-api.md`.
 

@@ -177,6 +177,8 @@ Checks:
 - [x] `quality-report`: só de aluno, só sobre si mesmo, 1/s, faixas de C-5910; inválido é descartado (testes no hub).
 - [x] Log de cada troca com o motivo; RN-5901 (um aluno ruim não muda os outros) em teste com 3 alunos.
 - [x] `QualityReportPayload` em `packages/types`.
+- [x] Ajuste de C-5903 de 2026-12-12: banda baixa só conta com a estimativa sem subir, e a descida por banda só
+  depois de 3 avaliações seguidas; um evento isolado de sobrecarga do GCC não derruba o aluno (teste).
 
 ### T5909 — Professor publica 3 camadas
 [x] T5909
