@@ -225,6 +225,16 @@ Nenhum desvio novo no bloco B.
 |---|---|---|
 | MINOR | 2.6.0 | capacidade nova (simulcast, camada por aluno, `quality-report`, camada no painel) e adições compatíveis em contrato (`quality-report`, `layer` e `layer_reason` nas métricas do painel), sem remover campo, rota ou evento; sem simulcast, o vídeo segue como antes (RN-5903) (`docs/versionamento.md` §2) |
 
+## B8a. Correções da revisão do PR 2
+
+| Apontamento | Correção | Evidência |
+|---|---|---|
+| Codex: o `request-keyframe` do aluno (vídeo congelado) pedia keyframe às 3 camadas | o pedido do aluno vai só para a camada que ele recebe (`RequestSubscriberKeyFrame`), com o mesmo limite; o do professor continua valendo para todas (RF-5911) | `TestHub_RequestKeyFrame_AlunoPedeSoASuaCamada`, `TestKeyframes_PLISoNaCamadaDoAluno` |
+| Codex: banda baixa e perda na mesma avaliação contavam como banda (3 avaliações) | a banda passa a ser a última causa; a outra causa desce em 2 avaliações (clarify C-5903) | `TestDecide_BandaEPerdaJuntasDescemPelaPerda` |
+| CodeQL: conversão de `int64` para `int` no `quality-report` | os campos ficam em `int64` do parse até a escolha de camada, sem conversão; as faixas de C-5910 não mudam | `hub_quality_test.go` |
+
+Checks: `go vet ./...` e `go test ./...` verdes.
+
 ## B9. Resultado
 
 - [x] OPEN — o bloco B convergiu no código e nas medições locais; seguem pendentes a validação em aula (RNF-5901 em
