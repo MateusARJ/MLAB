@@ -2,7 +2,7 @@
 
 Feature: `060-atualizacao-automatica-desktop`
 Prerequisites: spec/clarify/plan/checklist/analyze aprovados; ADR 0015 aprovada
-Status: DONE (T6008 aguarda o CI do PR)
+Status: DONE
 
 Regras:
 - `npm --prefix apps/desktop run test` e `npm run lint` verdes antes de marcar `[x]`;
@@ -131,7 +131,7 @@ Checks:
 - [x] Testes da 021 continuam verdes; testes novos para cada estado.
 
 ### T6008 — Metadados de atualização na release
-[ ] T6008
+[x] T6008
 Depends On: T6002
 Allowed Paths: `.github/workflows/build-all.yml`
 Prohibited Paths: `apps/**`, `packages/**`, `scripts/**`, `.github/workflows/*` exceto `build-all.yml`
@@ -141,7 +141,8 @@ Checks:
 - [x] Passo de envio: em tag `https-*` descarta os `latest*.yml`; fora dela falha se o `latest*.yml` da perna não
   existir (plan §9). Simulado localmente nos 4 casos (com/sem yml, tag `https-*`, sem instalador).
 - [x] Passo "Conferir os metadados de atualização" roda também em PR e falha sem `latest*.yml`.
-- [ ] CI do PR verde nas três pernas; o log de build mostra o `latest*.yml` gerado em cada uma.
+- [x] CI do PR verde nas três pernas; o log de build mostra o `latest*.yml` gerado em cada uma (PR #198: passo
+  "Conferir os metadados de atualização" com `latest.yml`, `latest-linux.yml` e `latest-mac.yml`).
 
 ### T6009 — Documentação do fluxo de release
 [x] T6009
