@@ -3,6 +3,7 @@ import type { UpdateState } from '@mlab/types';
 import { Button, colors, radii, typography } from '@mlab/ui';
 import { useAppInfo } from '../hooks/useAppInfo';
 import { useUpdateState } from '../hooks/useUpdateState';
+import { UpdatePrompt } from './UpdatePrompt';
 
 /** Texto do resultado de "Verificar agora" no "Sobre" (060/RF-6010). */
 function manualResultText(state: UpdateState): string | null {
@@ -46,7 +47,17 @@ export const AppInfoFooter: React.FC = () => {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  if (!info) return null;
+  // Popup de versão pronta/disponível (060/C-6010); espera o "Sobre" fechar.
+  const prompt = (
+    <UpdatePrompt
+      state={update.state}
+      blocked={open}
+      onInstall={update.installNow}
+      onDownload={update.openDownload}
+    />
+  );
+
+  if (!info) return prompt;
 
   const state = update.state;
   const updateOn = state !== null && state.mode !== 'off';
@@ -100,6 +111,8 @@ export const AppInfoFooter: React.FC = () => {
           </>
         )}
       </footer>
+
+      {prompt}
 
       {open && (
         <div style={styles.backdrop} onClick={() => setOpen(false)}>

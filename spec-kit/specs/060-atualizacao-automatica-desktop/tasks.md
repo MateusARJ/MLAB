@@ -168,7 +168,7 @@ Checks:
 - [x] Testes do `updateManager.test.ts` atualizados para 2 s / 1 h.
 
 ### T6013 — Popup de atualização
-[ ] T6013
+[x] T6013
 Depends On: T6007
 Allowed Paths: `apps/desktop/src/renderer/components/UpdatePrompt.tsx`,
 `apps/desktop/src/renderer/components/UpdatePrompt.test.tsx`, `apps/desktop/src/renderer/components/AppInfoFooter.tsx`,
@@ -177,14 +177,14 @@ Allowed Paths: `apps/desktop/src/renderer/components/UpdatePrompt.tsx`,
 Prohibited Paths: `apps/desktop/src/main/**`, `apps/desktop/src/renderer/pages/**`,
 `apps/desktop/src/renderer/services/**`, `apps/desktop/package.json`, `packages/**`, `apps/web/**`
 Checks:
-- [ ] Popup em `ready` (auto) com "Reiniciar e atualizar" e "Depois", e em `available` (notify) com "Baixar" e
+- [x] Popup em `ready` (auto) com "Reiniciar e atualizar" e "Depois", e em `available` (notify) com "Baixar" e
   "Depois", com os textos da C-6010 (RF-6015).
-- [ ] Não aparece com `roomActive`, com `mode: 'off'`, nos outros estados nem com o "Sobre" aberto; some se a sala
+- [x] Não aparece com `roomActive`, com `mode: 'off'`, nos outros estados nem com o "Sobre" aberto; some se a sala
   abrir com ele visível.
-- [ ] "Depois" e Esc fecham; a mesma versão não reaparece nesta execução, nem depois de trocar de tela (lembrança no
+- [x] "Depois" e Esc fecham; a mesma versão não reaparece nesta execução, nem depois de trocar de tela (lembrança no
   módulo do hook); versão nova volta a mostrar.
-- [ ] `role="dialog"`, `aria-modal`, título rotulado, foco no botão principal (RNF-6006).
-- [ ] Testes da 021 e da T6007 continuam verdes.
+- [x] `role="dialog"`, `aria-modal`, título rotulado, foco no botão principal (RNF-6006).
+- [x] Testes da 021 e da T6007 continuam verdes.
 
 ### T6010 — Validação E2E local
 [ ] T6010

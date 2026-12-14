@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { UpdateState } from '@mlab/types';
 import { AppInfoFooter } from './AppInfoFooter';
+import { resetUpdatePromptDismissals } from '../hooks/useUpdateState';
 
 const offState: UpdateState = { mode: 'off', status: 'idle', autoCheck: true, roomActive: false };
 
@@ -26,6 +27,7 @@ describe('AppInfoFooter', () => {
   afterEach(() => {
     vi.mocked(window.electronAPI.getAppInfo).mockReset().mockResolvedValue(info);
     vi.mocked(window.electronAPI.getUpdateState).mockReset().mockResolvedValue(offState);
+    resetUpdatePromptDismissals();
   });
 
   it('mostra a versão no rodapé (RF-2101)', async () => {
@@ -89,6 +91,8 @@ describe('AppInfoFooter', () => {
       withUpdate({ status: 'ready', version: '2.7.0' });
       render(<AppInfoFooter />);
       expect(await screen.findByText('Versão 2.7.0 pronta')).toBeInTheDocument();
+      // O popup (C-6010) aparece junto; "Depois" fecha e o rodapé continua oferecendo a ação.
+      fireEvent.click(await screen.findByRole('button', { name: 'Depois' }));
       fireEvent.click(screen.getByRole('button', { name: 'Reiniciar e atualizar' }));
       await waitFor(() => expect(window.electronAPI.installUpdateNow).toHaveBeenCalled());
     });
@@ -97,6 +101,7 @@ describe('AppInfoFooter', () => {
       withUpdate({ mode: 'notify', status: 'available', version: '2.7.0' });
       render(<AppInfoFooter />);
       expect(await screen.findByText('Versão 2.7.0 disponível')).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('button', { name: 'Depois' }));
       fireEvent.click(screen.getByRole('button', { name: 'Baixar' }));
       await waitFor(() => expect(window.electronAPI.openUpdateDownload).toHaveBeenCalled());
     });

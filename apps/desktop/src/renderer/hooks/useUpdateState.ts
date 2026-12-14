@@ -1,6 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { UpdateState } from '@mlab/types';
 
+/**
+ * Versões cujo popup o professor fechou com "Depois" nesta execução do app (060/C-6010). Fica no escopo do módulo:
+ * sobrevive à troca entre as telas de identificação e de dashboard e some quando o app reabre.
+ */
+const dismissedPromptVersions = new Set<string>();
+
+export function dismissUpdatePrompt(version: string): void {
+  dismissedPromptVersions.add(version);
+}
+
+export function isUpdatePromptDismissed(version: string): boolean {
+  return dismissedPromptVersions.has(version);
+}
+
+/** Só para testes: esquece os "Depois" desta execução. */
+export function resetUpdatePromptDismissals(): void {
+  dismissedPromptVersions.clear();
+}
+
 export interface UpdateControls {
   /** Estado da atualização (060); `null` enquanto não chegou ou se o IPC falhou. */
   state: UpdateState | null;
