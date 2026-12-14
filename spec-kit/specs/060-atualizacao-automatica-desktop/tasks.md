@@ -2,7 +2,7 @@
 
 Feature: `060-atualizacao-automatica-desktop`
 Prerequisites: spec/clarify/plan/checklist/analyze aprovados; ADR 0015 aprovada
-Status: IN PROGRESS
+Status: DONE (T6008 aguarda o CI do PR)
 
 Regras:
 - `npm --prefix apps/desktop run test` e `npm run lint` verdes antes de marcar `[x]`;
@@ -229,11 +229,11 @@ Checks:
 - [x] "Reiniciar e atualizar" e "Baixar" continuam funcionando pelo clique e pelo Tab.
 
 ### T6011 — Versão MINOR
-[ ] T6011
+[x] T6011
 Depends On: T6001–T6015
 Allowed Paths: `package.json`, `package-lock.json`, `apps/*/package.json`, `packages/*/package.json` (só via
 `npm run bump -- minor`)
 Prohibited Paths: qualquer outro arquivo
 Checks:
-- [ ] `npm run bump -- minor` e `npm run version:check` verdes; commit `chore(release): versao X.Y.0` como último do
+- [x] `npm run bump -- minor` e `npm run version:check` verdes; commit `chore(release): versao X.Y.0` como último do
   PR.
