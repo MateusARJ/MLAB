@@ -108,8 +108,9 @@ Como o app do professor pode descobrir, baixar e instalar versões novas sozinho
 
 ### 5. Edição HTTPS fora do updater
 
-- O build da edição HTTPS desliga o updater por configuração de build (`build.mlab.autoUpdate: false` no
-  `package.json` da edição), senão leria o `latest.yml` da edição principal no mesmo repositório.
+- O build da edição HTTPS desliga o updater por configuração de build (`mlab.autoUpdate: false` no topo do
+  `package.json` da edição), senão leria o `latest.yml` da edição principal no mesmo repositório. A chave fica fora de
+  `build` porque o schema do `electron-builder` 24 recusa propriedades desconhecidas ali (C-6007 da spec 060).
 - O workflow não envia `latest*.yml` em tags `https-*`. A edição herda essa regra porque é atualizada por rebase sobre a
   `main`.
 
