@@ -36,7 +36,7 @@ func roomWithPLICounter(t *testing.T) (*Room, *pliCounter) {
 
 	counter := &pliCounter{}
 	room.mu.Lock()
-	room.publisherVideoSSRC = 1234
+	room.layers[""] = &publisherLayer{ssrc: 1234}
 	room.pliWriter = counter.write
 	room.mu.Unlock()
 	return room, counter

@@ -155,6 +155,24 @@ test('A22 queda só do WebSocket do aluno não recria a mídia (059/RF-5906)', a
   await expectVideoPlaying(page);
 });
 
+test('A23 aluno entra em h, sobe para f e o vídeo segue sem travar na troca (059/RF-5911, RF-5912)', async ({ page, prof }) => {
+  await joinAsStudent(page, prof.slug, 'Aluno Camadas', MATRICULA);
+  await expectVideoPlaying(page);
+  const video = page.locator('video').first();
+  const width = () => video.evaluate((v: HTMLVideoElement) => v.videoWidth);
+  // O publisher do E2E envia 320, 640 e 960 px de largura (q, h, f); o aluno entra em h.
+  expect(await width()).toBe(640);
+
+  // Com a rede boa, a SFU sobe o aluno para f depois de alguns segundos.
+  await expect.poll(width, { timeout: 30_000 }).toBe(960);
+
+  // Depois da troca, o vídeo continua avançando e decodificando quadros novos.
+  await expectVideoPlaying(page);
+  const decoded = () => video.evaluate((v: HTMLVideoElement) => v.getVideoPlaybackQuality().totalVideoFrames);
+  const before = await decoded();
+  await expect.poll(decoded, { timeout: 10_000 }).toBeGreaterThan(before + 30);
+});
+
 test('A3 professor encerra a sala e o aluno volta para a entrada com aviso', async ({ page, prof }, testInfo) => {
   // Registra os frames do WebSocket do aluno como evidência (tipo da mensagem e fechamento).
   const frames: string[] = [];

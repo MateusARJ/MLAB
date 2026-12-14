@@ -163,6 +163,68 @@ describe('useWebRTCSubscriber Hook', () => {
     expect(sentTypes).not.toContain('request-keyframe');
   });
 
+  describe('quality-report (059/T5910, RF-5913)', () => {
+    const videoStats = new Map<string, Record<string, unknown>>([
+      ['v', { type: 'inbound-rtp', kind: 'video', framesPerSecond: 59, framesReceived: 600, framesDecoded: 598, framesDropped: 1, freezeCount: 0, packetsLost: 2, packetsReceived: 4000, frameWidth: 1280, frameHeight: 720 }],
+    ]);
+    const sentQualityReports = (ws: any) =>
+      ws.send.mock.calls.map((c: any[]) => JSON.parse(c[0])).filter((m: any) => m.type === 'quality-report');
+
+    it('envia a cada 2 s, só com a mídia connected, pela sinalização atual, e para ao sair', async () => {
+      vi.useFakeTimers();
+      try {
+        const { unmount } = await renderSubscriber();
+        const ws1 = mockWsInstance;
+        await act(async () => {
+          ws1.onopen();
+        });
+        const pc = mockPcInstances[mockPcInstances.length - 1];
+        pc.getStats = vi.fn().mockResolvedValue(videoStats);
+
+        // Antes de connected, nada.
+        pc.connectionState = 'connecting';
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2_000);
+        });
+        expect(sentQualityReports(ws1)).toHaveLength(0);
+
+        pc.connectionState = 'connected';
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2_000);
+        });
+        expect(sentQualityReports(ws1)).toEqual([
+          {
+            type: 'quality-report',
+            payload: { fps: 59, frames_received: 600, frames_decoded: 598, frames_dropped: 1, freeze_count: 0, packets_lost: 2, packets_received: 4000, width: 1280, height: 720 },
+          },
+        ]);
+
+        // A sinalização cai e volta: a mídia continua e o relatório sai pelo WebSocket novo.
+        await act(async () => {
+          ws1.readyState = 3;
+          ws1.onclose({ code: 1006, reason: '' });
+          await vi.advanceTimersByTimeAsync(1_000);
+        });
+        const ws2 = mockWsInstance;
+        expect(ws2).not.toBe(ws1);
+        await act(async () => {
+          ws2.onopen();
+          await vi.advanceTimersByTimeAsync(2_000);
+        });
+        expect(sentQualityReports(ws2).length).toBeGreaterThanOrEqual(1);
+
+        unmount();
+        const before = pc.getStats.mock.calls.length;
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(10_000);
+        });
+        expect(pc.getStats.mock.calls.length).toBe(before);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   describe('mídia que resiste à queda da sinalização (059/T5904)', () => {
     beforeEach(() => {
       class FakeInit {

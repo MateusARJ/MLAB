@@ -50,6 +50,10 @@ func TestRoom_SubscriberStatsECloseSubscriber(t *testing.T) {
 		t.Fatalf("métricas = %+v", st)
 	}
 
+	if st.Layer != "" || st.LayerReason != "" {
+		t.Fatalf("sem vídeo entregue, camada vazia: %+v", st)
+	}
+
 	room.closeSubscriber("aluno-01")
 	if _, ok := room.subscriberStats(time.Now())["aluno-01"]; ok {
 		t.Fatal("aluno fechado não deveria ter métricas")
@@ -61,6 +65,37 @@ func TestRoom_SubscriberStatsECloseSubscriber(t *testing.T) {
 		t.Fatal("CloseSubscriber deveria remover a PeerConnection")
 	}
 	room.closeSubscriber("inexistente") // sem efeito
+}
+
+// 059/RF-5914: a camada entregue e o motivo da última troca vão para o painel; sem simulcast, a camada é f.
+func TestRoom_SubscriberStatsMostraACamada(t *testing.T) {
+	room, _ := roomWithLayers(t, "q", "h", "f")
+	if _, err := room.createSubscriberOffer("aluno-1", "prof"); err != nil {
+		t.Fatal(err)
+	}
+	room.mu.Lock()
+	h := room.layers["h"]
+	room.layerReason["aluno-1"] = reasonLoss
+	video := room.videos["aluno-1"]
+	room.mu.Unlock()
+	video.writeFrom(h, layerPacket(1, 1, "h"), true, time.Now())
+
+	st := room.subscriberStats(time.Now())["aluno-1"]
+	if st.Layer != "h" || st.LayerReason != reasonLoss {
+		t.Fatalf("camada = %q (%q), want h (loss)", st.Layer, st.LayerReason)
+	}
+
+	single, _ := roomWithLayers(t, "")
+	if _, err := single.createSubscriberOffer("aluno-2", "prof"); err != nil {
+		t.Fatal(err)
+	}
+	single.mu.RLock()
+	only, v2 := single.layers[""], single.videos["aluno-2"]
+	single.mu.RUnlock()
+	v2.writeFrom(only, layerPacket(1, 1, "x"), true, time.Now())
+	if got := single.subscriberStats(time.Now())["aluno-2"].Layer; got != "f" {
+		t.Fatalf("sem simulcast a camada aparece como f, veio %q", got)
+	}
 }
 
 func TestSFUService_SubscriberStatsSalaInexistente(t *testing.T) {

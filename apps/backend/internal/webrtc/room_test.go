@@ -34,7 +34,7 @@ func addLocalTrack(t *testing.T, room *Room, kind webrtc.RTPCodecType) bool {
 		codec = testAudioCodec
 	}
 	track, notify, err := room.ensureLocalTrack(kind, codec)
-	if err != nil || track == nil {
+	if err != nil || (kind == webrtc.RTPCodecTypeAudio && track == nil) {
 		t.Fatalf("Erro ao criar track local %s: %v", kind.String(), err)
 	}
 	return notify

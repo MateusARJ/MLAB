@@ -8,7 +8,18 @@ import (
 
 	"github.com/MateusARJ/MLAB/apps/backend/internal/room"
 	"github.com/pion/interceptor"
+	"github.com/pion/interceptor/pkg/cc"
+	"github.com/pion/interceptor/pkg/gcc"
 	"github.com/pion/webrtc/v3"
+)
+
+// Limites do estimador de banda (GCC) de cada aluno (059/T5906, plan §3.5). Começa no máximo: o GCC só cai com
+// congestionamento de verdade, e uma subida lenta a partir de um valor baixo faria o aluno recém-chegado a f descer
+// por banda (revisão de C-5903).
+const (
+	gccInitialBitrate = 8_000_000
+	gccMinBitrate     = 150_000
+	gccMaxBitrate     = 8_000_000
 )
 
 // Config contém as opções de inicialização do SFU.
@@ -20,10 +31,13 @@ type Config struct {
 
 // SFUService gerencia as salas e conexões WebRTC via Pion SFU.
 type SFUService struct {
-	api          *webrtc.API
-	rooms        map[string]*Room
-	mu           sync.RWMutex
-	onTrackReady func(roomID string)
+	// api cria a PeerConnection do professor, que aceita simulcast (059/RF-5911).
+	api *webrtc.API
+	// subscriberAPI cria as PeerConnections dos alunos, cada uma com o seu estimador de banda (059/RF-5912).
+	subscriberAPI *subscriberAPI
+	rooms         map[string]*Room
+	mu            sync.RWMutex
+	onTrackReady  func(roomID string)
 	// onVideoMissing é chamado quando a mídia do professor conecta e o vídeo não chega no prazo (059/RF-5905).
 	onVideoMissing func(roomID string)
 }
@@ -82,6 +96,10 @@ func NewSFUService(cfg Config) (*SFUService, error) {
 	if err := mediaEngine.RegisterDefaultCodecs(); err != nil {
 		return nil, fmt.Errorf("falha ao registrar codecs padrao: %w", err)
 	}
+	// Extensões mid/rid que identificam as camadas do simulcast do professor (059/RF-5911).
+	if err := webrtc.ConfigureSimulcastExtensionHeaders(mediaEngine); err != nil {
+		return nil, fmt.Errorf("falha ao registrar extensoes de simulcast: %w", err)
+	}
 
 	interceptorRegistry := &interceptor.Registry{}
 	if err := webrtc.RegisterDefaultInterceptors(mediaEngine, interceptorRegistry); err != nil {
@@ -94,10 +112,88 @@ func NewSFUService(cfg Config) (*SFUService, error) {
 		webrtc.WithInterceptorRegistry(interceptorRegistry),
 	)
 
+	subAPI, err := newSubscriberAPI(settingEngine)
+	if err != nil {
+		return nil, err
+	}
+
 	return &SFUService{
-		api:   api,
-		rooms: make(map[string]*Room),
+		api:           api,
+		subscriberAPI: subAPI,
+		rooms:         make(map[string]*Room),
 	}, nil
+}
+
+// subscriberAPI cria as PeerConnections dos alunos. Cada uma ganha um estimador de banda GCC, sem fila de envio
+// (NoOpPacer), alimentado pelo TWCC do navegador do aluno (059/T5906). O interceptor entrega o estimador durante o
+// NewPeerConnection, sem dizer de qual conexão ele é; por isso a criação é serializada e o estimador é lido logo depois.
+type subscriberAPI struct {
+	mu         sync.Mutex
+	api        *webrtc.API
+	estimators chan cc.BandwidthEstimator
+}
+
+func newSubscriberAPI(settingEngine webrtc.SettingEngine) (*subscriberAPI, error) {
+	mediaEngine := &webrtc.MediaEngine{}
+	if err := mediaEngine.RegisterDefaultCodecs(); err != nil {
+		return nil, fmt.Errorf("falha ao registrar codecs padrao dos alunos: %w", err)
+	}
+
+	s := &subscriberAPI{estimators: make(chan cc.BandwidthEstimator, 1)}
+	congestion, err := cc.NewInterceptor(func() (cc.BandwidthEstimator, error) {
+		return gcc.NewSendSideBWE(
+			gcc.SendSideBWEInitialBitrate(gccInitialBitrate),
+			gcc.SendSideBWEMinBitrate(gccMinBitrate),
+			gcc.SendSideBWEMaxBitrate(gccMaxBitrate),
+			gcc.SendSideBWEPacer(gcc.NewNoOpPacer()),
+		)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("falha ao criar o estimador de banda: %w", err)
+	}
+	congestion.OnNewPeerConnection(func(_ string, estimator cc.BandwidthEstimator) {
+		select {
+		case s.estimators <- estimator:
+		default:
+		}
+	})
+
+	// A ordem importa: o estimador fica mais perto da rede e vê o número TWCC que o interceptor seguinte grava.
+	registry := &interceptor.Registry{}
+	registry.Add(congestion)
+	if err := webrtc.ConfigureTWCCHeaderExtensionSender(mediaEngine, registry); err != nil {
+		return nil, fmt.Errorf("falha ao configurar o TWCC dos alunos: %w", err)
+	}
+	if err := webrtc.RegisterDefaultInterceptors(mediaEngine, registry); err != nil {
+		return nil, fmt.Errorf("falha ao registrar interceptors padrao dos alunos: %w", err)
+	}
+
+	s.api = webrtc.NewAPI(
+		webrtc.WithSettingEngine(settingEngine),
+		webrtc.WithMediaEngine(mediaEngine),
+		webrtc.WithInterceptorRegistry(registry),
+	)
+	return s, nil
+}
+
+// newPeerConnection cria a PeerConnection de um aluno e devolve o estimador de banda dela.
+func (s *subscriberAPI) newPeerConnection() (*webrtc.PeerConnection, cc.BandwidthEstimator, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	select {
+	case <-s.estimators: // sobra de uma criação que falhou depois de montar os interceptors
+	default:
+	}
+	pc, err := s.api.NewPeerConnection(webrtc.Configuration{})
+	if err != nil {
+		return nil, nil, err
+	}
+	select {
+	case estimator := <-s.estimators:
+		return pc, estimator, nil
+	default:
+		return pc, nil, nil
+	}
 }
 
 func (s *SFUService) getOrCreateRoom(roomID string) *Room {
@@ -108,6 +204,7 @@ func (s *SFUService) getOrCreateRoom(roomID string) *Room {
 	if !exists {
 		room = newRoom(roomID, s.api, s.onTrackReady)
 		room.onVideoMissing = s.onVideoMissing
+		room.newSubscriberPC = s.subscriberAPI.newPeerConnection
 		s.rooms[roomID] = room
 	}
 	return room
@@ -199,6 +296,17 @@ func (s *SFUService) SubscriberReturned(roomID, subscriberID string) {
 	if room, exists := s.getRoom(roomID); exists {
 		room.subscriberReturned(subscriberID)
 	}
+}
+
+// RequestSubscriberKeyFrame pede keyframe só à camada que o aluno recebe (059/RF-5911): o vídeo congelado de um aluno
+// não força keyframe nas outras camadas.
+func (s *SFUService) RequestSubscriberKeyFrame(roomID, subscriberID string) error {
+	room, exists := s.getRoom(roomID)
+	if !exists {
+		return fmt.Errorf("sala nao encontrada: %s", roomID)
+	}
+	room.requestSubscriberKeyFrame(subscriberID)
+	return nil
 }
 
 // RequestKeyFrame envia uma solicitação de Keyframe (RTCP PLI) para o publisher da sala.

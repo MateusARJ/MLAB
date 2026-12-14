@@ -2,7 +2,7 @@
  * Fixtures do E2E (004/T405): professor simulado.
  * - sessão e sala pela API real (com a chave de host do E2E);
  * - publisher WebRTC numa página separada (canvas.captureStream), sinalizando pelo WebSocket do professor
- *   exatamente como o app desktop: publish-request → offer → answer.
+ *   exatamente como o app desktop: publish-request → offer → answer, com o vídeo em 3 camadas (059/RF-5910).
  * Nada aqui toca apps/web/src.
  */
 import { test as base, expect, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
@@ -47,15 +47,16 @@ async function createProfessor(request: APIRequestContext, context: BrowserConte
       const w = window as any;
       w.__msgs = [] as any[];
       const canvas = document.createElement('canvas');
-      canvas.width = 640;
-      canvas.height = 360;
+      // 960×540: o Chrome envia as 3 camadas a partir dessa resolução (320×180, 640×360 e 960×540).
+      canvas.width = 960;
+      canvas.height = 540;
       document.body.appendChild(canvas);
       const ctx = canvas.getContext('2d')!;
       let n = 0;
       w.__draw = setInterval(() => {
         n++;
         ctx.fillStyle = `hsl(${(n * 7) % 360}, 80%, 50%)`;
-        ctx.fillRect(0, 0, 640, 360);
+        ctx.fillRect(0, 0, 960, 540);
         ctx.fillStyle = '#fff';
         ctx.font = '48px sans-serif';
         ctx.fillText(`MLab E2E ${n}`, 24, 80);
@@ -83,11 +84,27 @@ async function createProfessor(request: APIRequestContext, context: BrowserConte
 
       const pc = new RTCPeerConnection();
       w.__pc = pc;
-      stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+      // Como o app desktop (059/C-5901): a estimativa de banda já começa na taxa da camada f, e as 3 camadas ligam logo.
+      const startHigh = (sdp: string) =>
+        sdp.replace(/a=rtpmap:(\d+) VP8\/90000\r\n/g, (line, pt) => `${line}a=fmtp:${pt} x-google-start-bitrate=2600\r\n`);
+      // Simulcast como o app desktop (059/RF-5910): camadas da menor para a maior.
+      stream.getTracks().forEach((t) => {
+        if (t.kind !== 'video') return pc.addTrack(t, stream);
+        pc.addTransceiver(t, {
+          direction: 'sendonly',
+          streams: [stream],
+          sendEncodings: [
+            { rid: 'q', scaleResolutionDownBy: 3, maxBitrate: 300_000 },
+            { rid: 'h', scaleResolutionDownBy: 1.5, maxBitrate: 800_000 },
+            { rid: 'f', scaleResolutionDownBy: 1, maxBitrate: 1_500_000 },
+          ],
+        });
+      });
       const approved = waitMsg('publish-approved');
       ws.send(JSON.stringify({ type: 'publish-request' }));
       await approved;
-      await pc.setLocalDescription(await pc.createOffer());
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription({ type: 'offer', sdp: startHigh(offer.sdp!) });
       await new Promise<void>((resolve) => {
         if (pc.iceGatheringState === 'complete') return resolve();
         pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && resolve());
@@ -95,7 +112,7 @@ async function createProfessor(request: APIRequestContext, context: BrowserConte
       const answer = waitMsg('answer');
       ws.send(JSON.stringify({ type: 'offer', payload: { sdp: pc.localDescription!.sdp } }));
       const ans = await answer;
-      await pc.setRemoteDescription({ type: 'answer', sdp: ans.payload.sdp });
+      await pc.setRemoteDescription({ type: 'answer', sdp: startHigh(ans.payload.sdp) });
     },
     { wsUrl: `${WS_URL}/ws/rooms/${roomId}/signal?token=${token}` },
   );

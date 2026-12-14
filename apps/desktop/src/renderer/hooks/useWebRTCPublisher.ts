@@ -2,7 +2,10 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { clearHandToastOnLower, clearHandToastOnParticipants, type HandToast } from './handToast';
 import {
   collectSenderStats,
+  collectSourceFps,
+  CPU_FALLBACK_SAMPLES,
   formatSenderStats,
+  nextCpuStrikes,
   SENDER_STATS_INTERVAL_MS,
   type SenderStatsHistory,
 } from './publisherStats';
@@ -23,20 +26,126 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+export type SimulcastRid = 'q' | 'h' | 'f';
+
+export interface SimulcastLayer {
+  rid: SimulcastRid;
+  scaleResolutionDownBy: number;
+  maxBitrate: number;
+  maxFramerate: number;
+}
+
+/**
+ * Camadas do vídeo do professor (059/C-5901), da menor para a maior, como o Chrome espera. A camada f é a publicação
+ * de antes do simulcast: resolução de captura, FPS escolhido e 6 Mbps (60 FPS) ou 4 Mbps (30 FPS).
+ */
+export function simulcastLayers(fps: 30 | 60): SimulcastLayer[] {
+  return fps === 60
+    ? [
+        { rid: 'q', scaleResolutionDownBy: 3, maxBitrate: 600_000, maxFramerate: 30 },
+        { rid: 'h', scaleResolutionDownBy: 1.5, maxBitrate: 2_500_000, maxFramerate: 60 },
+        { rid: 'f', scaleResolutionDownBy: 1, maxBitrate: 6_000_000, maxFramerate: 60 },
+      ]
+    : [
+        { rid: 'q', scaleResolutionDownBy: 3, maxBitrate: 500_000, maxFramerate: 30 },
+        { rid: 'h', scaleResolutionDownBy: 1.5, maxBitrate: 1_500_000, maxFramerate: 30 },
+        { rid: 'f', scaleResolutionDownBy: 1, maxBitrate: 4_000_000, maxFramerate: 30 },
+      ];
+}
+
+/**
+ * Ajusta os parâmetros de envio de vídeo ao FPS escolhido. Em simulcast, cada camada recebe o perfil dela e mantém o
+ * `active` atual (a camada h desligada pelo fallback de CPU continua desligada); numa camada só, vale a publicação de
+ * antes do simulcast (RN-5903).
+ */
+export function buildVideoSenderParameters(
+  params: RTCRtpSendParameters,
+  fps: 30 | 60,
+  simulcast: boolean
+): RTCRtpSendParameters {
+  if (!params.encodings || params.encodings.length === 0) {
+    params.encodings = [{}];
+  }
+  const highPriority = (encoding: RTCRtpEncodingParameters) => {
+    // @ts-ignore
+    encoding.networkPriority = 'high';
+    // @ts-ignore
+    encoding.priority = 'high';
+  };
+  if (simulcast) {
+    const layers = simulcastLayers(fps);
+    params.encodings.forEach((encoding) => {
+      const layer = layers.find((l) => l.rid === encoding.rid);
+      if (!layer) return;
+      encoding.maxBitrate = layer.maxBitrate;
+      encoding.maxFramerate = layer.maxFramerate;
+      encoding.scaleResolutionDownBy = layer.scaleResolutionDownBy;
+      highPriority(encoding);
+    });
+  } else {
+    const encoding = params.encodings[0];
+    encoding.maxBitrate = fps === 60 ? 6_000_000 : 4_000_000;
+    encoding.maxFramerate = fps;
+    encoding.scaleResolutionDownBy = 1.0;
+    highPriority(encoding);
+  }
+  // @ts-ignore
+  params.degradationPreference = 'maintain-resolution';
+  return params;
+}
+
+/**
+ * Adiciona o vídeo do professor em 3 camadas (059/RF-5910). Se o navegador recusar as camadas ou ficar com menos de
+ * 3, a publicação segue numa camada só, como antes. Devolve se o vídeo ficou em simulcast.
+ */
+export function addPublisherVideo(
+  pc: RTCPeerConnection,
+  track: MediaStreamTrack,
+  stream: MediaStream,
+  fps: 30 | 60
+): boolean {
+  if (typeof pc.addTransceiver === 'function') {
+    try {
+      const transceiver = pc.addTransceiver(track, {
+        direction: 'sendonly',
+        streams: [stream],
+        sendEncodings: simulcastLayers(fps).map((layer) => ({ ...layer })),
+      });
+      const count = transceiver.sender.getParameters().encodings?.length ?? 0;
+      if (count >= 3) {
+        console.info('[WebRTC Publisher] vídeo em 3 camadas (q, h, f)');
+        return true;
+      }
+      console.info(`[WebRTC Publisher] o navegador aceitou ${count} camada(s); publicando em uma camada`);
+      return false;
+    } catch (e) {
+      console.warn('[WebRTC Publisher] simulcast recusado pelo navegador; publicando em uma camada:', e);
+    }
+  }
+  pc.addTrack(track, stream);
+  return false;
+}
+
 /**
  * Injeta diretivas no SDP para cravar a taxa de transmissão em alta qualidade (1080p @ 4 Mbps para 30fps ou 6 Mbps para 60fps)
- * Força o motor Chromium WebRTC a iniciar imediatamente no bitrate pretendido via x-google-start-bitrate e max-fr
+ * Força o motor Chromium WebRTC a iniciar imediatamente no bitrate pretendido via x-google-start-bitrate e max-fr.
+ * Em simulcast (059/C-5901), os limites de cada camada ficam nas encodings: o SDP leva só a taxa inicial da camada f,
+ * sem mínimo, máximo nem max-fr, e as linhas b=AS/b=TIAS somam as camadas.
  */
 export function enforceHighBitrateSDP(
   sdp: string,
   bitrateKbps: number = 4000,
-  maxFramerate: number = 30
+  maxFramerate: number = 30,
+  simulcast: boolean = false
 ): string {
   // Headroom controlado para burst sem sobrecarregar buffers intermediários de rede/Wi-Fi
   const burstBitrateKbps = maxFramerate === 60 ? 7500 : 5500;
   const minBitrateKbps = maxFramerate === 60 ? 4500 : 3200;
+  const totalKbps = simulcast
+    ? simulcastLayers(maxFramerate === 60 ? 60 : 30).reduce((sum, layer) => sum + layer.maxBitrate / 1000, 0)
+    : bitrateKbps;
   let result = sdp.replace(/m=video ([^\r\n]+)\r\n/g, (match) => {
-    return `${match}b=AS:${bitrateKbps}\r\nb=TIAS:${bitrateKbps * 1000}\r\n`;
+    return `${match}b=AS:${totalKbps}\r\nb=TIAS:${totalKbps * 1000}\r\n`;
   });
 
   const rtpmapRegex = /a=rtpmap:(\d+) (VP8|H264|VP9)\/90000/g;
@@ -45,7 +154,9 @@ export function enforceHighBitrateSDP(
     const pt = match[1];
     const codec = match[2];
     const fmtpRegex = new RegExp(`a=fmtp:${escapeRegExp(pt)} (.*)\r\n`);
-    const params = `x-google-min-bitrate=${minBitrateKbps};x-google-start-bitrate=${bitrateKbps};x-google-max-bitrate=${burstBitrateKbps};max-fr=${maxFramerate}`;
+    const params = simulcast
+      ? `x-google-start-bitrate=${bitrateKbps}`
+      : `x-google-min-bitrate=${minBitrateKbps};x-google-start-bitrate=${bitrateKbps};x-google-max-bitrate=${burstBitrateKbps};max-fr=${maxFramerate}`;
     if (fmtpRegex.test(result)) {
       result = result.replace(fmtpRegex, `a=fmtp:${pt} $1;${params}\r\n`);
     } else {
@@ -107,6 +218,9 @@ export function useWebRTCPublisher({
   const senderStatsTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Versão mais recente de startPublishing, para a renegociação pedida pelo servidor (059/RF-5905).
   const startPublishingRef = useRef<((directStream?: MediaStream) => Promise<void>) | null>(null);
+  // Vídeo em 3 camadas nesta publicação, e camada h desligada pelo fallback de CPU (059/RF-5910, C-5902).
+  const simulcastRef = useRef<boolean>(false);
+  const middleLayerOffRef = useRef<boolean>(false);
   const streamRef = useRef<MediaStream | null>(stream);
   streamRef.current = stream;
 
@@ -123,20 +237,44 @@ export function useWebRTCPublisher({
     }
   }, []);
 
+  // Fallback de CPU (059/C-5902): desliga a camada h, sem renegociar, até a próxima publicação.
+  const disableMiddleLayer = useCallback(async (pc: RTCPeerConnection) => {
+    const videoSender = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
+    if (!videoSender) return;
+    const params = videoSender.getParameters();
+    const middle = params.encodings?.find((encoding) => encoding.rid === 'h');
+    if (!middle) return;
+    middle.active = false;
+    try {
+      await videoSender.setParameters(params);
+      console.info('[WebRTC Publisher] CPU no limite: camada h desligada até a próxima publicação');
+    } catch (e) {
+      console.warn('[WebRTC Publisher] Erro ao desligar a camada h:', e);
+    }
+  }, []);
+
   const startSenderStats = useCallback(
     (pc: RTCPeerConnection) => {
       stopSenderStats();
       const history: SenderStatsHistory = new Map();
+      let cpuStrikes = 0;
       senderStatsTimerRef.current = setInterval(() => {
         if (pcRef.current !== pc || typeof pc.getStats !== 'function') return;
         pc.getStats()
           .then((report) => {
-            collectSenderStats(report as any, history).forEach((stats) => console.info(formatSenderStats(stats)));
+            const stats = collectSenderStats(report as any, history);
+            stats.forEach((sample) => console.info(formatSenderStats(sample)));
+            if (!simulcastRef.current || middleLayerOffRef.current) return;
+            cpuStrikes = nextCpuStrikes(cpuStrikes, stats, targetFpsRef.current, collectSourceFps(report as any));
+            if (cpuStrikes >= CPU_FALLBACK_SAMPLES) {
+              middleLayerOffRef.current = true;
+              void disableMiddleLayer(pc);
+            }
           })
           .catch(() => {});
       }, SENDER_STATS_INTERVAL_MS);
     },
-    [stopSenderStats]
+    [stopSenderStats, disableMiddleLayer]
   );
 
   const stopPublishing = useCallback(() => {
@@ -201,35 +339,30 @@ export function useWebRTCPublisher({
         if (!pcRef.current) return;
         const videoSender = pcRef.current.getSenders().find((s) => s.track && s.track.kind === 'video');
         if (videoSender) {
-          const params = videoSender.getParameters();
-          if (!params.encodings || params.encodings.length === 0) {
-            params.encodings = [{}];
-          }
-          const fps = overrideFps || targetFpsRef.current || 30;
-          const bitrate = fps === 60 ? 6000000 : 4000000;
-          params.encodings[0].maxBitrate = bitrate;
-          params.encodings[0].maxFramerate = fps;
-          params.encodings[0].scaleResolutionDownBy = 1.0;
-          // @ts-ignore
-          params.encodings[0].networkPriority = 'high';
-          // @ts-ignore
-          params.encodings[0].priority = 'high';
-          // @ts-ignore
-          params.degradationPreference = 'maintain-resolution';
+          const fps = (overrideFps || targetFpsRef.current) === 60 ? 60 : 30;
+          const params = buildVideoSenderParameters(videoSender.getParameters(), fps, simulcastRef.current);
           try {
             await videoSender.setParameters(params);
-            console.log(`[WebRTC Publisher] 1080p@${fps}fps ${bitrate / 1000000}Mbps balanced aplicado ao videoSender.`);
+            console.log(
+              simulcastRef.current
+                ? `[WebRTC Publisher] 3 camadas para ${fps}fps aplicadas ao videoSender.`
+                : `[WebRTC Publisher] 1080p@${fps}fps ${(fps === 60 ? 6 : 4)}Mbps balanced aplicado ao videoSender.`
+            );
           } catch (e) {
             console.warn('[WebRTC Publisher] Erro ao aplicar parâmetros no RTCRtpSender:', e);
           }
         }
       };
 
-      // Adiciona tracks de vídeo e áudio do stream ativo
+      // Adiciona tracks de vídeo (em 3 camadas, quando o navegador aceita) e áudio do stream ativo
+      simulcastRef.current = false;
+      middleLayerOffRef.current = false;
       activeStream.getTracks().forEach((track) => {
         if (track.kind === 'video') {
           // @ts-ignore
           track.contentHint = 'motion';
+          simulcastRef.current = addPublisherVideo(pc, track, activeStream, targetFpsRef.current === 60 ? 60 : 30);
+          return;
         }
         pc.addTrack(track, activeStream);
       });
@@ -287,7 +420,7 @@ export function useWebRTCPublisher({
             // Cria a oferta SDP após aprovação do hub com diretivas estritas de alta taxa
             const offer = await pc.createOffer();
             const sdp = offer.sdp
-              ? enforceHighBitrateSDP(offer.sdp, currentBitrateKbps, currentFramerate)
+              ? enforceHighBitrateSDP(offer.sdp, currentBitrateKbps, currentFramerate, simulcastRef.current)
               : offer.sdp;
             const modifiedOffer = new RTCSessionDescription({
               type: 'offer',
@@ -309,7 +442,8 @@ export function useWebRTCPublisher({
               const answerSdp = enforceHighBitrateSDP(
                 msg.payload.sdp,
                 currentBitrateKbps,
-                currentFramerate
+                currentFramerate,
+                simulcastRef.current
               );
               await pc.setRemoteDescription({
                 type: 'answer',
@@ -456,24 +590,13 @@ export function useWebRTCPublisher({
             oldTrack.stop();
           }
 
-          const params = videoSender.getParameters();
-          if (!params.encodings || params.encodings.length === 0) {
-            params.encodings = [{}];
-          }
-          const fps = targetFpsRef.current || 30;
-          const bitrate = fps === 60 ? 6000000 : 4000000;
-          params.encodings[0].maxBitrate = bitrate;
-          params.encodings[0].maxFramerate = fps;
-          params.encodings[0].scaleResolutionDownBy = 1.0;
-          // @ts-ignore
-          params.encodings[0].networkPriority = 'high';
-          // @ts-ignore
-          params.encodings[0].priority = 'high';
-          // @ts-ignore
-          params.degradationPreference = 'maintain-resolution';
+          const fps = targetFpsRef.current === 60 ? 60 : 30;
+          const params = buildVideoSenderParameters(videoSender.getParameters(), fps, simulcastRef.current);
           await videoSender.setParameters(params).catch(() => {});
           videoReplaced = true;
-          console.log(`[WebRTC Publisher] Track de vídeo substituído com sucesso via changeStream (1080p@${fps}fps ${bitrate / 1000000}Mbps balanced).`);
+          console.log(
+            `[WebRTC Publisher] Track de vídeo substituído com sucesso via changeStream (${simulcastRef.current ? '3 camadas' : '1080p'}@${fps}fps).`
+          );
 
           // Solicita Keyframe imediato ao SFU para propagação instantânea aos alunos sem F5
           const requestKeyFrame = () => {
@@ -524,21 +647,8 @@ export function useWebRTCPublisher({
       videoSender
         .replaceTrack(newVideoTrack)
         .then(async () => {
-          const params = videoSender.getParameters();
-          if (!params.encodings || params.encodings.length === 0) {
-            params.encodings = [{}];
-          }
-          const fps = targetFpsRef.current || 30;
-          const bitrate = fps === 60 ? 6000000 : 4000000;
-          params.encodings[0].maxBitrate = bitrate;
-          params.encodings[0].maxFramerate = fps;
-          params.encodings[0].scaleResolutionDownBy = 1.0;
-          // @ts-ignore
-          params.encodings[0].networkPriority = 'high';
-          // @ts-ignore
-          params.encodings[0].priority = 'high';
-          // @ts-ignore
-          params.degradationPreference = 'maintain-resolution';
+          const fps = targetFpsRef.current === 60 ? 60 : 30;
+          const params = buildVideoSenderParameters(videoSender.getParameters(), fps, simulcastRef.current);
           await videoSender.setParameters(params).catch(() => {});
         })
         .catch((err) => {
@@ -560,21 +670,7 @@ export function useWebRTCPublisher({
     if (!pcRef.current) return;
     const videoSender = pcRef.current.getSenders().find((s) => s.track && s.track.kind === 'video');
     if (videoSender) {
-      const params = videoSender.getParameters();
-      if (!params.encodings || params.encodings.length === 0) {
-        params.encodings = [{}];
-      }
-      const fps = targetFps;
-      const bitrate = fps === 60 ? 6000000 : 4000000;
-      params.encodings[0].maxBitrate = bitrate;
-      params.encodings[0].maxFramerate = fps;
-      params.encodings[0].scaleResolutionDownBy = 1.0;
-      // @ts-ignore
-      params.encodings[0].networkPriority = 'high';
-      // @ts-ignore
-      params.encodings[0].priority = 'high';
-      // @ts-ignore
-      params.degradationPreference = 'maintain-resolution';
+      const params = buildVideoSenderParameters(videoSender.getParameters(), targetFps, simulcastRef.current);
       videoSender.setParameters(params).catch((err) => {
         console.warn('[WebRTC Publisher] Erro ao atualizar parâmetros de vídeo para targetFps:', err);
       });

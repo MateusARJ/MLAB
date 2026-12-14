@@ -92,6 +92,22 @@ envia.
   requisito, contrato nem dependência; os paths dela estão dentro das Allowed Paths do plan.
 - O apontamento sobre ICE `failed` com o WebSocket caído não muda nada: o RF-5906 manda recriar a conexão `failed`.
 
+## 6b. Revalidação da revisão de C-5903 (2026-12-11, antes da T5908)
+
+- O responsável aprovou a troca do limiar de banda pela taxa medida da camada e da subida com limiar de banda pela
+  subida por tempo com recuo. Motivo: o GCC sem sondagem não chega a 1,3 × a taxa da camada de cima, e os alunos com
+  rede boa ficariam em 720p (RNF-5901).
+- Impacto: só T5908 (`layerpolicy.go` e a medição por camada em `room.go`, dentro dos paths dela). RF-5912
+  continua valendo, porque remete a C-5903. O contrato `ops-api.md` não muda (mesmos motivos). Sem dependência nova.
+- Na mesma revisão: o limite de 10 FPS vale também para o congelamento, e o GCC começa em 8 Mbps (plan §3.5). Os
+  dois evitam que alunos com rede boa desçam por engano (tela parada; estimativa ainda subindo).
+- Pelo mesmo motivo, o FPS enviado do fallback de C-5902 só conta com a captura entregando quadros; impacto só na
+  T5909 (`publisherStats.ts`, dentro dos paths dela).
+- Ajuste de 2026-12-12 (medição da T5912): a banda baixa só conta com a estimativa sem subir, e a descida por banda
+  exige 3 avaliações seguidas, porque um único evento de sobrecarga do GCC derrubava alunos com rede boa. Impacto só em `layerpolicy.go` e no teste dela (paths da T5908);
+  RF-5912, RNF-5903 (os limitados descem por perda em 2 avaliações) e o contrato `ops-api.md` não mudam. Sem
+  dependência nova. Resultado continua PASS.
+
 ## 7. Resultado
 
 - [ ] FAIL — corrigir upstream antes de implementar.

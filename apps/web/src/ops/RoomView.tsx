@@ -59,6 +59,23 @@ function since(iso: string, now: number): string {
 const cell: React.CSSProperties = { padding: '6px 8px', borderBottom: '1px solid var(--border-subtle)', verticalAlign: 'top', textAlign: 'left' };
 const muted: React.CSSProperties = { color: 'var(--text-3)', fontSize: 12 };
 
+/** Motivos da última troca de camada do aluno (059/RF-5914), em português. */
+const LAYER_REASON: Record<string, string> = {
+  bandwidth: 'banda',
+  loss: 'perda',
+  decode: 'decodificação',
+  freeze: 'congelamento',
+  stable: 'estável',
+  unavailable: 'camada indisponível',
+};
+
+/** Camada de vídeo entregue ao aluno e o motivo da última troca, como "camada h (perda)". */
+export function layerLabel(layer: string | undefined, reason: string | undefined): string {
+  if (!layer) return 'sem vídeo';
+  const why = reason ? LAYER_REASON[reason] ?? reason : '';
+  return why ? `camada ${layer} (${why})` : `camada ${layer}`;
+}
+
 export const RoomView: React.FC<{ token: string; roomId: string; onError: (err: unknown) => void }> = ({ token, roomId, onError }) => {
   const [detail, setDetail] = useState<OpsRoomDetail | null>(null);
   const [events, setEvents] = useState<OpsAuditEvent[]>([]);
@@ -223,6 +240,7 @@ export const RoomView: React.FC<{ token: string; roomId: string; onError: (err: 
                           RTT {p.metrics.rtt_ms.toFixed(0)} ms · {Math.round(p.metrics.bitrate_kbps)} kbps · perda {(p.metrics.packet_loss * 100).toFixed(1)}% · jitter{' '}
                           {p.metrics.jitter_ms.toFixed(1)} ms
                         </div>
+                        <div style={muted}>{layerLabel(p.metrics.layer, p.metrics.layer_reason)}</div>
                       </>
                     ) : (
                       <span style={muted}>—</span>

@@ -37,6 +37,9 @@ Somente registre perguntas que possam alterar código, comportamento, contrato, 
 - Resposta aprovada: (a). O app avalia as amostras de RF-5903. Se, em 3 amostras seguidas (30 s), a camada `f` tiver
   `qualityLimitationReason = cpu` ou FPS enviado abaixo de 90% do FPS escolhido, ele desativa a camada `h`
   (`encodings[h].active = false`, sem renegociar) e registra no log. A `h` não volta sozinha na mesma publicação.
+  O FPS enviado só conta quando a captura entrega pelo menos 90% do FPS escolhido (`media-source`): com a tela
+  parada, o Chrome envia poucos quadros sem que a CPU seja o problema (detalhe registrado em 2026-12-11, com a
+  revisão de C-5903).
 - Impacto em spec: RNF-5902, RF-5910.
 - Impacto em plan/contracts/tasks: T5909; a SFU já trata camadas ausentes (RF-5912).
 
@@ -55,6 +58,37 @@ Somente registre perguntas que possam alterar código, comportamento, contrato, 
     máxima da camada de cima. Se a última descida foi por FPS ou congelamento (máquina fraca), espera 30 s.
   - O motivo da última troca (`bandwidth`, `loss`, `decode`, `freeze`, `stable`, `unavailable`) vai para o painel e
     para o log, numa linha por troca.
+- **Revisão aprovada em 2026-12-11 (antes da T5908), que substitui as regras de banda e de subida acima:**
+  - Motivo: o GCC do `pion/interceptor` v0.1.29 não sonda a banda. Depois de uma queda, ele limita a estimativa a
+    1,5 × a taxa que o aluno já recebe, então um aluno em `h` quase nunca chegaria a 1,3 × 6 Mbps para subir, e os
+    alunos com rede boa ficariam presos em 720p (regressão, RNF-5901). Além disso, a SFU não sabe se o professor usa
+    o perfil de 30 ou de 60 FPS.
+  - Taxa e FPS de cada camada são **medidos na SFU**, pelos pacotes que chegam do professor, numa janela de 2 s. As
+    taxas máximas de C-5901 não entram na decisão.
+  - **Desce uma camada** quando, por 2 avaliações seguidas (uma a cada 2 s):
+    - a banda estimada (GCC) fica abaixo de 1,1 × a taxa **medida** da camada atual; ou
+    - a perda do RR passa de 5%; ou
+    - o `quality-report` mostra FPS decodificado abaixo de 70% do FPS **medido** da camada, ou um congelamento novo.
+      As duas condições só valem com a camada a ≥ 10 FPS, para que a tela parada não conte: o Chrome compartilha a
+      tela só quando ela muda, e o aluno conta como congelamento a pausa entre um quadro e outro.
+  - **Sobe uma camada** depois de 10 s seguidos sem condição de descida (30 s se a última descida foi por `decode`
+    ou `freeze`). Não há limiar de banda para subir.
+  - **Recuo:** se o aluno desce nos 10 s seguintes a uma subida, a espera para a próxima subida dobra (até 120 s). A
+    espera volta ao valor normal quando o aluno fica 60 s na camada de cima sem descer.
+  - A entrada em `h` e a primeira avaliação de subida depois de 5 s continuam.
+- **Ajuste aprovado em 2026-12-12 (na medição da T5912), que muda só a descida por banda:**
+  - Motivo: no loadtest com 40 alunos, um aluno com rede boa desceu de `h` para `q` em 3 de 18 rodadas com
+    simulcast. O traço da estimativa mostrou um só evento de sobrecarga do GCC (atraso na rajada de keyframes quando
+    os outros subiram para `f`): a estimativa caiu para 0,85 × a taxa recebida e, 2 s depois, estava em 1,05 ×,
+    ainda abaixo de 1,1 ×. Com 2 avaliações, um único evento de atraso já derruba o aluno. Em regime, a estimativa
+    ficou em 8 Mbps. Num segundo caso, o aluno subiu para `f` por tempo com a estimativa ainda se recuperando
+    (2,4 Mbps, subindo uns 8% por segundo) e desceu por banda logo depois, embora recebesse `f` sem perda.
+  - A banda baixa só conta como problema quando a estimativa **não subiu** desde a avaliação anterior. Enquanto ela
+    sobe, o GCC não está vendo congestionamento na taxa que o aluno já recebe; congestionamento real aparece como
+    estimativa caindo ou parada, ou como perda (regra própria).
+  - A descida por **banda** passa a exigir **3 avaliações seguidas** (o problema dura ≥ 4 s). Perda, decodificação
+    e congelamento continuam com 2. Se a mesma avaliação tiver banda baixa e outra causa, vale a outra causa; se a
+    sequência tiver banda e outra causa, vale a contagem da causa da avaliação atual.
 - Impacto em spec: RF-5912, RF-5914.
 - Impacto em plan/contracts/tasks: T5908, T5911; contrato `ops-api.md`.
 

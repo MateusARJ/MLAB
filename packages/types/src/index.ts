@@ -144,6 +144,7 @@ export type WsMessageType =
   | 'chat-paused'
   | 'moderator-notice'
   | 'publisher-renegotiate'
+  | 'quality-report'
   | 'error';
 
 export interface RaiseHandPayload {
@@ -268,6 +269,25 @@ export interface PublisherRenegotiatePayload {
   reason: string;
 }
 
+/**
+ * Aluno → servidor, a cada 2 s com a mídia conectada (059/RF-5913): o que o navegador do aluno recebe e decodifica,
+ * do `inbound-rtp` de vídeo. Inteiros não negativos; contadores acumulados desde o início da conexão de mídia. O
+ * servidor descarta o relatório inteiro se algum campo faltar ou sair da faixa (C-5910).
+ */
+export interface QualityReportPayload {
+  /** FPS decodificado, 0–120. */
+  fps: number;
+  frames_received: number;
+  frames_decoded: number;
+  frames_dropped: number;
+  freeze_count: number;
+  packets_lost: number;
+  packets_received: number;
+  /** Resolução recebida, 0–7680. */
+  width: number;
+  height: number;
+}
+
 // ── API do painel de diagnóstico (058 — contracts/ops-api.md) ─────────────────────────────────────────────────
 
 export interface OpsRoom {
@@ -288,6 +308,10 @@ export interface OpsSubscriberMetrics {
   bitrate_kbps: number;
   packet_loss: number;
   jitter_ms: number;
+  /** Camada de vídeo entregue ao aluno (059/RF-5914): "f", "h", "q", ou "" sem vídeo; sem simulcast, "f". */
+  layer: string;
+  /** Motivo da última troca de camada (bandwidth, loss, decode, freeze, stable, unavailable), ou "" antes da primeira. */
+  layer_reason: string;
 }
 
 export interface OpsParticipant {

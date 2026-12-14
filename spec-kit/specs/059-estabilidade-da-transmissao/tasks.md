@@ -139,71 +139,75 @@ Checks:
   `chore(release): versao X.Y.Z`.
 
 ### T5906 — Simulcast: recepção na SFU
-[ ] T5906
+[x] T5906
 Depends On: T5905
 Allowed Paths: `apps/backend/internal/webrtc/{sfu.go,room.go}`, `apps/backend/internal/webrtc/*_test.go`
 Prohibited Paths: `apps/backend/internal/{signaling,room,auth,ops}/**`, `apps/desktop/**`, `apps/web/**`, `packages/**`,
 `apps/backend/go.mod`
 Checks:
-- [ ] API do publisher com `ConfigureSimulcastExtensionHeaders`; API dos assinantes separada, com `cc`/GCC
+- [x] API do publisher com `ConfigureSimulcastExtensionHeaders`; API dos assinantes separada, com `cc`/GCC
   (`NoOpPacer`) e `ConfigureTWCCHeaderExtensionSender`; o estimador fica associado à PC certa mesmo com várias salas
   em paralelo (teste).
-- [ ] `OnTrack` por RID guarda as camadas; sem RID, vira `f` (o caso de hoje); `stream-started` na primeira camada de
+- [x] `OnTrack` por RID guarda as camadas; sem RID, vira `f` (o caso de hoje); `stream-started` na primeira camada de
   vídeo (teste com publisher Pion simulcast).
 
 ### T5907 — Encaminhador por aluno com troca em keyframe
-[ ] T5907
+[x] T5907
 Depends On: T5906
 Allowed Paths: `apps/backend/internal/webrtc/{layer.go,keyframe.go,room.go}`, `apps/backend/internal/webrtc/*_test.go`
 Prohibited Paths: `apps/backend/internal/{signaling,room,auth,ops}/**`, `apps/desktop/**`, `apps/web/**`, `packages/**`
 Checks:
-- [ ] `keyframe.go`: detecção VP8 e H.264 (IDR, STAP-A, FU-A) testada com vetores.
-- [ ] `layer.go`: seq e timestamp contínuos na troca; a troca só acontece no início de keyframe da camada-alvo;
+- [x] `keyframe.go`: detecção VP8 e H.264 (IDR, STAP-A, FU-A) testada com vetores.
+- [x] `layer.go`: seq e timestamp contínuos na troca; a troca só acontece no início de keyframe da camada-alvo;
   pacotes de outras camadas não são escritos; PLI só na SSRC-alvo, com limitador por camada (testes).
-- [ ] `createSubscriberOffer` usa a track do aluno; sem simulcast, o vídeo continua igual (testes atuais verdes).
+- [x] `createSubscriberOffer` usa a track do aluno; sem simulcast, o vídeo continua igual (testes atuais verdes).
 
 ### T5908 — Escolha da camada e `quality-report` no servidor
-[ ] T5908
+[x] T5908
 Depends On: T5907
 Allowed Paths: `apps/backend/internal/webrtc/{layerpolicy.go,room.go,stats.go,sfu.go}`,
 `apps/backend/internal/webrtc/*_test.go`, `apps/backend/internal/signaling/{hub.go,message.go}`,
 `apps/backend/internal/signaling/*_test.go`, `packages/types/src/index.ts`
 Prohibited Paths: `apps/backend/internal/{room,auth,ops}/**`, `apps/desktop/**`, `apps/web/**`
 Checks:
-- [ ] `decide` testada com todas as regras de C-5903 (descida por banda, perda, decodificação e congelamento; subida
-  com 10 s/30 s; camada indisponível; entrada em `h`).
-- [ ] `quality-report`: só de aluno, só sobre si mesmo, 1/s, faixas de C-5910; inválido é descartado (testes no hub).
-- [ ] Log de cada troca com o motivo; RN-5901 (um aluno ruim não muda os outros) em teste com 3 alunos.
-- [ ] `QualityReportPayload` em `packages/types`.
+- [x] `decide` testada com todas as regras de C-5903, com a revisão de 2026-12-11 (descida por banda contra a taxa
+  medida, perda, decodificação contra o FPS medido e congelamento; subida com 10 s/30 s e recuo até 120 s; camada
+  indisponível; entrada em `h`).
+- [x] Taxa e FPS por camada medidos na SFU, numa janela de 2 s (teste).
+- [x] `quality-report`: só de aluno, só sobre si mesmo, 1/s, faixas de C-5910; inválido é descartado (testes no hub).
+- [x] Log de cada troca com o motivo; RN-5901 (um aluno ruim não muda os outros) em teste com 3 alunos.
+- [x] `QualityReportPayload` em `packages/types`.
+- [x] Ajuste de C-5903 de 2026-12-12: banda baixa só conta com a estimativa sem subir, e a descida por banda só
+  depois de 3 avaliações seguidas; um evento isolado de sobrecarga do GCC não derruba o aluno (teste).
 
 ### T5909 — Professor publica 3 camadas
-[ ] T5909
+[x] T5909
 Depends On: T5908
 Allowed Paths: `apps/desktop/src/renderer/hooks/useWebRTCPublisher.ts`, `apps/desktop/src/renderer/hooks/publisherStats.ts`,
 `apps/desktop/src/renderer/hooks/*.test.ts`, `apps/web/e2e/**`
 Prohibited Paths: `apps/desktop/src/main/**`, `apps/desktop/src/renderer/hooks/useScreenCapture.ts`,
 `apps/desktop/src/renderer/pages/**`, `apps/backend/**`, `apps/web/src/**`
 Checks:
-- [ ] `sendEncodings` `q`/`h`/`f` de C-5901 nos perfis de 30 e 60 FPS; a camada `f` idêntica à de hoje (teste).
-- [ ] `enforceHighBitrateSDP(simulcast)` sem `min`/`max`/`max-fr`, com `b=AS`/`TIAS` somados; sem simulcast, igual a
+- [x] `sendEncodings` `q`/`h`/`f` de C-5901 nos perfis de 30 e 60 FPS; a camada `f` idêntica à de hoje (teste).
+- [x] `enforceHighBitrateSDP(simulcast)` sem `min`/`max`/`max-fr`, com `b=AS`/`TIAS` somados; sem simulcast, igual a
   hoje (testes atuais verdes).
-- [ ] Fallback para uma camada se `addTransceiver` falhar; fallback de CPU de C-5902 (teste com amostras falsas).
-- [ ] Troca de fonte e mudança 30/60 reaplicam as 3 encodings.
-- [ ] Publisher do e2e (`apps/web/e2e/fixtures.ts`) publica simulcast.
+- [x] Fallback para uma camada se `addTransceiver` falhar; fallback de CPU de C-5902 (teste com amostras falsas).
+- [x] Troca de fonte e mudança 30/60 reaplicam as 3 encodings.
+- [x] Publisher do e2e (`apps/web/e2e/fixtures.ts`) publica simulcast.
 
 ### T5910 — Aluno envia `quality-report`
-[ ] T5910
+[x] T5910
 Depends On: T5909
 Allowed Paths: `apps/web/src/hooks/useWebRTCSubscriber.ts`, `apps/web/src/hooks/qualityReport.ts`,
 `apps/web/src/hooks/*.test.ts`
 Prohibited Paths: `apps/web/src/pages/**`, `apps/web/src/components/**`, `apps/web/src/ops/**`, `apps/backend/**`,
 `apps/desktop/**`
 Checks:
-- [ ] `buildQualityReport` testada (campos de RF-5913 a partir de `inbound-rtp`); envio a cada 2 s só com a PC
+- [x] `buildQualityReport` testada (campos de RF-5913 a partir de `inbound-rtp`); envio a cada 2 s só com a PC
   `connected`, pelo `wsRef.current`; o timer é limpo ao sair.
 
 ### T5911 — Camada no painel de diagnóstico
-[ ] T5911
+[x] T5911
 Depends On: T5910
 Allowed Paths: `apps/backend/internal/webrtc/stats.go`, `apps/backend/internal/webrtc/stats_test.go`,
 `apps/backend/internal/ops/service.go`, `apps/backend/internal/ops/service_test.go`, `apps/web/src/ops/RoomView.tsx`,
@@ -211,21 +215,21 @@ Allowed Paths: `apps/backend/internal/webrtc/stats.go`, `apps/backend/internal/w
 Prohibited Paths: `apps/backend/internal/ops/{handler,credentials,setup_token}.go`, `apps/web/src/pages/**`,
 `apps/desktop/**`
 Checks:
-- [ ] RF-5914: `layer` e `layer_reason` na API e na tabela de alunos do painel (testes).
+- [x] RF-5914: `layer` e `layer_reason` na API e na tabela de alunos do painel (testes).
 
 ### T5912 — Fechamento do PR 2 (medição, converge, versão)
-[ ] T5912
+[x] T5912
 Depends On: T5911
 Allowed Paths: `spec-kit/specs/059-estabilidade-da-transmissao/**`, `apps/backend/internal/webrtc/loadtest_test.go`,
 `package.json`, `package-lock.json`, `apps/*/package.json`, `packages/*/package.json`
 Prohibited Paths: `apps/**/src/**`, `apps/backend/internal/{signaling,room,auth,ops}/**`, `apps/backend/cmd/**`,
 `packages/**/src/**`, `.github/**`
 Checks:
-- [ ] Loadtest com publisher simulcast, 40 alunos, 30 e 60 FPS, dentro de RNF-5901, mais o cenário de 25% dos alunos
+- [x] Loadtest com publisher simulcast, 40 alunos, 30 e 60 FPS, dentro de RNF-5901, mais o cenário de 25% dos alunos
   com perda/banda limitada: os limitados descem em ≤ 2 s (RNF-5903) e os outros ficam em `f`.
-- [ ] `npx playwright test --retries=0` em 10 rodadas.
-- [ ] `converge.md` completo, com o roteiro da validação em aula (spec §11) pendente para o responsável.
-- [ ] `npm run bump -- minor` e `npm run version:check`; commit `chore(release): versao X.Y.Z`.
+- [x] `npx playwright test --retries=0` em 10 rodadas.
+- [x] `converge.md` completo, com o roteiro da validação em aula (spec §11) pendente para o responsável.
+- [x] `npm run bump -- minor` e `npm run version:check`; commit `chore(release): versao X.Y.Z`.
 
 ### T5913 — Medição VP8 × H.264 e ADR 0015 proposta
 [ ] T5913
