@@ -1,6 +1,6 @@
 {
   "name": "@mlab/desktop",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "Plataforma de transmissão de tela e interação para aulas ao vivo",
   "homepage": "https://mlab.com",
   "author": {
@@ -14,6 +14,9 @@
     "url": "https://github.com/MateusARJ/MLAB.git"
   },
   "main": "out/main/main.js",
+  "mlab": {
+    "autoUpdate": true
+  },
   "scripts": {
     "dev": "electron-vite dev",
     "build:web": "npm --prefix ../web run build",
@@ -38,6 +41,7 @@
   "dependencies": {
     "@mlab/types": "*",
     "@mlab/ui": "*",
+    "electron-updater": "6.1.9",
     "koffi": "^3.3.4"
   },
   "devDependencies": {
@@ -100,6 +104,7 @@
       "icon": "resources/icon-dark.ico",
       "artifactName": "${productName}-Setup-${version}.${ext}",
       "publisherName": "MLab Team",
+      "verifyUpdateCodeSignature": false,
       "requestedExecutionLevel": "asInvoker",
       "extraResources": [
         {
@@ -112,6 +117,7 @@
       "oneClick": false,
       "include": "installer/installer.nsh",
       "perMachine": true,
+      "packElevateHelper": true,
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "MLab",
       "uninstallDisplayName": "MLab",

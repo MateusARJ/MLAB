@@ -92,15 +92,15 @@ jobs:
           - os: windows-latest
             platform: windows
             build_cmd: npm --prefix apps/desktop run make:win
-            release_files: apps/desktop/dist/*.exe apps/desktop/dist/*.exe.blockmap
+            release_files: apps/desktop/dist/*.exe apps/desktop/dist/*.exe.blockmap apps/desktop/dist/latest.yml
           - os: ubuntu-latest
             platform: linux
             build_cmd: npm --prefix apps/desktop run make:linux
-            release_files: apps/desktop/dist/*.AppImage apps/desktop/dist/*.deb
+            release_files: apps/desktop/dist/*.AppImage apps/desktop/dist/*.deb apps/desktop/dist/latest-linux.yml
           - os: macos-latest
             platform: macos
             build_cmd: npm --prefix apps/desktop run make:mac
-            release_files: apps/desktop/dist/*.dmg apps/desktop/dist/*.zip
+            release_files: apps/desktop/dist/*.dmg apps/desktop/dist/*.zip apps/desktop/dist/latest-mac.yml
 
     steps:
       - name: Checkout do código
@@ -147,6 +147,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ${{ matrix.build_cmd }}
 
+      # Também em PR: prova que cada perna gera os metadados de atualização antes de uma release precisar deles (060).
+      - name: Conferir os metadados de atualização
+        shell: bash
+        run: |
+          ls -l apps/desktop/dist/latest*.yml || { echo "::error::latest*.yml não gerado pelo electron-builder"; exit 1; }
+
+      # Os latest*.yml são os metadados que o app do professor lê para se atualizar (060, ADR 0015). Saem só na
+      # edição principal: numa tag https-* a edição HTTPS leria a versão da principal no mesmo repositório.
       - name: Enviar os instaladores para a release
         if: github.event_name != 'pull_request'
         shell: bash
@@ -156,9 +164,31 @@ jobs:
           RELEASE_FILES: ${{ matrix.release_files }}
         run: |
           shopt -s nullglob
-          FILES=( $RELEASE_FILES )
-          if [ ${#FILES[@]} -eq 0 ]; then
+          FILES=()
+          HAS_INSTALLER=false
+          HAS_UPDATE_META=false
+          for f in $RELEASE_FILES; do
+            [ -f "$f" ] || continue
+            case "$(basename "$f")" in
+              latest*.yml)
+                if [[ "$TAG" == https-* ]]; then
+                  echo "Edição HTTPS: $f fica fora da release (060/RF-6012)"
+                  continue
+                fi
+                HAS_UPDATE_META=true
+                ;;
+              *)
+                HAS_INSTALLER=true
+                ;;
+            esac
+            FILES+=("$f")
+          done
+          if [ "$HAS_INSTALLER" != true ]; then
             echo "::error::Nenhum instalador encontrado em: $RELEASE_FILES"
+            exit 1
+          fi
+          if [[ "$TAG" != https-* ]] && [ "$HAS_UPDATE_META" != true ]; then
+            echo "::error::Metadados de atualização (latest*.yml) não gerados em: $RELEASE_FILES"
             exit 1
           fi
           printf 'Enviando %s\n' "${FILES[@]}"

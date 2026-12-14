@@ -44,6 +44,13 @@ window.electronAPI = {
   onAnnotationShortcutCommand: vi.fn().mockImplementation(() => () => {}),
   setAnnotationRaisedHands: vi.fn().mockResolvedValue(undefined),
   onAnnotationRaisedHands: vi.fn().mockImplementation(() => () => {}),
+  // 060: modo off por padrão, para o rodapé das páginas ficar como na 021.
+  getUpdateState: vi.fn().mockResolvedValue({ mode: 'off', status: 'idle', autoCheck: true, roomActive: false }),
+  checkForUpdatesNow: vi.fn().mockResolvedValue('failed'),
+  installUpdateNow: vi.fn().mockResolvedValue(false),
+  openUpdateDownload: vi.fn().mockResolvedValue(false),
+  setUpdateAutoCheck: vi.fn().mockResolvedValue({ mode: 'off', status: 'idle', autoCheck: true, roomActive: false }),
+  onUpdateState: vi.fn().mockImplementation(() => () => {}),
 };
 
 if (typeof window !== 'undefined') {
