@@ -141,8 +141,10 @@ Como o app do professor pode descobrir, baixar e instalar versões novas sozinho
 
 - Nova spec `spec-kit/specs/060-atualizacao-automatica-desktop/` (spec, clarify, plan com Scope Lock, checklist,
   tasks, analyze), com espelho em `docs/requirements/`.
-- Novo contrato `contracts/ipc-update.md` (canais `update:*` entre main e renderer do desktop). Nenhum contrato HTTP,
-  WebSocket ou de `packages/types` muda.
+- Novo contrato `contracts/ipc-update.md` (canais `update:*` entre main e renderer do desktop), registrado também em
+  `003-classroom-interaction/contracts/desktop-ipc.md`, como fez a 021. O tipo do estado entra em `packages/types`
+  como adição compatível (precedente do `AppInfo`). Nenhum contrato HTTP ou WebSocket muda.
+  (Redação corrigida em 2026-12-14, com aprovação do responsável, na clarificação C-6002 da spec 060.)
 - `.github/workflows/build-all.yml`: `latest*.yml` nos `release_files`, exceto em `https-*`.
 - `docs/versionamento.md` §5: publicar a release dispara a atualização nos professores.
 - AGENTS.md §9: acrescentar esta ADR à lista depois de aprovada.
