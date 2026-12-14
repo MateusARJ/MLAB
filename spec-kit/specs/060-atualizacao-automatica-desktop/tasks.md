@@ -218,15 +218,15 @@ Checks:
 - [x] Resultado, evidências e o que não puder ser testado (macOS, AppImage) registrados no `converge.md`.
 
 ### T6015 — Foco inicial do popup em "Depois"
-[ ] T6015
+[x] T6015
 Depends On: T6013
 Allowed Paths: `apps/desktop/src/renderer/components/UpdatePrompt.tsx`,
 `apps/desktop/src/renderer/components/UpdatePrompt.test.tsx`
 Prohibited Paths: `apps/desktop/src/main/**`, `apps/desktop/src/renderer/pages/**`, `apps/desktop/package.json`,
 `packages/**`, `apps/web/**`
 Checks:
-- [ ] Ao abrir, o foco fica em "Depois"; Enter nele só fecha o popup, sem chamar a instalação (C-6010 revista).
-- [ ] "Reiniciar e atualizar" e "Baixar" continuam funcionando pelo clique e pelo Tab.
+- [x] Ao abrir, o foco fica em "Depois"; Enter nele só fecha o popup, sem chamar a instalação (C-6010 revista).
+- [x] "Reiniciar e atualizar" e "Baixar" continuam funcionando pelo clique e pelo Tab.
 
 ### T6011 — Versão MINOR
 [ ] T6011

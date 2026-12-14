@@ -22,7 +22,8 @@ function promptKind(state: UpdateState | null): 'install' | 'download' | null {
 /**
  * Popup dentro da janela do MLab quando a atualização fica pronta (Windows/AppImage) ou disponível (macOS/.deb)
  * (060/RF-6015, C-6010). Nunca aparece com sala ativa; "Depois" e Esc fecham e a mesma versão não volta nesta
- * execução. O rodapé continua oferecendo a ação.
+ * execução. O rodapé continua oferecendo a ação. O foco inicial fica em "Depois", para um Enter ou espaço por engano
+ * não reiniciar o app (C-6010 revista).
  */
 export const UpdatePrompt: React.FC<UpdatePromptProps> = ({ state, blocked, onInstall, onDownload }) => {
   const [, setDismissals] = useState(0);
@@ -41,7 +42,7 @@ export const UpdatePrompt: React.FC<UpdatePromptProps> = ({ state, blocked, onIn
 
   useEffect(() => {
     if (!visible) return;
-    dialogRef.current?.querySelector<HTMLButtonElement>('[data-update-primary]')?.focus();
+    dialogRef.current?.querySelector<HTMLButtonElement>('[data-update-later]')?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') dismiss();
     };
@@ -81,10 +82,10 @@ export const UpdatePrompt: React.FC<UpdatePromptProps> = ({ state, blocked, onIn
           {text}
         </p>
         <div style={styles.actions}>
-          <Button data-update-primary variant="primary" size="md" fullWidth onClick={primary}>
+          <Button variant="primary" size="md" fullWidth onClick={primary}>
             {install ? 'Reiniciar e atualizar' : 'Baixar'}
           </Button>
-          <Button variant="secondary" size="md" fullWidth onClick={dismiss}>
+          <Button data-update-later variant="secondary" size="md" fullWidth onClick={dismiss}>
             Depois
           </Button>
         </div>

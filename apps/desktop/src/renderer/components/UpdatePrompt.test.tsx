@@ -23,7 +23,7 @@ function renderPrompt(state: UpdateState | null, blocked = false) {
 describe('UpdatePrompt (060/RF-6015, C-6010)', () => {
   afterEach(() => resetUpdatePromptDismissals());
 
-  it('versão pronta: popup com "Reiniciar e atualizar" e "Depois", foco no botão principal', () => {
+  it('versão pronta: popup com "Reiniciar e atualizar" e "Depois"', () => {
     const { onInstall } = renderPrompt(ready);
     const dialog = screen.getByRole('dialog', { name: 'Atualização pronta' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
@@ -31,7 +31,6 @@ describe('UpdatePrompt (060/RF-6015, C-6010)', () => {
       'A versão 2.7.0 do MLab foi baixada. Reinicie agora para instalar, ou ela será instalada quando você fechar o MLab.'
     );
     const primary = screen.getByRole('button', { name: 'Reiniciar e atualizar' });
-    expect(primary).toHaveFocus();
     fireEvent.click(primary);
     expect(onInstall).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -83,6 +82,16 @@ describe('UpdatePrompt (060/RF-6015, C-6010)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     unmount();
     renderPrompt(ready);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('foco inicial em "Depois": Enter nele só fecha, sem instalar (C-6010 revista)', () => {
+    const { onInstall } = renderPrompt(ready);
+    const later = screen.getByRole('button', { name: 'Depois' });
+    expect(later).toHaveFocus();
+    // Enter num botão focado vira clique no navegador; o jsdom não simula isso, então o clique representa o Enter.
+    fireEvent.click(document.activeElement as HTMLElement);
+    expect(onInstall).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
