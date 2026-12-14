@@ -186,9 +186,21 @@ Checks:
 - [x] `role="dialog"`, `aria-modal`, título rotulado, foco no botão principal (RNF-6006).
 - [x] Testes da 021 e da T6007 continuam verdes.
 
+### T6014 — UAC sem espera na instalação
+[ ] T6014
+Depends On: T6006
+Allowed Paths: `apps/desktop/package.json`
+Prohibited Paths: `apps/desktop/src/**`, `apps/desktop/installer/**`, `packages/**`, `apps/web/**`, `apps/backend/**`,
+`.github/**`
+Checks:
+- [ ] `build.nsis.packElevateHelper: true` (C-6011).
+- [ ] Build Windows gera `latest.yml` com `isAdminRightsRequired: true`, e o `elevate.exe` continua em `resources/`.
+- [ ] E2E: ao instalar uma versão com a marca, o log mostra `isAdminRightsRequired is set to true` e nenhum `EACCES`;
+  o UAC aparece logo depois do encerramento.
+
 ### T6010 — Validação E2E local
 [ ] T6010
-Depends On: T6006, T6007, T6008, T6012, T6013
+Depends On: T6006, T6007, T6008, T6012, T6013, T6014
 Allowed Paths: `spec-kit/specs/060-atualizacao-automatica-desktop/converge.md`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/**`
 Checks:
@@ -205,7 +217,7 @@ Checks:
 
 ### T6011 — Versão MINOR
 [ ] T6011
-Depends On: T6001–T6013
+Depends On: T6001–T6014
 Allowed Paths: `package.json`, `package-lock.json`, `apps/*/package.json`, `packages/*/package.json` (só via
 `npm run bump -- minor`)
 Prohibited Paths: qualquer outro arquivo

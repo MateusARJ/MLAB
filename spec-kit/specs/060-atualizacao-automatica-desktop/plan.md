@@ -128,6 +128,7 @@ Download (~90 MB; diferencial no Windows) só fora da sala. Logs `[Update]` conf
 | `require('electron-updater')` falha (pacote não empacotado) | app não abre | `require` dentro de `try`; falha → modo `off` + log |
 | Edição HTTPS rebaseada sem `mlab.autoUpdate: false` | edição oferece o instalador principal | `docs/versionamento.md` §5 e `converge.md` registram o passo; o build exige a chave (falha se ausente) |
 | Release ruim publicada | espalha sozinha | rascunho até os 3 builds passarem; nova release corrige |
+| UAC ~8 s atrasado (tentativa direta sem admin antes do `elevate.exe`) | professor acha que travou | `nsis.packElevateHelper: true` grava `isAdminRightsRequired` no `latest.yml` (C-6011, T6014) |
 | Atom feed sem a tag Latest (muitas releases depois) | verificação falha | o MLab publica poucas releases; erro é silencioso |
 
 ## 9a. Impacto de versão previsto
@@ -231,6 +232,7 @@ nenhum deles. Nada a espelhar.
 | 2026-12-14 | 10 s / 4 h / 30 s | C-6003 (substituída) |
 | 2026-12-14 | 2 s em toda abertura / 1 h na volta ao dashboard / 30 s, depois do E2E | C-6003 revista |
 | 2026-12-14 | Popup dentro do MLab quando a versão está pronta/disponível; rodapé mantido | C-6010, C-6001 revista |
+| 2026-12-14 | `nsis.packElevateHelper: true` para o UAC sem espera | C-6011 |
 | 2026-12-14 | Aviso no macOS mantido | C-6004 |
 | 2026-12-14 | Instalação chamada pelo `shutdown()`, nunca `quitAndInstall` | C-6005 |
 | 2026-12-14 | Modo decidido pelo app; `.deb` em aviso | C-6006 |

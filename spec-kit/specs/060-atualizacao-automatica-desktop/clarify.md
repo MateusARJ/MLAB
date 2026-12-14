@@ -152,6 +152,22 @@ código-fonte do `electron-updater` 6.1.9 e do `electron-builder` 24.13.3 instal
 - **Impacto em spec:** US-6001, RF-6015. **Impacto em plan/tasks:** novo componente `UpdatePrompt`, T6013. Contrato
   IPC sem mudança.
 
+## C-6011 — Demora do UAC ao instalar (achado no E2E)
+
+- **Contexto:** em todas as rodadas do E2E (2.6.1 a 2.6.4), o UAC só apareceu ~8 s depois de o encerramento terminar.
+  - O log mostra o `electron-updater` lançando o instalador direto e recebendo `EACCES` 7–8 s depois; só então ele
+    tenta de novo pelo `elevate.exe`.
+  - Ele pula a tentativa direta quando o `latest.yml` traz `isAdminRightsRequired: true`
+    (`NsisUpdater.doInstall`).
+  - O `electron-builder` 24 só grava essa marca com `perMachine` e (`oneClick` ou `nsis.packElevateHelper` explícito)
+    (`app-builder-lib/out/targets/nsis/NsisTarget.js`). O MLab usa `oneClick: false` e não define
+    `packElevateHelper`.
+- **Decisão:** `build.nsis.packElevateHelper: true` explícito.
+  - O `elevate.exe` já é empacotado hoje (é o padrão); muda só a marca no `latest.yml`.
+  - Com isso o updater chama o `elevate.exe` direto e o UAC aparece logo depois do encerramento.
+  - Vale a partir da versão **de destino** que trouxer a marca: a marca é lida do `latest.yml` da versão nova.
+- **Impacto em spec:** nenhum RF novo (RF-6006/RF-6007 já valem). **Impacto em tasks:** T6014.
+
 ## Perguntas resolvidas
 
 - [x] C-6001
@@ -164,6 +180,7 @@ código-fonte do `electron-updater` 6.1.9 e do `electron-builder` 24.13.3 instal
 - [x] C-6008
 - [x] C-6009
 - [x] C-6010
+- [x] C-6011
 
 ## Resultado da clarificação
 
