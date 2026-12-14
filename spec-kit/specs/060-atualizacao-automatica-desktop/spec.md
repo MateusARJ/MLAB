@@ -139,7 +139,8 @@ Como professor (ou técnico do laboratório), quero desligar a verificação aut
   dentro da janela do MLab avisa com a versão e oferece "Reiniciar e atualizar" (ou "Baixar") e "Depois". "Depois" e
   Esc fecham o popup sem efeito, e ele não reaparece para a mesma versão nesta execução do app; a instalação ao fechar
   (RF-6007) e o aviso do rodapé continuam. O popup nunca aparece com sala ativa nem no modo `off`; se a sala abrir com
-  ele visível, ele some (C-6010) (US-6001, US-6002, US-6003).
+  ele visível, ele some. O foco inicial fica em "Depois", para um Enter ou espaço por engano não reiniciar o app
+  (C-6010 revista) (US-6001, US-6002, US-6003).
 
 ## 7. Requisitos Não Funcionais
 

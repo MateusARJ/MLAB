@@ -31,6 +31,8 @@ Sem contradição nova:
 - Os valores 10 s / 4 h citados abaixo valem só para a versão anterior desta análise.
 - C-6011 e T6014 (UAC sem espera), achados no E2E: só `apps/desktop/package.json`, dentro do Scope Lock, sem RF novo
   nem dependência nova. Cobre RF-6006/RF-6007 na experiência real.
+- C-6010 revista e T6015 (foco inicial em "Depois"): só o `UpdatePrompt`, sem impacto em contrato nem em outras
+  tasks.
 
 ## 1. Inconsistências
 

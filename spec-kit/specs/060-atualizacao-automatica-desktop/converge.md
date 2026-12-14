@@ -3,7 +3,7 @@
 Feature: `060-atualizacao-automatica-desktop`
 Mode: READ-ONLY sobre o código (só este arquivo e o `tasks.md` são escritos)
 Data: 2026-12-14
-Commits avaliados: `26a5fd2` (ADR 0015) a `36b08be` (T6014), na branch `feat/atualizacao-automatica-desktop`
+Commits avaliados: `26a5fd2` (ADR 0015) a T6015 (foco do popup), na branch `feat/atualizacao-automatica-desktop`
 Status: OPEN — falta só o CI do PR (T6008) e os passos do responsável fora do código (§6)
 
 ## Entradas
@@ -49,7 +49,7 @@ Status: OPEN — falta só o CI do PR (T6008) e os passos do responsável fora d
 | RF-6012 | `build-all.yml` (`release_files`, guarda `https-*`, passo de conferência); simulado em 4 casos; os builds locais geraram o `latest.yml` com `--publish never` |
 | RF-6013 | `readUpdateConfig` + `resolveUpdateMode`; testes; o Rollup elimina o updater com `mlab.autoUpdate: false` |
 | RF-6014 | `AppInfoFooter`; testes; rodadas 1 a 5 |
-| RF-6015 | `UpdatePrompt`; testes; rodadas 3 a 5 |
+| RF-6015 | `UpdatePrompt`; testes; rodadas 3 a 5; foco inicial em "Depois" desde a T6015 (C-6010 revista, depois da rodada 3) |
 | RNF-6001 | canais sem URL/caminho; `set-auto-check` só booleano; preload filtra o evento |
 | RNF-6002 | `verifyUpdateCodeSignature: false`; `app-update.yml` instalado sem `publisherName`; download aceito pelo `sha512` |
 | RNF-6004 | linhas `[Update]` no `mlab-main.log` em todas as rodadas |
@@ -88,8 +88,6 @@ Nenhum automatizável no escopo. Os itens do §2 dependem de outras plataformas 
   seguinte. Conferir `gh release view vX.Y.Z --json assets` (três `latest*.yml`) e um update real no Windows.
 - **Máquina do E2E:** o MLab instalado é o build de teste 2.6.5, com o `app-update.yml` apontado para
   `127.0.0.1:8765`. Reinstale a versão oficial.
-- **Sugestão em aberto:** o foco inicial do popup está em "Reiniciar e atualizar" (C-6010). Na rodada 3 o responsável
-  atualizou sem querer. Pôr o foco em "Depois" exige revisar a C-6010.
 
 ## 7. Desvios registrados
 

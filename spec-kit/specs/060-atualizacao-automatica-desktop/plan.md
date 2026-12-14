@@ -233,6 +233,7 @@ nenhum deles. Nada a espelhar.
 | 2026-12-14 | 2 s em toda abertura / 1 h na volta ao dashboard / 30 s, depois do E2E | C-6003 revista |
 | 2026-12-14 | Popup dentro do MLab quando a versão está pronta/disponível; rodapé mantido | C-6010, C-6001 revista |
 | 2026-12-14 | `nsis.packElevateHelper: true` para o UAC sem espera | C-6011 |
+| 2026-12-14 | Foco inicial do popup em "Depois" | C-6010 revista |
 | 2026-12-14 | Aviso no macOS mantido | C-6004 |
 | 2026-12-14 | Instalação chamada pelo `shutdown()`, nunca `quitAndInstall` | C-6005 |
 | 2026-12-14 | Modo decidido pelo app; `.deb` em aviso | C-6006 |

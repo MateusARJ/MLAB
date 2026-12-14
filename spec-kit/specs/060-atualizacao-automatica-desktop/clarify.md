@@ -151,6 +151,9 @@ código-fonte do `electron-updater` 6.1.9 e do `electron-builder` 24.13.3 instal
   - O "Sobre" e o popup não abrem juntos: com o "Sobre" aberto, o popup espera ele fechar.
 - **Impacto em spec:** US-6001, RF-6015. **Impacto em plan/tasks:** novo componente `UpdatePrompt`, T6013. Contrato
   IPC sem mudança.
+- **Revisão (2026-12-14, depois do E2E):** na rodada 3 o responsável atualizou sem querer, porque o foco inicial
+  estava em "Reiniciar e atualizar". Resposta aprovada: o foco inicial vai para **"Depois"**. Um Enter ou espaço por
+  engano só fecha o popup; a versão continua pronta no rodapé e é instalada ao fechar o app. Impacto: T6015.
 
 ## C-6011 — Demora do UAC ao instalar (achado no E2E)
 

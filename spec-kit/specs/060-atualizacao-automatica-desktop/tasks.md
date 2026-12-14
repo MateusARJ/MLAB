@@ -217,9 +217,20 @@ Checks:
   E2E local (download de ~0,3 s); coberto pelos testes unitários e registrado no `converge.md` §2 (RF-6004).
 - [x] Resultado, evidências e o que não puder ser testado (macOS, AppImage) registrados no `converge.md`.
 
+### T6015 — Foco inicial do popup em "Depois"
+[ ] T6015
+Depends On: T6013
+Allowed Paths: `apps/desktop/src/renderer/components/UpdatePrompt.tsx`,
+`apps/desktop/src/renderer/components/UpdatePrompt.test.tsx`
+Prohibited Paths: `apps/desktop/src/main/**`, `apps/desktop/src/renderer/pages/**`, `apps/desktop/package.json`,
+`packages/**`, `apps/web/**`
+Checks:
+- [ ] Ao abrir, o foco fica em "Depois"; Enter nele só fecha o popup, sem chamar a instalação (C-6010 revista).
+- [ ] "Reiniciar e atualizar" e "Baixar" continuam funcionando pelo clique e pelo Tab.
+
 ### T6011 — Versão MINOR
 [ ] T6011
-Depends On: T6001–T6014
+Depends On: T6001–T6015
 Allowed Paths: `package.json`, `package-lock.json`, `apps/*/package.json`, `packages/*/package.json` (só via
 `npm run bump -- minor`)
 Prohibited Paths: qualquer outro arquivo
