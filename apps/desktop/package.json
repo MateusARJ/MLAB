@@ -117,6 +117,7 @@
       "oneClick": false,
       "include": "installer/installer.nsh",
       "perMachine": true,
+      "packElevateHelper": true,
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "MLab",
       "uninstallDisplayName": "MLab",

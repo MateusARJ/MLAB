@@ -187,16 +187,17 @@ Checks:
 - [x] Testes da 021 e da T6007 continuam verdes.
 
 ### T6014 — UAC sem espera na instalação
-[ ] T6014
+[x] T6014
 Depends On: T6006
 Allowed Paths: `apps/desktop/package.json`
 Prohibited Paths: `apps/desktop/src/**`, `apps/desktop/installer/**`, `packages/**`, `apps/web/**`, `apps/backend/**`,
 `.github/**`
 Checks:
-- [ ] `build.nsis.packElevateHelper: true` (C-6011).
-- [ ] Build Windows gera `latest.yml` com `isAdminRightsRequired: true`, e o `elevate.exe` continua em `resources/`.
-- [ ] E2E: ao instalar uma versão com a marca, o log mostra `isAdminRightsRequired is set to true` e nenhum `EACCES`;
-  o UAC aparece logo depois do encerramento.
+- [x] `build.nsis.packElevateHelper: true` (C-6011).
+- [x] Build Windows gera `latest.yml` com `isAdminRightsRequired: true`, e o `elevate.exe` continua em `resources/`.
+- [x] E2E: ao instalar uma versão com a marca, o log mostra `isAdminRightsRequired is set to true` e nenhum `EACCES`;
+  o UAC aparece logo depois do encerramento. Confirmado no E2E 2.6.4 → 2.6.5: `elevate.exe` lançado 1 ms depois do
+  encerramento (antes: 7–8 s).
 
 ### T6010 — Validação E2E local
 [ ] T6010
