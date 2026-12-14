@@ -22,21 +22,21 @@ Checks:
 - [x] `npm run build` (types) e lint dos pacotes TypeScript verdes (`go vet` sem Go local; backend fora do escopo, coberto pelo CI).
 
 ### T6002 — Dependência e configuração de build
-[ ] T6002
+[x] T6002
 Depends On: T6001
 Allowed Paths: `apps/desktop/package.json`, `package-lock.json`, `apps/desktop/electron.vite.config.ts`,
 `apps/desktop/src/main/updateConfig.ts`, `apps/desktop/src/main/updateConfig.test.ts`
 Prohibited Paths: `apps/desktop/src/renderer/**`, `apps/desktop/src/main/main.ts`, `apps/web/**`, `apps/backend/**`,
 `packages/**`, `.github/**`
 Checks:
-- [ ] `electron-updater` `6.1.9` exata em `dependencies` do `apps/desktop`; `package-lock.json` atualizado só com ela
+- [x] `electron-updater` `6.1.9` exata em `dependencies` do `apps/desktop`; `package-lock.json` atualizado só com ela
   e suas transitivas (C-6009).
-- [ ] `"mlab": { "autoUpdate": true }` no topo do `apps/desktop/package.json`; `build.win.verifyUpdateCodeSignature:
+- [x] `"mlab": { "autoUpdate": true }` no topo do `apps/desktop/package.json`; `build.win.verifyUpdateCodeSignature:
   false` (C-6007, ADR 0015 §3).
-- [ ] `readUpdateConfig(pkg)` devolve `{ autoUpdate, owner, repo }` e lança erro se `mlab.autoUpdate` não for booleano
+- [x] `readUpdateConfig(pkg)` devolve `{ autoUpdate, owner, repo }` e lança erro se `mlab.autoUpdate` não for booleano
   ou se `build.publish` não for o provider `github` com `owner`/`repo`; testes vitest cobrem os casos.
-- [ ] `define` `__MLAB_UPDATE_CONFIG__` no build do main.
-- [ ] `npm --prefix apps/desktop run build` gera o `out/main` sem erro.
+- [x] `define` `__MLAB_UPDATE_CONFIG__` no build do main.
+- [x] `npm --prefix apps/desktop run build` gera o `out/main` sem erro.
 
 ### T6003 — Preferência persistida (`update.json`)
 [ ] T6003

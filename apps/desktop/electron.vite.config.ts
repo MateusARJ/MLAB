@@ -3,16 +3,21 @@ import react from '@vitejs/plugin-react'
 import { resolve } from 'path'
 import { readFileSync } from 'fs'
 import { readAppMeta } from './src/main/appMeta'
+import { readUpdateConfig } from './src/main/updateConfig'
 
 // Metadados do produto para o "Sobre" do app (021/C-2104, C-2105), lidos do package.json do desktop no build.
 // A versão não entra aqui: o main usa app.getVersion() em tempo de execução.
-const appMeta = readAppMeta(JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8')))
+const desktopPkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8'))
+const appMeta = readAppMeta(desktopPkg)
+// Atualização automática (060/C-6007): chave mlab.autoUpdate e repositório do build.publish.
+const updateConfig = readUpdateConfig(desktopPkg)
 
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
     define: {
-      __MLAB_APP_META__: JSON.stringify(appMeta)
+      __MLAB_APP_META__: JSON.stringify(appMeta),
+      __MLAB_UPDATE_CONFIG__: JSON.stringify(updateConfig)
     },
     build: {
       rollupOptions: {
