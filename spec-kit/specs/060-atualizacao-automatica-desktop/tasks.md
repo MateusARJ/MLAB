@@ -39,17 +39,17 @@ Checks:
 - [x] `npm --prefix apps/desktop run build` gera o `out/main` sem erro.
 
 ### T6003 — Preferência persistida (`update.json`)
-[ ] T6003
+[x] T6003
 Depends On: T6002
 Allowed Paths: `apps/desktop/src/main/updatePrefs.ts`, `apps/desktop/src/main/updatePrefs.test.ts`
 Prohibited Paths: `apps/desktop/src/main/main.ts`, `apps/desktop/src/renderer/**`, `apps/desktop/package.json`,
 `packages/**`, `apps/web/**`, `apps/backend/**`
 Checks:
-- [ ] `loadUpdatePrefs(file, fs)` devolve `{ autoCheck: true, lastAutoCheckAt: null }` com arquivo ausente, JSON
+- [x] `loadUpdatePrefs(file, fs)` devolve `{ autoCheck: true, lastAutoCheckAt: null }` com arquivo ausente, JSON
   inválido ou campos de tipo errado (RN-6002).
-- [ ] `saveUpdatePrefs(file, prefs, fs)` grava só `autoCheck` e `lastAutoCheckAt`, em arquivo temporário + `rename`;
+- [x] `saveUpdatePrefs(file, prefs, fs)` grava só `autoCheck` e `lastAutoCheckAt`, em arquivo temporário + `rename`;
   falha de gravação não lança (log).
-- [ ] Testes vitest com `fs` falso.
+- [x] Testes vitest com `fs` falso.
 
 ### T6004 — `UpdateManager` (máquina de estados)
 [ ] T6004
