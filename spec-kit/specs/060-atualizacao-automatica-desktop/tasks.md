@@ -52,30 +52,30 @@ Checks:
 - [x] Testes vitest com `fs` falso.
 
 ### T6004 — `UpdateManager` (máquina de estados)
-[ ] T6004
+[x] T6004
 Depends On: T6003
 Allowed Paths: `apps/desktop/src/main/updateManager.ts`, `apps/desktop/src/main/updateManager.test.ts`
 Prohibited Paths: `apps/desktop/src/main/main.ts`, `apps/desktop/src/main/preload.ts`, `apps/desktop/src/renderer/**`,
 `apps/desktop/package.json`, `packages/**`, `apps/web/**`, `apps/backend/**`
 Checks:
-- [ ] `resolveUpdateMode` segue a tabela da C-6006 (off: não empacotado ou `autoUpdate` false; auto: win32 e Linux com
+- [x] `resolveUpdateMode` segue a tabela da C-6006 (off: não empacotado ou `autoUpdate` false; auto: win32 e Linux com
   `APPIMAGE`; notify: Linux sem `APPIMAGE` e darwin).
-- [ ] `releasePageUrl` monta `/releases/tag/v<versão>` e cai em `/releases/latest` com versão fora de `^\d+\.\d+\.\d+$`
+- [x] `releasePageUrl` monta `/releases/tag/v<versão>` e cai em `/releases/latest` com versão fora de `^\d+\.\d+\.\d+$`
   (C-6008).
-- [ ] Atraso de 10 s, intervalo de 4 h contado de `lastAutoCheckAt`, timeout de 30 s, preferência desligada não
+- [x] Atraso de 10 s, intervalo de 4 h contado de `lastAutoCheckAt`, timeout de 30 s, preferência desligada não
   verifica (RF-6002, RF-6003, RF-6009; C-6003).
-- [ ] Offline/erro/timeout → `idle`, sem `lastManualResult` na automática; "verificar agora" → `latest`/`available`/
+- [x] Offline/erro/timeout → `idle`, sem `lastManualResult` na automática; "verificar agora" → `latest`/`available`/
   `failed` (RF-6003, RF-6010).
-- [ ] `auto`: versão nova → `downloading` com percent inteiro (1 envio por ponto) → `ready`; `notify`: `available`,
+- [x] `auto`: versão nova → `downloading` com percent inteiro (1 envio por ponto) → `ready`; `notify`: `available`,
   sem `downloadUpdate` (RF-6005, RF-6008, RF-6014).
-- [ ] Sala ativa: não verifica, cancela o token de download, volta a `idle` e retoma o download ao sair da sala;
+- [x] Sala ativa: não verifica, cancela o token de download, volta a `idle` e retoma o download ao sair da sala;
   `checkNow` com sala → `failed` sem verificar (RF-6004).
-- [ ] `canInstall` só em `ready` sem sala; `installOnExit({ runAfter })` chama `install(true, runAfter)` uma única vez
+- [x] `canInstall` só em `ready` sem sala; `installOnExit({ runAfter })` chama `install(true, runAfter)` uma única vez
   e só em `ready` (C-6005).
-- [ ] `openDownload` só em `available`, com a URL da `releasePageUrl` (RF-6008).
-- [ ] `mode: 'off'`: nenhuma chamada ao updater, estado fixo, `checkNow` → `failed` (RF-6013).
-- [ ] Erro durante o download → `idle`; a próxima verificação tenta de novo (spec §8).
-- [ ] Testes vitest com updater falso e timers falsos cobrindo os itens acima.
+- [x] `openDownload` só em `available`, com a URL da `releasePageUrl` (RF-6008).
+- [x] `mode: 'off'`: nenhuma chamada ao updater, estado fixo, `checkNow` → `failed` (RF-6013).
+- [x] Erro durante o download → `idle`; a próxima verificação tenta de novo (spec §8).
+- [x] Testes vitest com updater falso e timers falsos cobrindo os itens acima.
 
 ### T6005 — Integração no main, canais IPC e preload
 [ ] T6005
