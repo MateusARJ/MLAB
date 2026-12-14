@@ -136,10 +136,11 @@ Depends On: T6002
 Allowed Paths: `.github/workflows/build-all.yml`
 Prohibited Paths: `apps/**`, `packages/**`, `scripts/**`, `.github/workflows/*` exceto `build-all.yml`
 Checks:
-- [ ] `release_files`: `apps/desktop/dist/latest.yml` (Windows), `apps/desktop/dist/latest-linux.yml` (Linux),
+- [x] `release_files`: `apps/desktop/dist/latest.yml` (Windows), `apps/desktop/dist/latest-linux.yml` (Linux),
   `apps/desktop/dist/latest-mac.yml` (macOS) (RF-6012).
-- [ ] Passo de envio: em tag `https-*` descarta os `latest*.yml`; fora dela falha se o `latest*.yml` da perna não
-  existir (plan §9).
+- [x] Passo de envio: em tag `https-*` descarta os `latest*.yml`; fora dela falha se o `latest*.yml` da perna não
+  existir (plan §9). Simulado localmente nos 4 casos (com/sem yml, tag `https-*`, sem instalador).
+- [x] Passo "Conferir os metadados de atualização" roda também em PR e falha sem `latest*.yml`.
 - [ ] CI do PR verde nas três pernas; o log de build mostra o `latest*.yml` gerado em cada uma.
 
 ### T6009 — Documentação do fluxo de release
