@@ -27,6 +27,11 @@ Feature: `003-classroom-interaction` (canais da 001 incluídos para manter um ú
 | `copyToClipboard(text)` | `write-clipboard-text` | 001 / 002/S7 | Copia texto (link da sala). Escrita feita no main desde 002/S7 (T207); a API exposta não mudou |
 | `getHostKey()` | `get-host-key` | 002/S2 | Retorna `MLAB_HOST_KEY` da execução para o header da sessão do professor (ADR 0006). Em vigor desde 002/S2 (T202) |
 | `getAppInfo()` | `get-app-info` | 021/RF-2101 | Sem parâmetros. Retorna `AppInfo` (`packages/types`): `name`, `version` (`app.getVersion()`), `description` e `copyright` (lido de `build.copyright` do `apps/desktop/package.json`, o mesmo texto do executável), para o rodapé e o diálogo "Sobre". Sem dado sensível. Em vigor desde 021 (T2101) |
+| `getUpdateState()` | `update:get-state` | 060/RF-6014 | Sem parâmetros. Retorna `UpdateState` (`packages/types`). Sem efeito colateral. Detalhes em `060-atualizacao-automatica-desktop/contracts/ipc-update.md`. Em vigor desde 060 (T6001) |
+| `checkForUpdatesNow()` | `update:check-now` | 060/RF-6010 | Sem parâmetros. Verifica na hora e retorna `UpdateCheckResult` (`latest` / `available` / `failed`); `failed` sem verificar com sala ativa ou modo `off`. Em vigor desde 060 (T6001) |
+| `installUpdateNow()` | `update:install-now` | 060/RF-6006 | Sem parâmetros. Só com estado `ready` e sem sala ativa: inicia o encerramento único e instala a versão nova; retorna `boolean`. Em vigor desde 060 (T6001) |
+| `openUpdateDownload()` | `update:open-download` | 060/RF-6008 | Sem parâmetros. Só com estado `available`: abre a página da release, com URL montada no main; retorna `boolean`. Em vigor desde 060 (T6001) |
+| `setUpdateAutoCheck(enabled)` | `update:set-auto-check` | 060/RF-6009 | `boolean` (outro tipo é recusado). Liga/desliga a verificação automática, persistida em `update.json`; retorna `UpdateState`. Em vigor desde 060 (T6001) |
 
 ## Main → Renderer (`webContents.send` / `ipcRenderer.on`)
 
@@ -38,11 +43,12 @@ Feature: `003-classroom-interaction` (canais da 001 incluídos para manter um ú
 | `onAnnotationStateSync(cb)` | `annotation-overlay:state` | `AnnotationSessionState` |
 | `onAnnotationShortcutCommand(cb)` | `annotation-overlay:shortcut` | `AnnotationShortcutCommand` (atalhos globais e duplo Ctrl) |
 | `onAnnotationRaisedHands(cb)` | `annotation-overlay:raised-hands` | `number` — quantidade de mãos levantadas; enviado só ao overlay (017/RF-171, desde T171) |
+| `onUpdateState(cb)` | `update:state` | `UpdateState` (`packages/types`) a cada mudança de estado da atualização, só para a janela principal; o preload descarta payload sem `mode`/`status` válidos (060/RF-6014, desde T6001) |
 
 Todas as funções `on*` retornam uma função de cancelamento da inscrição.
 
 ## Regras
 
-- Tipos de payload vêm de `packages/types` (`CaptureSource`, `CursorState`, `AnnotationSessionState`, `AnnotationShortcutCommand`, `AppInfo`).
+- Tipos de payload vêm de `packages/types` (`CaptureSource`, `CursorState`, `AnnotationSessionState`, `AnnotationShortcutCommand`, `AppInfo`, `UpdateState`).
 - Novo canal exige atualização deste contrato e da interface `ElectronAPI` em `preload.ts`.
 - `getHostKey` nunca é exposto fora do renderer do app (não vai para logs, UI ou rede, exceto o header `X-MLab-Host-Key` para o backend local).

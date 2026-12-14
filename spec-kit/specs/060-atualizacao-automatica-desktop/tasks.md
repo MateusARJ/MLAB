@@ -2,7 +2,7 @@
 
 Feature: `060-atualizacao-automatica-desktop`
 Prerequisites: spec/clarify/plan/checklist/analyze aprovados; ADR 0015 aprovada
-Status: READY
+Status: IN PROGRESS
 
 Regras:
 - `npm --prefix apps/desktop run test` e `npm run lint` verdes antes de marcar `[x]`;
@@ -10,16 +10,16 @@ Regras:
 - branch `feat/atualizacao-automatica-desktop`.
 
 ### T6001 — Tipos de atualização e registro no inventário IPC
-[ ] T6001
+[x] T6001
 Allowed Paths: `packages/types/src/index.ts`, `spec-kit/specs/003-classroom-interaction/contracts/desktop-ipc.md`
 Prohibited Paths: `apps/**`, `packages/ui/**`, `package.json`, `.github/**`
 Checks:
-- [ ] `UpdateMode`, `UpdateStatus`, `UpdateCheckResult`, `UpdateState` exportados de `@mlab/types`, iguais ao
+- [x] `UpdateMode`, `UpdateStatus`, `UpdateCheckResult`, `UpdateState` exportados de `@mlab/types`, iguais ao
   `contracts/ipc-update.md` (C-6002).
-- [ ] Canais `update:get-state`, `update:check-now`, `update:install-now`, `update:open-download`,
+- [x] Canais `update:get-state`, `update:check-now`, `update:install-now`, `update:open-download`,
   `update:set-auto-check` (Renderer → Main) e `update:state` (Main → Renderer) nas tabelas do `desktop-ipc.md`,
   "em vigor desde 060 (T6001)", com referência ao contrato da 060; `UpdateState` na lista de tipos das Regras.
-- [ ] `npm run build` (types) e `npm run lint` verdes.
+- [x] `npm run build` (types) e lint dos pacotes TypeScript verdes (`go vet` sem Go local; backend fora do escopo, coberto pelo CI).
 
 ### T6002 — Dependência e configuração de build
 [ ] T6002

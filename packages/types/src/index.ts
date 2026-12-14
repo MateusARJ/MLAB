@@ -521,3 +521,40 @@ export interface AppInfo {
   /** `Copyright © <ano do build> <titular>`. */
   copyright: string;
 }
+
+// ── Atualização automática do app desktop (060) ──────────────────────────────
+
+/**
+ * Como a atualização funciona nesta instalação (060/C-6006): `auto` baixa e instala (Windows, AppImage),
+ * `notify` só avisa e abre a página da release (macOS, .deb), `off` desliga (edição HTTPS, app não empacotado).
+ */
+export type UpdateMode = 'auto' | 'notify' | 'off';
+
+/**
+ * Situação da atualização (060, spec §8): `idle` nada a mostrar, `checking` verificando, `downloading` baixando
+ * `version` (auto), `ready` `version` baixada e pronta para instalar (auto), `available` `version` disponível para
+ * baixar (notify).
+ */
+export type UpdateStatus = 'idle' | 'checking' | 'downloading' | 'ready' | 'available';
+
+/** Resultado de "Verificar agora" (060/RF-6010). */
+export type UpdateCheckResult = 'latest' | 'available' | 'failed';
+
+/**
+ * Estado da atualização enviado pelo main ao renderer (`update:get-state`, evento `update:state`;
+ * contrato `060-atualizacao-automatica-desktop/contracts/ipc-update.md`).
+ */
+export interface UpdateState {
+  mode: UpdateMode;
+  status: UpdateStatus;
+  /** Versão nova `MAJOR.MINOR.PATCH`; presente em `downloading`, `ready` e `available`. */
+  version?: string;
+  /** Progresso inteiro de 0 a 100; presente só em `downloading`. */
+  percent?: number;
+  /** Preferência "Verificar atualizações automaticamente" (padrão `true`). */
+  autoCheck: boolean;
+  /** `true` enquanto há sala ativa: a interface não oferece ações (060/RF-6004). */
+  roomActive: boolean;
+  /** Último resultado de "Verificar agora" nesta execução; ausente até a primeira. */
+  lastManualResult?: UpdateCheckResult;
+}
