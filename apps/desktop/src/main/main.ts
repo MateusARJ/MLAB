@@ -11,7 +11,7 @@ import {
 } from 'electron'
 import { join } from 'path'
 import { existsSync, appendFileSync, mkdirSync, chmodSync, promises as fsPromises } from 'fs'
-import type { AnnotationSessionState } from '@mlab/types'
+import type { AnnotationSessionState, UpdateState } from '@mlab/types'
 import { CursorPresenceTracker, type CursorTrackingTarget } from './cursorPresence'
 import { AnnotationOverlayManager } from './annotationOverlayWindow'
 import { resolveHostKey } from './hostKey'
@@ -20,9 +20,19 @@ import { buildAppInfo, type AppMeta } from './appInfo'
 import { BACKEND_PORT, BackendManager, buildBackendEnv, createDefaultDeps } from './backendManager'
 import { isOpsShortcut, openOpsSetup } from './opsShortcut'
 import { attachWindowLog } from './windowLog'
+import type { UpdateConfig } from './updateConfig'
+import { loadUpdatePrefs, saveUpdatePrefs } from './updatePrefs'
+import {
+  UpdateManager,
+  resolveUpdateMode,
+  type CancellationTokenLike,
+  type UpdaterLike
+} from './updateManager'
 
 // Injetado pelo electron-vite no build do main (electron.vite.config.ts, 021/C-2105).
 declare const __MLAB_APP_META__: AppMeta
+// Injetado pelo electron-vite no build do main (electron.vite.config.ts, 060/C-6007).
+declare const __MLAB_UPDATE_CONFIG__: UpdateConfig
 
 // Chave de host desta execução (ADR 0006). Resolvida antes de iniciar o backend embarcado,
 // que a herda via process.env; o renderer a obtém pelo IPC 'get-host-key'.
@@ -405,7 +415,82 @@ ipcMain.handle('set-active-room', (_event, room: { id: string; token?: string } 
     annotationOverlayManager.stop()
   }
   logApp(`[Main] activeRoom atualizada: ${room ? room.id : 'nenhuma'}`)
+  // Nada de atualização com sala ativa; ao voltar ao dashboard retoma ou verifica (060/RF-6004).
+  updateManager?.setRoomActive(Boolean(room))
 })
+
+// ── Atualização automática pelo GitHub Releases (060, ADR 0015) ──────────────
+
+let updateManager: UpdateManager | null = null
+
+/** Estado devolvido antes de o manager existir (não deveria acontecer: ele nasce junto com a janela). */
+function offUpdateState(): UpdateState {
+  return { mode: 'off', status: 'idle', autoCheck: true, roomActive: Boolean(activeRoom) }
+}
+
+/**
+ * Cria o manager. O `electron-updater` só é carregado quando o modo não é `off` (edição HTTPS, app não empacotado);
+ * se o carregamento falhar, o recurso fica desligado e o app segue normalmente.
+ */
+function createUpdateManager(): UpdateManager {
+  const config = __MLAB_UPDATE_CONFIG__
+  let mode = resolveUpdateMode({
+    autoUpdate: config.autoUpdate,
+    isPackaged: app.isPackaged,
+    platform: process.platform,
+    appImage: process.env['APPIMAGE']
+  })
+  let updater: UpdaterLike | null = null
+  let createCancellationToken = (): CancellationTokenLike => ({ cancel: () => {} })
+  if (mode !== 'off') {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const lib = require('electron-updater') as typeof import('electron-updater')
+      const autoUpdater = lib.autoUpdater
+      autoUpdater.logger = {
+        info: (msg?: unknown) => logApp(`[Update] ${msg}`),
+        warn: (msg?: unknown) => logApp(`[Update] Aviso: ${msg}`),
+        error: (msg?: unknown) => logApp(`[Update] Erro: ${msg}`),
+        debug: () => {}
+      }
+      updater = autoUpdater as unknown as UpdaterLike
+      createCancellationToken = () => new lib.CancellationToken()
+    } catch (err) {
+      logApp(`[Update] electron-updater indisponível, atualização desligada: ${err}`)
+      mode = 'off'
+    }
+  }
+  const prefsFile = join(app.getPath('userData'), 'update.json')
+  return new UpdateManager({
+    mode,
+    updater,
+    currentVersion: app.getVersion(),
+    owner: config.owner,
+    repo: config.repo,
+    loadPrefs: () => loadUpdatePrefs(prefsFile),
+    savePrefs: (prefs) => saveUpdatePrefs(prefsFile, prefs, undefined, logApp),
+    createCancellationToken,
+    openExternal: (url) => {
+      shell.openExternal(url).catch((err) => logApp(`[Update] Falha ao abrir ${url}: ${err}`))
+    },
+    now: () => Date.now(),
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
+    log: logApp,
+    onState: (state) => {
+      const win = mainWindow
+      if (win && !win.isDestroyed()) win.webContents.send('update:state', state)
+    }
+  })
+}
+
+// Canais do contrato 060/contracts/ipc-update.md. Nenhum recebe URL, caminho ou versão do renderer.
+ipcMain.handle('update:get-state', () => updateManager?.getState() ?? offUpdateState())
+ipcMain.handle('update:check-now', () => updateManager?.checkNow() ?? 'failed')
+ipcMain.handle('update:open-download', () => updateManager?.openDownload() ?? false)
+ipcMain.handle('update:set-auto-check', (_event, enabled: unknown) =>
+  updateManager ? updateManager.setAutoCheck(enabled) : offUpdateState()
+)
 
 ipcMain.handle('set-content-protection', (event, enabled: boolean) => {
   const targetWin = BrowserWindow.fromWebContents(event.sender)
@@ -719,6 +804,11 @@ app.whenReady().then(() => {
 
   // 1. Cria a janela do professor IMEDIATAMENTE (sem travar à espera do servidor Go)
   createWindow()
+
+  // Atualização automática (060): primeira verificação 10 s depois, nunca com sala ativa.
+  updateManager = createUpdateManager()
+  updateManager.setRoomActive(Boolean(activeRoom))
+  updateManager.start()
 
   // 2. Inicia o servidor Go SFU invisível em segundo plano de forma assíncrona
   startBackendServer().catch((err) => {

@@ -78,22 +78,23 @@ Checks:
 - [x] Testes vitest com updater falso e timers falsos cobrindo os itens acima.
 
 ### T6005 — Integração no main, canais IPC e preload
-[ ] T6005
+[x] T6005
 Depends On: T6004
 Allowed Paths: `apps/desktop/src/main/main.ts`, `apps/desktop/src/main/preload.ts`, `apps/desktop/src/test/setup.ts`
 Prohibited Paths: `apps/desktop/src/renderer/**`, `apps/desktop/src/main/updateManager.ts`,
 `apps/desktop/package.json`, `packages/**`, `apps/web/**`, `apps/backend/**`, `.github/**`
 Checks:
-- [ ] `require('electron-updater')` tardio e protegido só com modo ≠ `off`; falha → `off` + log `[Update]`.
-- [ ] `autoDownload = false`, `autoInstallOnAppQuit = false`, `allowDowngrade = false`, `allowPrerelease = false`,
-  `logger` ligado ao `logApp` (C-6005, RN-6001, RF-6001, RNF-6004).
-- [ ] Manager criado no `whenReady` depois de `createWindow()`; `start()` chamado; `onState` envia `update:state` à
+- [x] `require('electron-updater')` tardio e protegido só com modo ≠ `off`; falha → `off` + log `[Update]`.
+- [x] `autoDownload = false`, `autoInstallOnAppQuit = false`, `allowDowngrade = false`, `allowPrerelease = false`,
+  `logger` ligado ao `logApp` (C-6005, RN-6001, RF-6001, RNF-6004). Os quatro valores são aplicados no construtor
+  do `UpdateManager` (coberto pelo `updateManager.test.ts`); o main liga o `logger`.
+- [x] Manager criado no `whenReady` depois de `createWindow()`; `start()` chamado; `onState` envia `update:state` à
   janela principal.
-- [ ] `set-active-room` chama `setRoomActive` (RF-6004).
-- [ ] Handlers `update:*` conforme o contrato (sem parâmetros, exceto `set-auto-check` booleano validado).
-- [ ] `preload.ts`: `getUpdateState`, `checkForUpdatesNow`, `installUpdateNow`, `openUpdateDownload`,
+- [x] `set-active-room` chama `setRoomActive` (RF-6004).
+- [x] Handlers `update:*` conforme o contrato (sem parâmetros, exceto `set-auto-check` booleano validado).
+- [x] `preload.ts`: `getUpdateState`, `checkForUpdatesNow`, `installUpdateNow`, `openUpdateDownload`,
   `setUpdateAutoCheck`, `onUpdateState` (filtra payload inválido), tipados por `@mlab/types`.
-- [ ] Mock dos métodos novos em `src/test/setup.ts`; `getUpdateState` devolve `mode: 'off'` por padrão, para os
+- [x] Mock dos métodos novos em `src/test/setup.ts`; `getUpdateState` devolve `mode: 'off'` por padrão, para os
   testes das páginas (fora do escopo) não mudarem.
 
 ### T6006 — Instalação pelo encerramento único

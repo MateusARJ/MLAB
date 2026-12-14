@@ -7,12 +7,20 @@ import type {
   CaptureSource,
   CaptureSourceType,
   CursorState,
-  RecordingFormat
+  RecordingFormat,
+  UpdateCheckResult,
+  UpdateMode,
+  UpdateState,
+  UpdateStatus
 } from '@mlab/types'
 
 /** Estado do backend embarcado (053, contrato ipc-backend-status.md). Igual ao BackendStatus do main. */
 export type BackendStatus = 'down' | 'restarting' | 'up' | 'failed'
 const BACKEND_STATUSES: readonly BackendStatus[] = ['down', 'restarting', 'up', 'failed']
+
+/** Valores aceitos no evento `update:state` (060, contrato ipc-update.md). */
+const UPDATE_MODES: readonly UpdateMode[] = ['auto', 'notify', 'off']
+const UPDATE_STATUSES: readonly UpdateStatus[] = ['idle', 'checking', 'downloading', 'ready', 'available']
 
 /**
  * Preload script — expõe APIs do Electron ao renderer de forma segura.
@@ -164,6 +172,24 @@ export interface ElectronAPI {
    * Inscreve o overlay para receber a quantidade de mãos levantadas (017, RF-171).
    */
   onAnnotationRaisedHands: (cb: (count: number) => void) => () => void
+
+  /** Estado atual da atualização automática (060, `update:get-state`). */
+  getUpdateState: () => Promise<UpdateState>
+
+  /** "Verificar agora" (060/RF-6010, `update:check-now`). */
+  checkForUpdatesNow: () => Promise<UpdateCheckResult>
+
+  /** "Reiniciar e atualizar": só com a atualização pronta e sem sala (060/RF-6006, `update:install-now`). */
+  installUpdateNow: () => Promise<boolean>
+
+  /** "Baixar" no macOS e no .deb: abre a página da release (060/RF-6008, `update:open-download`). */
+  openUpdateDownload: () => Promise<boolean>
+
+  /** Liga/desliga a verificação automática (060/RF-6009, `update:set-auto-check`). */
+  setUpdateAutoCheck: (enabled: boolean) => Promise<UpdateState>
+
+  /** Inscreve um callback para as mudanças de estado da atualização (060, `update:state`). Devolve a remoção. */
+  onUpdateState: (cb: (state: UpdateState) => void) => () => void
 }
 
 const api: ElectronAPI = {
@@ -261,6 +287,27 @@ const api: ElectronAPI = {
     ipcRenderer.on('backend:status', listener)
     return () => {
       ipcRenderer.removeListener('backend:status', listener)
+    }
+  },
+  getUpdateState: () => ipcRenderer.invoke('update:get-state'),
+  checkForUpdatesNow: () => ipcRenderer.invoke('update:check-now'),
+  installUpdateNow: () => ipcRenderer.invoke('update:install-now'),
+  openUpdateDownload: () => ipcRenderer.invoke('update:open-download'),
+  setUpdateAutoCheck: (enabled) => ipcRenderer.invoke('update:set-auto-check', enabled),
+  onUpdateState: (cb) => {
+    const listener = (_event: unknown, state: UpdateState) => {
+      if (
+        state &&
+        UPDATE_MODES.includes(state.mode) &&
+        UPDATE_STATUSES.includes(state.status) &&
+        typeof cb === 'function'
+      ) {
+        cb(state)
+      }
+    }
+    ipcRenderer.on('update:state', listener)
+    return () => {
+      ipcRenderer.removeListener('update:state', listener)
     }
   }
 }
