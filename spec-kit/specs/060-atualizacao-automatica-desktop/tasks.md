@@ -112,7 +112,7 @@ Checks:
 - [x] Encerramento sem atualização pronta igual ao de hoje (testes existentes verdes).
 
 ### T6007 — Rodapé e "Sobre" com o estado da atualização
-[ ] T6007
+[x] T6007
 Depends On: T6005
 Allowed Paths: `apps/desktop/src/renderer/hooks/useUpdateState.ts`,
 `apps/desktop/src/renderer/hooks/useUpdateState.test.ts`, `apps/desktop/src/renderer/components/AppInfoFooter.tsx`,
@@ -120,15 +120,15 @@ Allowed Paths: `apps/desktop/src/renderer/hooks/useUpdateState.ts`,
 Prohibited Paths: `apps/desktop/src/main/**`, `apps/desktop/src/renderer/pages/**`,
 `apps/desktop/src/renderer/services/**`, `apps/desktop/package.json`, `packages/**`, `apps/web/**`
 Checks:
-- [ ] `useUpdateState` lê o estado inicial e se inscreve em `onUpdateState`; falha do IPC → `null` (nada muda na UI).
-- [ ] Rodapé: "Baixando a versão X.Y.Z… NN%", "Versão X.Y.Z pronta · Reiniciar e atualizar", "Versão X.Y.Z disponível
+- [x] `useUpdateState` lê o estado inicial e se inscreve em `onUpdateState`; falha do IPC → `null` (nada muda na UI).
+- [x] Rodapé: "Baixando a versão X.Y.Z… NN%", "Versão X.Y.Z pronta · Reiniciar e atualizar", "Versão X.Y.Z disponível
   · Baixar"; nada a mais nos outros estados, com `mode: 'off'` ou com `roomActive` (C-6001, RF-6014).
-- [ ] "Reiniciar e atualizar" chama `installUpdateNow`; "Baixar" chama `openUpdateDownload`.
-- [ ] "Sobre": "Verificar agora" (desabilitado enquanto `checking`), mensagem do resultado ("Você está na versão mais
+- [x] "Reiniciar e atualizar" chama `installUpdateNow`; "Baixar" chama `openUpdateDownload`.
+- [x] "Sobre": "Verificar agora" (desabilitado enquanto `checking`), mensagem do resultado ("Você está na versão mais
   recente", "Versão X.Y.Z disponível", "Não foi possível verificar") e caixa "Verificar atualizações
   automaticamente"; nada disso com `mode: 'off'` (RF-6010, RF-6009).
-- [ ] Botões e caixa alcançáveis pelo teclado; progresso em texto (RNF-6006).
-- [ ] Testes da 021 continuam verdes; testes novos para cada estado.
+- [x] Botões e caixa alcançáveis pelo teclado; progresso em texto (RNF-6006).
+- [x] Testes da 021 continuam verdes; testes novos para cada estado.
 
 ### T6008 — Metadados de atualização na release
 [ ] T6008
