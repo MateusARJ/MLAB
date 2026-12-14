@@ -4,7 +4,8 @@ Feature: `060-atualizacao-automatica-desktop`
 Mode: READ-ONLY sobre o código (só este arquivo e o `tasks.md` são escritos)
 Data: 2026-12-14
 Commits avaliados: `26a5fd2` (ADR 0015) a T6015 (foco do popup), na branch `feat/atualizacao-automatica-desktop`
-Status: OPEN — falta só o CI do PR (T6008) e os passos do responsável fora do código (§6)
+Status: OPEN — código entregue na `main` pelo PR #198 (2.7.0); restam as validações em outras plataformas (§2) e os
+passos do responsável fora do código (§6)
 
 ## Entradas
 
@@ -80,7 +81,8 @@ Nenhum automatizável no escopo. Os itens do §2 dependem de outras plataformas 
 
 ## 6. Pendências fora do código (responsável)
 
-- **CI do PR (T6008):** conferir que as três pernas passam no novo passo "Conferir os metadados de atualização".
+- **CI do PR (T6008):** confirmado no PR #198. As três pernas passaram no passo "Conferir os metadados de
+  atualização", que achou `latest.yml`, `latest-linux.yml` e `latest-mac.yml`. Merge em 2026-12-14 (`2a5f015`).
 - **Ruleset de tag `v*`** no GitHub (ADR 0015 §3): só o responsável cria; ninguém altera nem apaga.
 - **Edição HTTPS:** no próximo rebase da `edicao/https-lan`, `"mlab": { "autoUpdate": false }` no
   `apps/desktop/package.json` da edição (C-6007, `docs/versionamento.md` §5).
