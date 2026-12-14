@@ -149,7 +149,23 @@ Pré-requisitos: tudo o que vai sair na release está mergeado na `main`, com `n
    versão do `package.json`.
 
 3. **Conferir** na página de [Releases](https://github.com/MateusARJ/MLAB/releases) os arquivos
-   `MLab-Setup-X.Y.Z.exe`, `MLab-Mac-X.Y.Z.dmg`/`.zip` e `MLab-Linux-X.Y.Z.AppImage`/`.deb`.
+   `MLab-Setup-X.Y.Z.exe`, `MLab-Mac-X.Y.Z.dmg`/`.zip` e `MLab-Linux-X.Y.Z.AppImage`/`.deb`, e os metadados de
+   atualização `latest.yml`, `latest-linux.yml` e `latest-mac.yml` (`gh release view vX.Y.Z --json assets`).
+
+> **Publicar a release atualiza os professores** (ADR 0015, feature 060). Quando a release sai do rascunho como
+> **Latest**, o app do professor (a partir da versão que trouxe a 060) passa a encontrá-la:
+> - no Windows e no AppImage, baixa sozinho e instala quando o professor fecha o app ou escolhe "Reiniciar e
+>   atualizar";
+> - no macOS e no `.deb`, só avisa e oferece "Baixar".
+>
+> O app nunca verifica nem baixa com sala ativa, e sem internet nada acontece. Por isso o rascunho só sai com os três
+> builds verdes: uma release publicada chega a todas as instalações. Não publique release só para teste. Para testar
+> o update, use o E2E local da `060/tasks.md` (T6010), que não publica nada.
+>
+> **Edição HTTPS:** releases `https-v*` saem com `--latest=false` e sem os `latest*.yml`. Ao atualizar a
+> `edicao/https-lan` por rebase sobre a `main`, mantenha `"mlab": { "autoUpdate": false }` no
+> `apps/desktop/package.json` da edição. Sem isso, a edição HTTPS oferece o instalador da edição principal
+> (060/C-6007).
 
 > **A release traz o código-fonte.** A tag aponta para o commit da `main` que gerou a versão, e o GitHub anexa
 > automaticamente `Source code (zip)` e `Source code (tar.gz)` ao lado dos instaladores.

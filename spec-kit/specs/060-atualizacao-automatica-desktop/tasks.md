@@ -144,14 +144,14 @@ Checks:
 - [ ] CI do PR verde nas três pernas; o log de build mostra o `latest*.yml` gerado em cada uma.
 
 ### T6009 — Documentação do fluxo de release
-[ ] T6009
+[x] T6009
 Depends On: T6008
 Allowed Paths: `docs/versionamento.md`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/**`, `spec-kit/docs/adrs/**`
 Checks:
-- [ ] §5 explica que publicar a release (sair do rascunho como Latest) passa a oferecer a versão aos professores
+- [x] §5 explica que publicar a release (sair do rascunho como Latest) passa a oferecer a versão aos professores
   (ADR 0015).
-- [ ] Registra que o rebase da `edicao/https-lan` precisa de `mlab.autoUpdate: false` (C-6007).
+- [x] Registra que o rebase da `edicao/https-lan` precisa de `mlab.autoUpdate: false` (C-6007).
 
 ### T6010 — Validação E2E local
 [ ] T6010
