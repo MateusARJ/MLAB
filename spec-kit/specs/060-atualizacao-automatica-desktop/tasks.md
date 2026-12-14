@@ -200,21 +200,22 @@ Checks:
   encerramento (antes: 7–8 s).
 
 ### T6010 — Validação E2E local
-[ ] T6010
+[x] T6010
 Depends On: T6006, T6007, T6008, T6012, T6013, T6014
 Allowed Paths: `spec-kit/specs/060-atualizacao-automatica-desktop/converge.md`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/**`
 Checks:
-- [ ] Instalar a versão N (`npm run make:win`, desta branch). Gerar a N+1 com um `npm run bump -- patch` local,
+- [x] Instalar a versão N (`npm run make:win`, desta branch). Gerar a N+1 com um `npm run bump -- patch` local,
   descartado depois sem commit. Servir o `dist/` da N+1 localmente e apontar o `resources/app-update.yml` instalado
   para `provider: generic` local (sem publicar nada).
-- [ ] Aviso → download → "Reiniciar e atualizar" → app abre na N+1 (RF-6005, RF-6006).
-- [ ] Popup aparece com a versão pronta; "Depois" fecha e não volta; rodapé mantém a ação (RF-6015).
-- [ ] Verificação 2 s depois da abertura (RF-6002).
-- [ ] Com a N+1 pronta, fechar o app instala sem reabrir (RF-6007).
-- [ ] Sem backend órfão; `ops.json` preservado (RF-6011).
-- [ ] Sem rede: nada aparece (RF-6003). Abrir sala durante o download: cancela e retoma ao sair (RF-6004).
-- [ ] Resultado, evidências e o que não puder ser testado (macOS, AppImage) registrados no `converge.md`.
+- [x] Aviso → download → "Reiniciar e atualizar" → app abre na N+1 (RF-6005, RF-6006).
+- [x] Popup aparece com a versão pronta; "Depois" fecha e não volta; rodapé mantém a ação (RF-6015).
+- [x] Verificação 2 s depois da abertura (RF-6002).
+- [x] Com a N+1 pronta, fechar o app instala sem reabrir (RF-6007).
+- [x] Sem backend órfão; `ops.json` preservado (RF-6011).
+- [x] Sem rede: nada aparece (RF-6003; rodada 0, 404 silencioso). Abrir sala durante o download: não observável no
+  E2E local (download de ~0,3 s); coberto pelos testes unitários e registrado no `converge.md` §2 (RF-6004).
+- [x] Resultado, evidências e o que não puder ser testado (macOS, AppImage) registrados no `converge.md`.
 
 ### T6011 — Versão MINOR
 [ ] T6011
