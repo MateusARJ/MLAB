@@ -7,13 +7,15 @@ import type { UpdatePrefs } from './updatePrefs'
  * Máquina de estados da spec §8 sobre o `electron-updater`, com as dependências injetadas para teste (padrão do
  * `backendManager.ts`). Regras centrais:
  * - nada acontece com sala ativa; um download em andamento é cancelado e retomado ao sair da sala (RF-6004);
- * - verificação automática 10 s depois da partida e ao voltar ao dashboard, no máximo a cada 4 h (C-6003);
+ * - verificação automática 2 s depois de toda partida e, ao voltar ao dashboard, no máximo 1 vez por hora
+ *   (C-6003 revista);
  * - erros e falta de internet são silenciosos (RF-6003);
  * - a instalação só é lançada pelo encerramento único do app, por `installOnExit` (C-6005).
  */
 
-export const INITIAL_CHECK_DELAY_MS = 10_000
-export const AUTO_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
+export const INITIAL_CHECK_DELAY_MS = 2_000
+/** Intervalo mínimo entre verificações automáticas na volta ao dashboard; a de partida ignora (C-6003 revista). */
+export const AUTO_CHECK_INTERVAL_MS = 60 * 60 * 1000
 export const CHECK_TIMEOUT_MS = 30_000
 
 const VERSION_RE = /^\d+\.\d+\.\d+$/
@@ -123,13 +125,13 @@ export class UpdateManager {
     updater.on('error', (err) => this.deps.log(`[Update] Erro do updater: ${errorText(err)}`))
   }
 
-  /** Agenda a primeira verificação automática (RF-6002). */
+  /** Agenda a verificação de partida, que ignora o intervalo mínimo (RF-6002, C-6003 revista). */
   start(): void {
     this.deps.log(`[Update] Modo: ${this.deps.mode}; verificação automática ${this.prefs.autoCheck ? 'ligada' : 'desligada'}`)
     if (!this.active) return
     this.startTimer = this.deps.setTimeout(() => {
       this.startTimer = null
-      this.maybeAutoCheck()
+      this.maybeAutoCheck({ ignoreInterval: true })
     }, INITIAL_CHECK_DELAY_MS)
   }
 
@@ -253,10 +255,10 @@ export class UpdateManager {
     return this.deps.mode !== 'off' && this.deps.updater !== null
   }
 
-  private maybeAutoCheck(): void {
+  private maybeAutoCheck(opts: { ignoreInterval?: boolean } = {}): void {
     if (!this.active || this.roomActive || !this.prefs.autoCheck || this.status !== 'idle') return
     const last = this.prefs.lastAutoCheckAt
-    if (last !== null && this.deps.now() - last < AUTO_CHECK_INTERVAL_MS) return
+    if (!opts.ignoreInterval && last !== null && this.deps.now() - last < AUTO_CHECK_INTERVAL_MS) return
     void this.runCheck('auto')
   }
 

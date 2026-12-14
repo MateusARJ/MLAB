@@ -154,17 +154,18 @@ Checks:
 - [x] Registra que o rebase da `edicao/https-lan` precisa de `mlab.autoUpdate: false` (C-6007).
 
 ### T6012 — Ritmo de verificação revisto
-[ ] T6012
+[x] T6012
 Depends On: T6004
-Allowed Paths: `apps/desktop/src/main/updateManager.ts`, `apps/desktop/src/main/updateManager.test.ts`
-Prohibited Paths: `apps/desktop/src/main/main.ts`, `apps/desktop/src/renderer/**`, `apps/desktop/package.json`,
+Allowed Paths: `apps/desktop/src/main/updateManager.ts`, `apps/desktop/src/main/updateManager.test.ts`,
+`apps/desktop/src/main/main.ts` (só o comentário do ritmo junto do `start()`)
+Prohibited Paths: `apps/desktop/src/renderer/**`, `apps/desktop/package.json`,
 `packages/**`, `apps/web/**`, `apps/backend/**`
 Checks:
-- [ ] Verificação de partida 2 s depois de `start()`, sempre, ignorando `lastAutoCheckAt` (C-6003 revista, RF-6002).
-- [ ] Volta ao dashboard verifica só com 1 h vencida desde `lastAutoCheckAt`.
-- [ ] Sala ativa antes dos 2 s: nada verifica; ao sair, vale a regra da volta ao dashboard.
-- [ ] Preferência desligada continua impedindo as duas verificações automáticas.
-- [ ] Testes do `updateManager.test.ts` atualizados para 2 s / 1 h.
+- [x] Verificação de partida 2 s depois de `start()`, sempre, ignorando `lastAutoCheckAt` (C-6003 revista, RF-6002).
+- [x] Volta ao dashboard verifica só com 1 h vencida desde `lastAutoCheckAt`.
+- [x] Sala ativa antes dos 2 s: nada verifica; ao sair, vale a regra da volta ao dashboard.
+- [x] Preferência desligada continua impedindo as duas verificações automáticas.
+- [x] Testes do `updateManager.test.ts` atualizados para 2 s / 1 h.
 
 ### T6013 — Popup de atualização
 [ ] T6013

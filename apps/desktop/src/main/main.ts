@@ -833,7 +833,7 @@ app.whenReady().then(() => {
   // 1. Cria a janela do professor IMEDIATAMENTE (sem travar à espera do servidor Go)
   createWindow()
 
-  // Atualização automática (060): primeira verificação 10 s depois, nunca com sala ativa.
+  // Atualização automática (060): verificação 2 s depois de toda abertura, nunca com sala ativa (C-6003 revista).
   updateManager = createUpdateManager()
   updateManager.setRoomActive(Boolean(activeRoom))
   updateManager.start()

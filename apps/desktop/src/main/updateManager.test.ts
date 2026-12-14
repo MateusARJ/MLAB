@@ -161,7 +161,7 @@ describe('UpdateManager', () => {
     expect(h.listeners['error']).toBeTypeOf('function')
   })
 
-  it('verifica 10 s depois de iniciar (RF-6002)', () => {
+  it('verifica 2 s depois de iniciar (RF-6002, C-6003 revista)', () => {
     const h = createHarness()
     h.manager.start()
     h.advance(INITIAL_CHECK_DELAY_MS - 1)
@@ -171,20 +171,40 @@ describe('UpdateManager', () => {
     expect(h.last().status).toBe('checking')
   })
 
-  it('não verifica antes de 4 h desde a última verificação automática (C-6003)', () => {
-    const now = 1_000_000_000_000
-    const h = createHarness({ now, prefs: { lastAutoCheckAt: now - AUTO_CHECK_INTERVAL_MS + 60_000 } })
-    h.manager.start()
-    h.advance(INITIAL_CHECK_DELAY_MS)
-    expect(h.updater.checkForUpdates).not.toHaveBeenCalled()
+  it('usa 2 s e 1 h (C-6003 revista)', () => {
+    expect(INITIAL_CHECK_DELAY_MS).toBe(2_000)
+    expect(AUTO_CHECK_INTERVAL_MS).toBe(60 * 60 * 1000)
   })
 
-  it('verifica quando as 4 h já passaram', () => {
+  it('a verificação de partida ignora o intervalo (toda abertura verifica)', () => {
     const now = 1_000_000_000_000
-    const h = createHarness({ now, prefs: { lastAutoCheckAt: now - AUTO_CHECK_INTERVAL_MS } })
+    const h = createHarness({ now, prefs: { lastAutoCheckAt: now - 60_000 } })
     h.manager.start()
     h.advance(INITIAL_CHECK_DELAY_MS)
     expect(h.updater.checkForUpdates).toHaveBeenCalledTimes(1)
+  })
+
+  it('na volta ao dashboard só verifica com 1 h vencida', async () => {
+    const now = 1_000_000_000_000
+    const h = createHarness({ now, prefs: { lastAutoCheckAt: now - AUTO_CHECK_INTERVAL_MS + 60_000 } })
+    h.manager.setRoomActive(true)
+    h.manager.setRoomActive(false)
+    expect(h.updater.checkForUpdates).not.toHaveBeenCalled()
+    h.advance(60_000)
+    h.manager.setRoomActive(true)
+    h.manager.setRoomActive(false)
+    expect(h.updater.checkForUpdates).toHaveBeenCalledTimes(1)
+  })
+
+  it('sala aberta antes dos 2 s: nada verifica; a volta ao dashboard segue o intervalo', () => {
+    const now = 1_000_000_000_000
+    const h = createHarness({ now, prefs: { lastAutoCheckAt: now - 60_000 } })
+    h.manager.start()
+    h.manager.setRoomActive(true)
+    h.advance(INITIAL_CHECK_DELAY_MS)
+    expect(h.updater.checkForUpdates).not.toHaveBeenCalled()
+    h.manager.setRoomActive(false)
+    expect(h.updater.checkForUpdates).not.toHaveBeenCalled()
   })
 
   it('não verifica sozinho com a preferência desligada (RF-6009)', () => {
