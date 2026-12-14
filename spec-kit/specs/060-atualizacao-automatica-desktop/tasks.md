@@ -98,18 +98,18 @@ Checks:
   testes das páginas (fora do escopo) não mudarem.
 
 ### T6006 — Instalação pelo encerramento único
-[ ] T6006
+[x] T6006
 Depends On: T6005
 Allowed Paths: `apps/desktop/src/main/main.ts`
 Prohibited Paths: `apps/desktop/src/main/updateManager.ts`, `apps/desktop/src/renderer/**`, `apps/desktop/installer/**`,
 `apps/desktop/package.json`, `packages/**`, `apps/web/**`, `apps/backend/**`
 Checks:
-- [ ] `shutdown(reason)` chama `installOnExit({ runAfter })` imediatamente antes de `app.exit(0)` no fim normal e no
+- [x] `shutdown(reason)` chama `installOnExit({ runAfter })` imediatamente antes de `app.exit(0)` no fim normal e no
   timeout de 8 s: `runAfter = true` com `'update'`, `false` com `'before-quit'`; `SIGINT`/`SIGTERM` não instalam
   (C-6005, RF-6006, RF-6007).
-- [ ] `update:install-now` só inicia `shutdown('update')` quando `canInstall()`; retorna boolean.
-- [ ] Log `[Update]` do pedido de instalação.
-- [ ] Encerramento sem atualização pronta igual ao de hoje (testes existentes verdes).
+- [x] `update:install-now` só inicia `shutdown('update')` quando `canInstall()`; retorna boolean.
+- [x] Log `[Update]` do pedido de instalação.
+- [x] Encerramento sem atualização pronta igual ao de hoje (testes existentes verdes).
 
 ### T6007 — Rodapé e "Sobre" com o estado da atualização
 [ ] T6007

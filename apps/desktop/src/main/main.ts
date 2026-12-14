@@ -488,6 +488,16 @@ function createUpdateManager(): UpdateManager {
 ipcMain.handle('update:get-state', () => updateManager?.getState() ?? offUpdateState())
 ipcMain.handle('update:check-now', () => updateManager?.checkNow() ?? 'failed')
 ipcMain.handle('update:open-download', () => updateManager?.openDownload() ?? false)
+// "Reiniciar e atualizar" (060/RF-6006): só com a atualização pronta e sem sala; instala pelo encerramento único.
+ipcMain.handle('update:install-now', () => {
+  if (!updateManager?.canInstall()) {
+    logApp('[Update] Pedido de instalação recusado: atualização não está pronta ou há sala ativa')
+    return false
+  }
+  logApp('[Update] Reiniciar e atualizar pedido pelo professor')
+  void shutdown('update')
+  return true
+})
 ipcMain.handle('update:set-auto-check', (_event, enabled: unknown) =>
   updateManager ? updateManager.setAutoCheck(enabled) : offUpdateState()
 )
@@ -722,17 +732,35 @@ const SHUTDOWN_TIMEOUT_MS = 8000
 let shutdownPromise: Promise<void> | null = null
 
 /**
- * Encerra o app uma única vez: sala ativa (alunos avisados) → overlay e rastreador → backend → app.exit(0).
+ * Atualização baixada a instalar no fim do encerramento (060/C-6005): reabrindo o app ("Reiniciar e atualizar"),
+ * sem reabrir (o professor fechou o app) ou nenhuma (sinal do sistema: desligamento ou logoff).
+ */
+function installRunAfterFor(reason: string): boolean | null {
+  if (reason === 'update') return true
+  if (reason === 'before-quit') return false
+  return null
+}
+
+/**
+ * Encerra o app uma única vez: sala ativa (alunos avisados) → overlay e rastreador → backend → instalação da
+ * atualização pronta, se houver (060/C-6005) → app.exit(0).
  * Estourando 8 s, encerra o backend de forma síncrona e sai mesmo assim.
  */
 function shutdown(reason: string): Promise<void> {
   if (shutdownPromise) return shutdownPromise
   logApp(`[Main] Encerramento iniciado (motivo: ${reason})`)
 
+  // O instalador só é lançado com sala, overlay e backend já encerrados, imediatamente antes de sair.
+  const installRunAfter = installRunAfterFor(reason)
+  const exitApp = (): void => {
+    if (installRunAfter !== null) updateManager?.installOnExit({ runAfter: installRunAfter })
+    app.exit(0)
+  }
+
   const timer = setTimeout(() => {
     logApp(`[Main] Encerramento excedeu ${SHUTDOWN_TIMEOUT_MS} ms: backend encerrado de forma síncrona`)
     backend.forceKillSync()
-    app.exit(0)
+    exitApp()
   }, SHUTDOWN_TIMEOUT_MS)
 
   // Sem sala ativa o backend não é mais necessário: bloqueia já uma partida em andamento (RF-3406).
@@ -759,7 +787,7 @@ function shutdown(reason: string): Promise<void> {
   })().finally(() => {
     clearTimeout(timer)
     logApp(`[Main] Encerramento concluído em ${Date.now() - started} ms`)
-    app.exit(0)
+    exitApp()
   })
   return shutdownPromise
 }
