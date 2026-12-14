@@ -3,7 +3,8 @@
 Feature: `060-atualizacao-automatica-desktop`
 Status: CLOSED
 
-C-6001 a C-6004 aprovadas pelo responsável em 2026-12-14. C-6005 a C-6009 são decisões técnicas tomadas a partir do
+C-6001 a C-6004 aprovadas pelo responsável em 2026-12-14; C-6001 e C-6003 revistas e C-6010 aprovada no mesmo dia,
+depois do primeiro E2E (2.6.0 → 2.6.1). C-6005 a C-6009 são decisões técnicas tomadas a partir do
 código-fonte do `electron-updater` 6.1.9 e do `electron-builder` 24.13.3 instalados, registradas para revisão no
 `analyze.md`.
 
@@ -23,6 +24,8 @@ código-fonte do `electron-updater` 6.1.9 e do `electron-builder` 24.13.3 instal
   - Edição HTTPS e app não empacotado: rodapé e "Sobre" exatamente como na 021.
   - A tela da sala não muda.
 - **Impacto em spec:** RF-6010, RF-6014 e RNF-6006 passam a citar o rodapé e o "Sobre".
+- **Revisão (2026-12-14, depois do E2E):** o responsável prefere ser avisado por popup. O rodapé e o "Sobre" ficam
+  como acima, e o popup da C-6010 passa a ser o aviso principal.
 
 ## C-6002 — Onde ficam o contrato IPC e o tipo do estado
 
@@ -47,6 +50,13 @@ código-fonte do `electron-updater` 6.1.9 e do `electron-builder` 24.13.3 instal
   - Timeout de **30 s** por verificação; estourado, conta como erro silencioso (RF-6003).
   - "Verificar agora" ignora o intervalo e não atualiza o horário da última verificação automática.
 - **Impacto em spec:** RF-6002, RF-6003.
+
+- **Revisão (2026-12-14, depois do E2E):** o responsável pediu verificação mais rápida. No E2E a consulta levou
+  ~50 ms (dois arquivos pequenos). Resposta aprovada:
+  - atraso inicial de **2 s** e verificação em **toda abertura** do app, sem intervalo mínimo;
+  - ao voltar ao dashboard, no máximo **1 vez por hora**, contada de `lastAutoCheckAt`;
+  - timeout de 30 s e "Verificar agora" sem mudança.
+  - Substitui 10 s / 4 h. Impacto: RF-6002, T6012.
 
 ## C-6004 — Aviso no macOS
 
@@ -122,6 +132,26 @@ código-fonte do `electron-updater` 6.1.9 e do `electron-builder` 24.13.3 instal
     e lê o feed `.atom`.
 - **Impacto em plan:** Dependencies do Scope Lock.
 
+## C-6010 — Popup de atualização
+
+- **Contexto:** no E2E o aviso apareceu só no rodapé, e o responsável quer um popup.
+- **Opções de tipo:** (A) janela dentro do MLab; (B) notificação do sistema; (C) as duas. **Aprovada: A.**
+- **Opções de momento:** (A) só quando estiver pronta / disponível; (B) ao achar e quando pronta. **Aprovada: A.**
+- **Resposta aprovada:**
+  - Diálogo modal no centro da janela, no estilo do "Sobre" (`role="dialog"`, `aria-modal`, título rotulado, foco no
+    botão principal, Esc = "Depois").
+  - Auto/pronta: título "Atualização pronta", texto "A versão X.Y.Z do MLab foi baixada. Reinicie agora para
+    instalar, ou ela será instalada quando você fechar o MLab." e botões "Reiniciar e atualizar" e "Depois".
+  - Aviso/disponível (macOS/.deb): título "Nova versão disponível", texto "A versão X.Y.Z do MLab está disponível
+    para download." e botões "Baixar" e "Depois".
+  - "Depois" vale para a versão nesta execução do app. A lembrança fica no renderer (escopo do módulo do hook), sem
+    canal IPC novo nem persistência.
+  - Fica nas telas de identificação e de dashboard: é renderizado pelo `AppInfoFooter`, que já existe só nelas. A
+    tela da sala não muda, e com `roomActive` o popup não aparece.
+  - O "Sobre" e o popup não abrem juntos: com o "Sobre" aberto, o popup espera ele fechar.
+- **Impacto em spec:** US-6001, RF-6015. **Impacto em plan/tasks:** novo componente `UpdatePrompt`, T6013. Contrato
+  IPC sem mudança.
+
 ## Perguntas resolvidas
 
 - [x] C-6001
@@ -133,6 +163,7 @@ código-fonte do `electron-updater` 6.1.9 e do `electron-builder` 24.13.3 instal
 - [x] C-6007
 - [x] C-6008
 - [x] C-6009
+- [x] C-6010
 
 ## Resultado da clarificação
 

@@ -64,7 +64,10 @@ Como professor, quero ser avisado de que existe uma versão nova do MLab, para n
 corrigidos.
 
 - Dado que o app está aberto, com internet e sem sala ativa, quando existe uma release publicada mais nova que a
-  instalada, então vejo um aviso com o número da versão nova.
+  instalada, então vejo um popup com o número da versão nova quando ela estiver pronta para instalar (ou, no macOS e
+  no `.deb`, disponível para baixar), além do aviso no rodapé.
+- Dado que fechei o popup com "Depois", então ele não aparece de novo para a mesma versão até eu reabrir o app; o
+  aviso do rodapé continua.
 - Dado que estou sem internet, quando o app verifica, então nada aparece e o app funciona normalmente.
 
 ### US-6002 — Atualizar sem passo manual (Windows e AppImage)
@@ -104,9 +107,9 @@ Como professor (ou técnico do laboratório), quero desligar a verificação aut
 
 - RF-6001: o app verifica se há versão nova consultando a release marcada como **Latest** do repositório do MLab no
   GitHub. Rascunhos e releases não marcadas como Latest (como as `https-*`) nunca são oferecidos (US-6001).
-- RF-6002: a verificação automática acontece 10 s depois da abertura do app e ao voltar ao dashboard (sala
-  encerrada), no máximo uma vez a cada 4 h (horário da última verificação automática persistido), com timeout de 30 s
-  (C-6003) (US-6001).
+- RF-6002: a verificação automática acontece 2 s depois de toda abertura do app, sem intervalo mínimo, e ao voltar
+  ao dashboard (sala encerrada), no máximo uma vez por hora desde a última verificação automática concluída (horário
+  persistido), com timeout de 30 s (C-6003 revista) (US-6001).
 - RF-6003: sem internet, com timeout ou com qualquer erro, a verificação automática não mostra nada ao professor; o
   erro vai só para o log do main (US-6001).
 - RF-6004: com sala ativa (`set-active-room` com sala), o app não verifica, não inicia download, cancela um download em
@@ -132,6 +135,11 @@ Como professor (ou técnico do laboratório), quero desligar a verificação aut
 - RF-6014: o rodapé das telas de identificação e de dashboard (021) mostra o estado da atualização: baixando (com
   progresso em %), pronta ("Reiniciar e atualizar") ou só disponível ("Baixar", macOS/.deb). Nos demais estados, o
   rodapé fica como na 021. A tela da sala não muda (C-6001).
+- RF-6015: quando a atualização fica pronta (Windows/AppImage) ou disponível (macOS/.deb), sem sala ativa, um popup
+  dentro da janela do MLab avisa com a versão e oferece "Reiniciar e atualizar" (ou "Baixar") e "Depois". "Depois" e
+  Esc fecham o popup sem efeito, e ele não reaparece para a mesma versão nesta execução do app; a instalação ao fechar
+  (RF-6007) e o aviso do rodapé continuam. O popup nunca aparece com sala ativa nem no modo `off`; se a sala abrir com
+  ele visível, ele some (C-6010) (US-6001, US-6002, US-6003).
 
 ## 7. Requisitos Não Funcionais
 
@@ -157,13 +165,13 @@ Como professor (ou técnico do laboratório), quero desligar a verificação aut
 
 | Estado | Evento | Resultado esperado |
 |---|---|---|
-| Ocioso | atraso inicial / volta ao dashboard, preferência ligada, intervalo vencido | verificando |
+| Ocioso | 2 s após abrir (sempre) / volta ao dashboard com 1 h vencida, preferência ligada | verificando |
 | Qualquer | sala ativa | não verifica; download cancelado; sem "Reiniciar e atualizar" |
 | Verificando | sem versão nova | ocioso (nada aparece; em "Verificar agora": "versão mais recente") |
 | Verificando | erro, offline ou timeout | ocioso (nada aparece; em "Verificar agora": "não foi possível verificar") |
 | Verificando | versão nova, Windows/AppImage | baixando, com progresso |
-| Verificando | versão nova, macOS/.deb | disponível para baixar ("Baixar") |
-| Baixando | concluído | pronta ("Reiniciar e atualizar") |
+| Verificando | versão nova, macOS/.deb | disponível para baixar ("Baixar" no rodapé e no popup, RF-6015) |
+| Baixando | concluído | pronta ("Reiniciar e atualizar" no rodapé e no popup, RF-6015) |
 | Baixando | erro | ocioso; tenta de novo na próxima verificação |
 | Pronta | "Reiniciar e atualizar" | encerramento único → instalação → app abre na versão nova |
 | Pronta | professor fecha o app | encerramento único → instalação |
@@ -210,4 +218,4 @@ Como professor (ou técnico do laboratório), quero desligar a verificação aut
 
 ## 12. Perguntas que bloqueiam a implementação
 
-- [x] Nenhuma — respondidas em `clarify.md` (C-6001 a C-6009).
+- [x] Nenhuma — respondidas em `clarify.md` (C-6001 a C-6010; C-6001 e C-6003 revistas depois do E2E).

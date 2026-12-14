@@ -153,9 +153,41 @@ Checks:
   (ADR 0015).
 - [x] Registra que o rebase da `edicao/https-lan` precisa de `mlab.autoUpdate: false` (C-6007).
 
+### T6012 — Ritmo de verificação revisto
+[ ] T6012
+Depends On: T6004
+Allowed Paths: `apps/desktop/src/main/updateManager.ts`, `apps/desktop/src/main/updateManager.test.ts`
+Prohibited Paths: `apps/desktop/src/main/main.ts`, `apps/desktop/src/renderer/**`, `apps/desktop/package.json`,
+`packages/**`, `apps/web/**`, `apps/backend/**`
+Checks:
+- [ ] Verificação de partida 2 s depois de `start()`, sempre, ignorando `lastAutoCheckAt` (C-6003 revista, RF-6002).
+- [ ] Volta ao dashboard verifica só com 1 h vencida desde `lastAutoCheckAt`.
+- [ ] Sala ativa antes dos 2 s: nada verifica; ao sair, vale a regra da volta ao dashboard.
+- [ ] Preferência desligada continua impedindo as duas verificações automáticas.
+- [ ] Testes do `updateManager.test.ts` atualizados para 2 s / 1 h.
+
+### T6013 — Popup de atualização
+[ ] T6013
+Depends On: T6007
+Allowed Paths: `apps/desktop/src/renderer/components/UpdatePrompt.tsx`,
+`apps/desktop/src/renderer/components/UpdatePrompt.test.tsx`, `apps/desktop/src/renderer/components/AppInfoFooter.tsx`,
+`apps/desktop/src/renderer/components/AppInfoFooter.test.tsx`, `apps/desktop/src/renderer/hooks/useUpdateState.ts`,
+`apps/desktop/src/renderer/hooks/useUpdateState.test.ts`
+Prohibited Paths: `apps/desktop/src/main/**`, `apps/desktop/src/renderer/pages/**`,
+`apps/desktop/src/renderer/services/**`, `apps/desktop/package.json`, `packages/**`, `apps/web/**`
+Checks:
+- [ ] Popup em `ready` (auto) com "Reiniciar e atualizar" e "Depois", e em `available` (notify) com "Baixar" e
+  "Depois", com os textos da C-6010 (RF-6015).
+- [ ] Não aparece com `roomActive`, com `mode: 'off'`, nos outros estados nem com o "Sobre" aberto; some se a sala
+  abrir com ele visível.
+- [ ] "Depois" e Esc fecham; a mesma versão não reaparece nesta execução, nem depois de trocar de tela (lembrança no
+  módulo do hook); versão nova volta a mostrar.
+- [ ] `role="dialog"`, `aria-modal`, título rotulado, foco no botão principal (RNF-6006).
+- [ ] Testes da 021 e da T6007 continuam verdes.
+
 ### T6010 — Validação E2E local
 [ ] T6010
-Depends On: T6006, T6007, T6008
+Depends On: T6006, T6007, T6008, T6012, T6013
 Allowed Paths: `spec-kit/specs/060-atualizacao-automatica-desktop/converge.md`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/**`
 Checks:
@@ -163,6 +195,8 @@ Checks:
   descartado depois sem commit. Servir o `dist/` da N+1 localmente e apontar o `resources/app-update.yml` instalado
   para `provider: generic` local (sem publicar nada).
 - [ ] Aviso → download → "Reiniciar e atualizar" → app abre na N+1 (RF-6005, RF-6006).
+- [ ] Popup aparece com a versão pronta; "Depois" fecha e não volta; rodapé mantém a ação (RF-6015).
+- [ ] Verificação 2 s depois da abertura (RF-6002).
 - [ ] Com a N+1 pronta, fechar o app instala sem reabrir (RF-6007).
 - [ ] Sem backend órfão; `ops.json` preservado (RF-6011).
 - [ ] Sem rede: nada aparece (RF-6003). Abrir sala durante o download: cancela e retoma ao sair (RF-6004).
@@ -170,7 +204,7 @@ Checks:
 
 ### T6011 — Versão MINOR
 [ ] T6011
-Depends On: T6001–T6010
+Depends On: T6001–T6013
 Allowed Paths: `package.json`, `package-lock.json`, `apps/*/package.json`, `packages/*/package.json` (só via
 `npm run bump -- minor`)
 Prohibited Paths: qualquer outro arquivo

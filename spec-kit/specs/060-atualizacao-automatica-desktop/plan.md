@@ -3,7 +3,7 @@
 Feature: `060-atualizacao-automatica-desktop`
 Status: READY
 Spec: `./spec.md`
-Clarify: `./clarify.md` (C-6001 a C-6009)
+Clarify: `./clarify.md` (C-6001 a C-6010; C-6001 e C-6003 revistas depois do E2E)
 ADR: `spec-kit/docs/adrs/0015-atualizacao-automatica-pelo-github-releases.md`
 Contrato: `./contracts/ipc-update.md`
 
@@ -18,6 +18,7 @@ main.ts ── whenReady ──► UpdateManager(deps) ◄── electron-update
    │  shutdown(reason) ──► … sala → overlay → backend → installOnExit({runAfter}) → app.exit(0)
    └─ webContents.send('update:state') ──► preload.onUpdateState ──► useUpdateState()
                                                                         └─► AppInfoFooter (rodapé + "Sobre")
+                                                                              └─► UpdatePrompt (popup, C-6010)
 .github/workflows/build-all.yml ── release_files + latest*.yml (exceto tags https-*)
 ```
 
@@ -38,7 +39,8 @@ main.ts ── whenReady ──► UpdateManager(deps) ◄── electron-update
 7. `preload.ts` e `src/test/setup.ts`: API nova e mock.
 8. Renderer: `hooks/useUpdateState.ts` (estado inicial por `getUpdateState` + inscrição em `onUpdateState`);
    `AppInfoFooter.tsx` ganha o segmento de atualização e, no "Sobre", "Verificar agora", a mensagem do resultado e a
-   caixa da preferência (C-6001).
+   caixa da preferência (C-6001). `components/UpdatePrompt.tsx`: popup de versão pronta/disponível, renderizado
+   pelo `AppInfoFooter`, com "Depois" lembrado por versão no escopo do módulo do hook (C-6010).
 9. `.github/workflows/build-all.yml`: `latest*.yml` nos `release_files`; o passo de envio descarta `latest*.yml` em
    tags `https-*`.
 10. `docs/versionamento.md` §5: publicar a release passa a atualizar os professores; a edição HTTPS precisa de
@@ -52,7 +54,8 @@ main.ts ── whenReady ──► UpdateManager(deps) ◄── electron-update
 | Modo | `resolveUpdateMode({ autoUpdate, isPackaged, platform, appImage })` | C-6006 |
 | `autoDownload` / `autoInstallOnAppQuit` | ambos `false`; o manager chama `downloadUpdate(token)` e `install(true, runAfter)` | C-6005, RF-6004 |
 | Cancelamento | `CancellationToken.cancel()` ao entrar sala; retoma ao sair | RF-6004, C-6003 |
-| Ritmo | 10 s / 4 h / timeout 30 s; `lastAutoCheckAt` persistido | C-6003 |
+| Ritmo | 2 s após toda abertura; volta ao dashboard no máximo 1×/h; timeout 30 s; `lastAutoCheckAt` persistido | C-6003 revista |
+| Popup | `UpdatePrompt` no `AppInfoFooter`; só em `ready`/`available`, sem sala, fora do "Sobre"; "Depois" por versão e execução | C-6010 |
 | Persistência | `userData/update.json` (só `autoCheck` e `lastAutoCheckAt`) | ADR 0015 §4, RN-6002 |
 | Download macOS/.deb | `shell.openExternal(releasePageUrl(...))`, URL montada no main | C-6008 |
 | Edição HTTPS | `mlab.autoUpdate: false` → modo `off`, nada carregado | C-6007 |
@@ -61,8 +64,12 @@ main.ts ── whenReady ──► UpdateManager(deps) ◄── electron-update
 
 ## 3. Architecture — detalhes do `UpdateManager`
 
-- `start()`: em `off`, nada. Senão agenda a verificação automática para 10 s.
-- `maybeAutoCheck()`: só se `autoCheck`, sem sala, `status === 'idle'` e `now - lastAutoCheckAt ≥ 4 h`.
+- `start()`: em `off`, nada. Senão agenda para 2 s a verificação automática de partida, que ignora o intervalo
+  (C-6003 revista).
+- `maybeAutoCheck({ ignoreInterval })`: só se `autoCheck`, sem sala e `status === 'idle'`; fora da partida, exige
+  `now - lastAutoCheckAt ≥ 1 h`.
+- Sala ativa antes dos 2 s: a verificação de partida vira a da volta ao dashboard (com o intervalo; como
+  `lastAutoCheckAt` é de uma execução anterior, em geral já venceu).
 - `check(kind)`: `checkForUpdates()` com timeout de 30 s.
   - Versão maior que a atual → `auto`: `downloadUpdate(token)` (`downloading`); `notify`: `available`.
   - Sem versão nova → `idle`.
@@ -139,6 +146,7 @@ nada existente muda de comportamento. Último commit: `npm run bump -- minor`.
 - integração no `main.ts` (início, sala ativa, canais IPC, `shutdown`);
 - API no `preload.ts` e mock de teste;
 - hook `useUpdateState` e `AppInfoFooter` (rodapé e "Sobre");
+- popup `UpdatePrompt` (C-6010);
 - `latest*.yml` na release (workflow);
 - contrato IPC (060 e inventário da 003);
 - `docs/versionamento.md` §5;
@@ -166,6 +174,8 @@ nada existente muda de comportamento. Último commit: `npm run bump -- minor`.
 - `apps/desktop/src/renderer/hooks/useUpdateState.ts`, `apps/desktop/src/renderer/hooks/useUpdateState.test.ts`
 - `apps/desktop/src/renderer/components/AppInfoFooter.tsx`,
   `apps/desktop/src/renderer/components/AppInfoFooter.test.tsx`
+- `apps/desktop/src/renderer/components/UpdatePrompt.tsx`,
+  `apps/desktop/src/renderer/components/UpdatePrompt.test.tsx`
 - `.github/workflows/build-all.yml`
 - `docs/versionamento.md`
 - `spec-kit/specs/003-classroom-interaction/contracts/desktop-ipc.md`
@@ -218,7 +228,9 @@ nenhum deles. Nada a espelhar.
 | 2026-12-14 | GitHub Releases + `electron-updater`, sem assinatura | ADR 0015 |
 | 2026-12-14 | Aviso no rodapé, controles no "Sobre" | C-6001 |
 | 2026-12-14 | Tipos em `packages/types`, canais no inventário da 003 | C-6002 |
-| 2026-12-14 | 10 s / 4 h / 30 s | C-6003 |
+| 2026-12-14 | 10 s / 4 h / 30 s | C-6003 (substituída) |
+| 2026-12-14 | 2 s em toda abertura / 1 h na volta ao dashboard / 30 s, depois do E2E | C-6003 revista |
+| 2026-12-14 | Popup dentro do MLab quando a versão está pronta/disponível; rodapé mantido | C-6010, C-6001 revista |
 | 2026-12-14 | Aviso no macOS mantido | C-6004 |
 | 2026-12-14 | Instalação chamada pelo `shutdown()`, nunca `quitAndInstall` | C-6005 |
 | 2026-12-14 | Modo decidido pelo app; `.deb` em aviso | C-6006 |

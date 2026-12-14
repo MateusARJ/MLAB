@@ -6,11 +6,11 @@ Data: 2026-12-14
 
 ## Requisitos
 
-- [x] Cada requisito descreve comportamento verificável (RF-6001 a RF-6014 têm estado, gatilho e resultado; tabela §8).
+- [x] Cada requisito descreve comportamento verificável (RF-6001 a RF-6015 têm estado, gatilho e resultado; tabela §8).
 - [x] Requisitos críticos têm critério de aceitação: sala ativa (US-6004), offline (US-6001), instalação ao fechar e
   ao reiniciar (US-6002), edição HTTPS (RF-6013), dados preservados (RF-6011).
 - [x] Não há ambiguidades silenciosas: ritmo, interface, contrato, plataforma, mecanismo de instalação, chave de build,
-  URL e versão da dependência fechados em C-6001 a C-6009.
+  URL e versão da dependência fechados em C-6001 a C-6010 (C-6001 e C-6003 revistas depois do E2E).
 - [x] Requisitos rastreiam a ADR 0015 (exceções às ADRs 0005 e 0013 registradas).
 
 ## Arquitetura
