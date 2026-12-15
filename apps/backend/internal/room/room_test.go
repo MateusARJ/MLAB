@@ -313,6 +313,11 @@ func TestJoinValidation(t *testing.T) {
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
 
+	// Sala que exige matrícula (padrão): a matrícula vazia é recusada depois da busca da sala (062/RF-6203).
+	if err := store.CreateRoom(context.Background(), &Room{ID: "room-123", Slug: "room-123", Status: StatusWaiting, MaxParticipants: 50, CreatedAt: time.Now().UTC()}); err != nil {
+		t.Fatalf("falha ao criar sala: %v", err)
+	}
+
 	// Missing fields
 	req := httptest.NewRequest("POST", "/rooms/room-123/join", bytes.NewReader([]byte(`{"name": "", "student_id": ""}`)))
 	rec := httptest.NewRecorder()
@@ -1028,5 +1033,223 @@ func TestListActiveRooms(t *testing.T) {
 	again, _ := store.ListActiveRooms(ctx)
 	if again[0].Title == "alterado" {
 		t.Fatal("ListActiveRooms deveria devolver cópias")
+	}
+}
+
+// salaComPolitica monta handler, mux com as rotas públicas e protegidas e uma sala do professor "prof-062".
+func salaComPolitica(t *testing.T) (Store, *Handler, *http.ServeMux, string) {
+	t.Helper()
+	t.Setenv("JWT_SECRET", "test-secret-12345")
+	store := NewInMemoryStore()
+	handler := NewHandler(store)
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+	handler.RegisterProtectedRoutes(mux, auth.Middleware)
+	sala := &Room{ID: "sala-062", Slug: "sala-062", OwnerID: "prof-062", Status: StatusWaiting, MaxParticipants: 50, CreatedAt: time.Now().UTC()}
+	if err := store.CreateRoom(context.Background(), sala); err != nil {
+		t.Fatalf("falha ao criar sala: %v", err)
+	}
+	token, _, err := auth.SignProfessorToken("prof-062", "Professora")
+	if err != nil {
+		t.Fatalf("falha ao assinar token: %v", err)
+	}
+	return store, handler, mux, token
+}
+
+func putJoinPolicy(mux *http.ServeMux, roomID, token, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("PUT", "/rooms/"+roomID+"/join-policy", strings.NewReader(body))
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	return rec
+}
+
+func joinSala(mux *http.ServeMux, roomID, name, studentID string) *httptest.ResponseRecorder {
+	body, _ := json.Marshal(map[string]string{"name": name, "student_id": studentID})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("POST", "/rooms/"+roomID+"/join", bytes.NewReader(body)))
+	return rec
+}
+
+func infoStudentIDRequired(t *testing.T, mux *http.ServeMux, roomID string) bool {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/rooms/"+roomID+"/info", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("info: esperado 200, obtido %d: %s", rec.Code, rec.Body.String())
+	}
+	var body map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &body)
+	v, ok := body["student_id_required"].(bool)
+	if !ok {
+		t.Fatalf("info sem student_id_required booleano: %s", rec.Body.String())
+	}
+	return v
+}
+
+// TestJoinPolicyRota cobre RF-6201 e RF-6202 (062, ADR 0016): o info começa exigindo a matrícula, só o professor
+// dono altera a opção e o info reflete o valor gravado.
+func TestJoinPolicyRota(t *testing.T) {
+	_, _, mux, token := salaComPolitica(t)
+
+	if !infoStudentIDRequired(t, mux, "sala-062") {
+		t.Fatal("a sala nova deveria exigir matrícula")
+	}
+
+	outroProf, _, _ := auth.SignProfessorToken("outro-prof", "Outro")
+	aluno, _ := auth.SignToken(auth.StudentMapClaims("p1", "Aluno", "2025116TADS0001", "sala-062"))
+
+	casos := []struct {
+		nome   string
+		room   string
+		token  string
+		body   string
+		status int
+	}{
+		{"sem token", "sala-062", "", `{"student_id_required": false}`, http.StatusUnauthorized},
+		{"aluno", "sala-062", aluno, `{"student_id_required": false}`, http.StatusForbidden},
+		{"outro professor", "sala-062", outroProf, `{"student_id_required": false}`, http.StatusForbidden},
+		{"corpo inválido", "sala-062", token, `{`, http.StatusBadRequest},
+		{"sem o campo", "sala-062", token, `{}`, http.StatusBadRequest},
+		{"sala inexistente", "nao-existe", token, `{"student_id_required": false}`, http.StatusNotFound},
+	}
+	for _, c := range casos {
+		if rec := putJoinPolicy(mux, c.room, c.token, c.body); rec.Code != c.status {
+			t.Errorf("%s: esperado %d, obtido %d: %s", c.nome, c.status, rec.Code, rec.Body.String())
+		}
+	}
+	if !infoStudentIDRequired(t, mux, "sala-062") {
+		t.Fatal("chamadas recusadas não deveriam liberar a entrada sem matrícula")
+	}
+
+	rec := putJoinPolicy(mux, "sala-062", token, `{"student_id_required": false}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("dono: esperado 200, obtido %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp JoinPolicyResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	if resp.StudentIDRequired {
+		t.Errorf("resposta deveria trazer student_id_required=false: %s", rec.Body.String())
+	}
+	if infoStudentIDRequired(t, mux, "sala-062") {
+		t.Fatal("info deveria refletir a entrada sem matrícula liberada")
+	}
+
+	if rec := putJoinPolicy(mux, "sala-062", token, `{"student_id_required": true}`); rec.Code != http.StatusOK {
+		t.Fatalf("religar: esperado 200, obtido %d", rec.Code)
+	}
+	if !infoStudentIDRequired(t, mux, "sala-062") {
+		t.Fatal("info deveria voltar a exigir matrícula")
+	}
+}
+
+// TestJoinPolicySalaEncerrada cobre o 409 da RF-6202: sala encerrada não muda de opção.
+func TestJoinPolicySalaEncerrada(t *testing.T) {
+	store, _, mux, token := salaComPolitica(t)
+	now := time.Now().UTC()
+	if err := store.UpdateRoomStatus(context.Background(), "sala-062", StatusClosed, &now); err != nil {
+		t.Fatalf("falha ao encerrar sala: %v", err)
+	}
+	if rec := putJoinPolicy(mux, "sala-062", token, `{"student_id_required": false}`); rec.Code != http.StatusConflict {
+		t.Fatalf("sala encerrada: esperado 409, obtido %d: %s", rec.Code, rec.Body.String())
+	}
+	if err := store.SetJoinPolicy(context.Background(), "sala-062", true); !errors.Is(err, ErrRoomClosed) {
+		t.Errorf("SetJoinPolicy em sala encerrada: esperado ErrRoomClosed, obtido %v", err)
+	}
+	if err := store.SetJoinPolicy(context.Background(), "nao-existe", true); !errors.Is(err, ErrRoomNotFound) {
+		t.Errorf("SetJoinPolicy em sala inexistente: esperado ErrRoomNotFound, obtido %v", err)
+	}
+}
+
+// TestJoinSemMatricula cobre a tabela de join da spec §8 (062/RF-6203, RF-6204, RF-6208).
+func TestJoinSemMatricula(t *testing.T) {
+	store, handler, mux, token := salaComPolitica(t)
+	conectadas := map[string]bool{}
+	handler.SetStudentConnectedChecker(func(roomID, studentID string) bool {
+		return conectadas[strings.ToUpper(studentID)]
+	})
+
+	// Opção desligada (padrão): vazio recusado, inclusive em chamada direta; matrícula válida entra.
+	rec := joinSala(mux, "sala-062", "Convidada", "")
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("exigida + vazio: esperado 400, obtido %d", rec.Code)
+	}
+	var erro map[string]string
+	_ = json.Unmarshal(rec.Body.Bytes(), &erro)
+	if erro["error"] != errStudentIDRequired {
+		t.Errorf("mensagem do 400 inesperada: %q", erro["error"])
+	}
+	if rec := joinSala(mux, "sala-062", "Aluno", "2025116TADS0001"); rec.Code != http.StatusOK {
+		t.Fatalf("exigida + válida: esperado 200, obtido %d", rec.Code)
+	}
+	if rec := joinSala(mux, "sala-062", "Aluno", "2025116TADS0"); rec.Code != http.StatusBadRequest {
+		t.Fatalf("exigida + formato inválido: esperado 400, obtido %d", rec.Code)
+	}
+
+	if rec := putJoinPolicy(mux, "sala-062", token, `{"student_id_required": false}`); rec.Code != http.StatusOK {
+		t.Fatalf("liberar: esperado 200, obtido %d", rec.Code)
+	}
+
+	// Opção liberada: vazio entra com a claim student_id vazia.
+	rec = joinSala(mux, "sala-062", "Convidada", "  ")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("liberada + vazio: esperado 200, obtido %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp JoinResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	claims, err := auth.ParseToken(resp.Token)
+	if err != nil {
+		t.Fatalf("token inválido: %v", err)
+	}
+	if sid, _ := claims["student_id"].(string); sid != "" {
+		t.Errorf("claim student_id deveria ser vazia, obtida %q", sid)
+	}
+	if name, _ := claims["name"].(string); name != "Convidada" {
+		t.Errorf("claim name inesperada: %q", name)
+	}
+
+	// Homônimo sem matrícula entra como outro participante.
+	if rec := joinSala(mux, "sala-062", "Convidada", ""); rec.Code != http.StatusOK {
+		t.Fatalf("homônimo sem matrícula: esperado 200, obtido %d", rec.Code)
+	}
+
+	// Matrícula preenchida continua normalizada e validada.
+	rec = joinSala(mux, "sala-062", "Aluna", "2025116tads0002")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("liberada + minúsculas: esperado 200, obtido %d", rec.Code)
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	claims, _ = auth.ParseToken(resp.Token)
+	if sid, _ := claims["student_id"].(string); sid != "2025116TADS0002" {
+		t.Errorf("matrícula deveria vir em maiúsculas, obtida %q", sid)
+	}
+	if rec := joinSala(mux, "sala-062", "Aluna", "2025116TADS0"); rec.Code != http.StatusBadRequest {
+		t.Fatalf("liberada + formato inválido: esperado 400, obtido %d", rec.Code)
+	}
+
+	// Sessão única continua para quem informa matrícula.
+	conectadas["2025116TADS0002"] = true
+	if rec := joinSala(mux, "sala-062", "Outra", "2025116TADS0002"); rec.Code != http.StatusConflict {
+		t.Fatalf("liberada + matrícula conectada: esperado 409, obtido %d", rec.Code)
+	}
+
+	// Nome vazio continua recusado.
+	if rec := joinSala(mux, "sala-062", "  ", ""); rec.Code != http.StatusBadRequest {
+		t.Fatalf("liberada + nome vazio: esperado 400, obtido %d", rec.Code)
+	}
+
+	// Aluno com matrícula + 2 convidadas + aluna = 4 participantes.
+	if n, _ := store.CountParticipants(context.Background(), "sala-062"); n != 4 {
+		t.Errorf("esperado 4 participantes, obtido %d", n)
+	}
+
+	// Desligar de novo volta a exigir a matrícula.
+	if rec := putJoinPolicy(mux, "sala-062", token, `{"student_id_required": true}`); rec.Code != http.StatusOK {
+		t.Fatalf("religar: esperado 200, obtido %d", rec.Code)
+	}
+	if rec := joinSala(mux, "sala-062", "Convidada", ""); rec.Code != http.StatusBadRequest {
+		t.Fatalf("religada + vazio: esperado 400, obtido %d", rec.Code)
 	}
 }

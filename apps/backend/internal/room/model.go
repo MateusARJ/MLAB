@@ -27,6 +27,8 @@ type Room struct {
 	MaxParticipants int        `json:"max_participants"`
 	CreatedAt       time.Time  `json:"created_at"`
 	ClosedAt        *time.Time `json:"closed_at,omitempty"`
+	// AllowWithoutStudentID libera o join sem matrícula (ADR 0016, 062/RF-6201). O valor zero exige a matrícula.
+	AllowWithoutStudentID bool `json:"allow_without_student_id,omitempty"`
 }
 
 // Participant representa um aluno que entrou na sala.
@@ -101,6 +103,19 @@ type RoomInfoResponse struct {
 	Title         string `json:"title"`
 	ProfessorName string `json:"professor_name"`
 	Status        Status `json:"status"`
+	// StudentIDRequired diz se o join exige matrícula (062/RF-6201).
+	StudentIDRequired bool `json:"student_id_required"`
+}
+
+// JoinPolicyRequest é o payload de PUT /rooms/{id}/join-policy (062/RF-6202). Ponteiro para recusar o corpo sem o
+// campo.
+type JoinPolicyRequest struct {
+	StudentIDRequired *bool `json:"student_id_required"`
+}
+
+// JoinPolicyResponse é a resposta de PUT /rooms/{id}/join-policy (200).
+type JoinPolicyResponse struct {
+	StudentIDRequired bool `json:"student_id_required"`
 }
 
 // CloseResponse é a resposta de POST /rooms/{id}/close (200).
