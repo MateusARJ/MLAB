@@ -179,7 +179,7 @@ Pode assistir à tela transmitida e participar do chat de texto. Não transmite 
 - RF-08: o sistema registra e expõe métricas de qualidade (bitrate, FPS, RTT, loss).
 - RF-09: o sistema suporta chat de texto em tempo real via WebSocket.
 - RF-10: o professor pode transmitir áudio do microfone junto com a tela.
-- RF-11: o aluno deve informar Nome Completo e Matrícula ao entrar na sala.
+- RF-11: o aluno deve informar Nome Completo e Matrícula ao entrar na sala. Exceção (ADR 0016, feature 062): quando o professor libera a entrada sem matrícula na sala, a matrícula fica opcional e só o nome é obrigatório; matrícula informada continua validada no formato da 046.
 - RF-12: o professor inicia a sessão no app desktop informando apenas o nome; o token de professor (JWT 8h) só é emitido mediante a chave de host gerada pelo app (ADR 0006).
 - RF-13: o professor pode gerar um link único de acesso à sala para os alunos.
 - RF-14: criação e encerramento de sala são operações REST exclusivas do professor.
@@ -221,9 +221,9 @@ Pode assistir à tela transmitida e participar do chat de texto. Não transmite 
 ## 7. Regras de Negócio
 
 - RN-01: JWT de professor emitido somente mediante chave de host válida (header `X-MLab-Host-Key`), com TTL de 8h; não há conta, senha ou login (ADR 0006).
-- RN-02: emissão de JWT de aluno após envio de Nome e Matrícula válidos (TTL 6h).
+- RN-02: emissão de JWT de aluno após envio de Nome e Matrícula válidos (TTL 6h); com a entrada sem matrícula liberada (ADR 0016), basta o Nome e a claim `student_id` vai vazia.
 - RN-03: isolamento de JWT por sala (`room_id` verificado em requisições WS).
-- RN-04: restrição de sessão única por aluno (ADR 0010, feature 027): enquanto houver sessão WebSocket ativa de um aluno com a mesma matrícula na sala, uma nova entrada com essa matrícula é recusada (`409` no `join`; close `4002 Student ID In Use` se a corrida chegar ao WebSocket) e o aluno conectado permanece. A reconexão do mesmo participante (mesmo token) encerra a conexão anterior dele com `4001 Duplicate Session`.
+- RN-04: restrição de sessão única por aluno (ADR 0010, feature 027): enquanto houver sessão WebSocket ativa de um aluno com a mesma matrícula na sala, uma nova entrada com essa matrícula é recusada (`409` no `join`; close `4002 Student ID In Use` se a corrida chegar ao WebSocket) e o aluno conectado permanece. A reconexão do mesmo participante (mesmo token) encerra a conexão anterior dele com `4001 Duplicate Session`. Aluno sem matrícula (ADR 0016, feature 062) não tem sessão única: entradas com o mesmo nome são participantes distintos.
 - RN-05: apenas o professor proprietário (`owner_id`) pode gerar convites e encerrar a sala.
 - RN-06: slug da sala legível no formato `{titulo-da-sala}/{nome-do-professor}`, derivado do título e do nome do professor; criar uma nova sala encerra a sala anterior do mesmo professor (T032).
 - RN-07: capacidade máxima inicial de 50 alunos por sala (HTTP 429 se exceder).
