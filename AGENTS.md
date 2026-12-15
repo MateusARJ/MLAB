@@ -236,6 +236,7 @@ ADRs aprovadas existentes (fonte: `spec-kit/docs/adrs/`; manter esta lista sincr
 - `spec-kit/docs/adrs/0013-painel-de-diagnostico.md` — painel de diagnóstico com papel `admin`, credencial em hash num arquivo local, endereço aleatório por instalação, cadastro só pelo app do professor e moderação (remover, banir, silenciar, apagar mensagem); exceções pontuais às ADRs 0005 e 0006.
 - `spec-kit/docs/adrs/0014-simulcast-e-camada-por-aluno.md` — o professor publica 3 camadas (simulcast) e a SFU encaminha a cada aluno uma camada escolhida por banda, perda e FPS decodificado, sem reencode; a camada de topo mantém resolução, FPS e taxa atuais.
 - `spec-kit/docs/adrs/0015-atualizacao-automatica-pelo-github-releases.md` — o app do professor se atualiza pelo GitHub Releases (`electron-updater`), nunca com sala ativa e com internet opcional; automático no Windows e AppImage, só aviso no macOS e `.deb`; sem assinatura de código (confiança na conta e no pipeline do GitHub, com ruleset de tag `v*`); preferência em `userData/update.json`; edição HTTPS fora; exceções pontuais às ADRs 0005 e 0013.
+- `spec-kit/docs/adrs/0016-entrada-sem-matricula.md` — o professor libera no preparo a entrada sem matrícula (opção por sala, desligada por padrão, autorizada no servidor); com ela a matrícula fica opcional, a sessão única vale só para quem a informa e o banimento de quem não a tem é por IP; exceções pontuais às ADRs 0010 e 0013.
 
 Fluxo:
 

@@ -4,6 +4,7 @@ Status: APROVADA
 Data: 2026-11-13
 Feature impactada: `027-matricula-unica-na-transmissao` (issue #85); substitui a ADR 0004 §2.1.C
 Numeração: 0010 porque a 0008 está reservada pela edição HTTPS (`edicao/https-lan`), que não vai para a `development`.
+Exceção: ADR 0016 (2026-12-15) — com a entrada sem matrícula liberada pelo professor, a sessão única vale só para quem informa matrícula; alunos sem matrícula com o mesmo nome são participantes distintos.
 
 ## Contexto
 

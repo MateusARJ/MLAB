@@ -3,6 +3,7 @@
 Status: APROVADA
 Data: 2026-12-04
 Feature impactada: `058-painel-de-diagnostico` (nova); exceções pontuais às ADRs 0005 e 0006; complementa a ADR 0004.
+Exceção: ADR 0016 (2026-12-15) — para aluno sem matrícula, "Remover e banir" bane o IP dele; presença e log dos alunos agrupam pelo nome quando falta a matrícula.
 
 ## Contexto
 
