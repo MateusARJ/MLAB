@@ -102,13 +102,18 @@ Retorna o link único de acesso dos alunos para a sala. Exclusivo para professor
 Aluno informa Nome e Matrícula e recebe um JWT de sessão. `{roomId}` aceita o UUID ou o slug; a forma
 `/{sala}/{prof}` corresponde ao link fixo do professor.
 
+Com a entrada sem matrícula liberada na sala (`student_id_required: false`, ADR 0016, feature 062), `student_id` pode
+vir vazio: só o nome é exigido e o token sai com a claim `student_id` vazia. Matrícula preenchida continua normalizada e
+validada no formato da 046. Com a opção desligada (padrão), `student_id` vazio recebe `400`, inclusive em chamada direta
+(RF-6203, RF-6204).
+
 **Authorization:** sem autenticação prévia (endpoint público do link único).
 
 **Request:**
 ```json
 {
   "name": "string (não vazio)",
-  "student_id": "string (7 números + 4 letras + 4 números; normalizada em maiúsculas — 046)"
+  "student_id": "string (7 números + 4 letras + 4 números; normalizada em maiúsculas — 046; pode ser vazia só com student_id_required=false — 062)"
 }
 ```
 
@@ -128,7 +133,7 @@ Aluno informa Nome e Matrícula e recebe um JWT de sessão. `{roomId}` aceita o 
 ```
 
 **Errors:**
-- `400 Bad Request` — campos vazios ou inválidos (inclui matrícula fora do padrão — `003-classroom-interaction`, US-17).
+- `400 Bad Request` — nome vazio, matrícula vazia com a opção desligada, ou campos inválidos (inclui matrícula fora do padrão — `003-classroom-interaction`, US-17).
   O padrão é `^[0-9]{7}[A-Za-z]{4}[0-9]{4}$` (ex.: `2025116TADS0000`); o servidor remove espaços nas pontas e grava a
   matrícula em maiúsculas antes de validar (`046-formato-matricula`, RF-4601, RF-4602).
 - `404 Room not found` — slug/id inexistente.
@@ -140,7 +145,8 @@ Aluno informa Nome e Matrícula e recebe um JWT de sessão. `{roomId}` aceita o 
   momento."}`. Verificado depois do ban e antes do `409 Student ID in use` (RF-5825).
 - `409 Student ID in use` — já há WebSocket ativo de um aluno com a mesma matrícula na sala (sem diferenciar
   maiúsculas). Corpo: `{"error": "Esta matrícula já está conectada nesta transmissão."}`. Tem precedência sobre o
-  `429` (RN-04, ADR 0010, feature 027).
+  `429` (RN-04, ADR 0010, feature 027). Não se aplica a `join` sem matrícula: homônimos sem matrícula entram
+  (ADR 0016, RF-6208).
 - `429 Participant limit reached` — sala cheia.
 
 ---
@@ -151,8 +157,10 @@ Dados públicos da sala para a tela de entrada do aluno. Sem autenticação.
 
 **Response 200:**
 ```json
-{ "room_id": "uuid", "slug": "string", "title": "string", "professor_name": "string", "status": "waiting | publishing | reconnecting" }
+{ "room_id": "uuid", "slug": "string", "title": "string", "professor_name": "string", "status": "waiting | publishing | reconnecting", "student_id_required": true }
 ```
+
+`student_id_required` (boolean, sempre presente; padrão `true`) diz se o `join` exige matrícula (062, RF-6201).
 
 **Errors:**
 - `404 "sala não encontrada"` — sala inexistente ou já removida do store (encerrada pela REST `close` ou pelo hub).
@@ -183,6 +191,32 @@ definidos em `spec-kit/specs/003-classroom-interaction/contracts/files.md`.
 
 ---
 
+### PUT /rooms/{roomId}/join-policy
+
+Liga ou desliga a entrada sem matrícula na sala (ADR 0016, feature 062, RF-6202). Vale para os próximos `join`;
+quem já entrou não é afetado. Exclusivo para professor dono da sala.
+
+**Authorization:** Bearer JWT (`role: professor`, dono da sala).
+
+**Request:**
+```json
+{ "student_id_required": false }
+```
+
+**Response 200:**
+```json
+{ "student_id_required": false }
+```
+
+**Errors:**
+- `400` — corpo inválido ou sem `student_id_required`.
+- `401` — sem token válido.
+- `403` — papel diferente de professor ou professor que não é dono da sala.
+- `404` — sala inexistente.
+- `409` — sala encerrada.
+
+---
+
 ### POST /rooms/{roomId}/close
 
 Encerra a sala. Exclusivo para professor dono da sala.
@@ -205,6 +239,7 @@ Encerra a sala. Exclusivo para professor dono da sala.
 | `POST /rooms` | ✅ | ❌ |
 | `GET /rooms/{id}/link` | ✅ (dono) | ❌ |
 | `POST /rooms/{id}/join` (e `/{sala}/{prof}/join`) | ❌ | ✅ |
+| `PUT /rooms/{id}/join-policy` | ✅ (dono) | ❌ |
 | `POST /rooms/{id}/close` | ✅ (dono) | ❌ |
 | `GET /rooms/{id}/info` | público | público |
 | `GET /rooms/active` | público | público |
