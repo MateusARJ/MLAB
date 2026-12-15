@@ -35,12 +35,27 @@ export const EVENT_LABELS: Record<string, string> = {
 
 const STUDENT_KINDS = new Set(['join', 'connect', 'disconnect', 'refused', 'kick', 'ban', 'unban', 'mute', 'unmute', 'delete']);
 
-/** Eventos de cada aluno e as ações do painel sobre ele, por matrícula e hora (RF-5841). */
+/**
+ * Chave do aluno no log: a matrícula em maiúsculas ou, para quem entrou sem matrícula, o nome normalizado (ADR 0016,
+ * 062/RF-6210). Vazia quando não há nenhum dos dois.
+ */
+export function studentKey(e: Pick<OpsAuditEvent, 'student_id' | 'name'>): string {
+  const sid = (e.student_id || '').trim().toUpperCase();
+  if (sid) return sid;
+  const name = (e.name || '').trim().toLowerCase();
+  return name ? `nome:${name}` : '';
+}
+
+/** Eventos de cada aluno e as ações do painel sobre ele, por aluno (matrícula ou nome) e hora (RF-5841, 062/RF-6210). */
 export function studentLog(events: OpsAuditEvent[]): OpsAuditEvent[] {
   return events
-    .filter((e) => e.student_id && STUDENT_KINDS.has(e.kind) && (e.actor === 'aluno' || e.actor === 'ops'))
-    .map((e) => ({ ...e, student_id: (e.student_id || '').toUpperCase() }))
-    .sort((a, b) => (a.student_id! < b.student_id! ? -1 : a.student_id! > b.student_id! ? 1 : a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+    .filter((e) => studentKey(e) && STUDENT_KINDS.has(e.kind) && (e.actor === 'aluno' || e.actor === 'ops'))
+    .map((e) => ({ ...e, student_id: (e.student_id || '').trim().toUpperCase() }))
+    .sort((a, b) => {
+      const ka = studentKey(a);
+      const kb = studentKey(b);
+      return ka < kb ? -1 : ka > kb ? 1 : a.at < b.at ? -1 : a.at > b.at ? 1 : 0;
+    });
 }
 
 function timeOf(iso: string): string {
@@ -113,16 +128,21 @@ export const RoomView: React.FC<{ token: string; roomId: string; onError: (err: 
     return m;
   }, [students]);
   const studentEvents = useMemo(() => studentLog(events), [events]);
-  const studentIds = useMemo(() => Array.from(new Set(studentEvents.map((e) => e.student_id!))), [studentEvents]);
+  const studentKeys = useMemo(() => Array.from(new Set(studentEvents.map((e) => studentKey(e)))), [studentEvents]);
 
   if (!detail) return <p style={muted}>Carregando sala…</p>;
   const { room } = detail;
   const now = Date.now();
 
   const kick = (p: OpsParticipant, ban: boolean) => {
+    // Sem matrícula, o nome vai sem "()" e o banimento é pelo IP (ADR 0016, 062/RF-6209, RF-6211).
+    const who = p.student_id ? `${p.name} (${p.student_id})` : p.name;
+    const sameIp = ipCount.get(p.ip) ?? 0;
     const text = ban
-      ? `Remover e banir ${p.name} (${p.student_id}) até o fim da aula?`
-      : `Remover ${p.name} (${p.student_id}) da transmissão? Ele poderá entrar de novo pelo link.`;
+      ? p.student_id
+        ? `Remover e banir ${who} até o fim da aula?`
+        : `Remover e banir ${who} até o fim da aula? Sem matrícula, o banimento é pelo IP ${p.ip}: ${sameIp} aluno(s) conectado(s) usam esse IP e serão removidos.`
+      : `Remover ${who} da transmissão? Ele poderá entrar de novo pelo link.`;
     if (!window.confirm(text)) return;
     void act(ban ? 'Aluno removido e banido.' : 'Aluno removido.', () => opsApi.kick(token, roomId, p.participant_id, ban));
   };
@@ -217,7 +237,7 @@ export const RoomView: React.FC<{ token: string; roomId: string; onError: (err: 
                 <tr key={p.participant_id} data-testid={`participant-${p.participant_id}`}>
                   <td style={cell}>
                     <strong>{p.name}</strong>
-                    <div style={muted}>{p.role === 'aluno' ? p.student_id : 'professor'}</div>
+                    {p.role !== 'aluno' ? <div style={muted}>professor</div> : p.student_id && <div style={muted}>{p.student_id}</div>}
                     {p.muted && <div style={{ ...muted, color: 'var(--attention)' }}>silenciado{p.muted_until ? ` até ${timeOf(p.muted_until)}` : ' até o fim'}</div>}
                   </td>
                   <td style={cell}>
@@ -365,11 +385,15 @@ export const RoomView: React.FC<{ token: string; roomId: string; onError: (err: 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
             <select aria-label="Filtrar aluno" value={studentFilter} onChange={(e) => setStudentFilter(e.target.value)}>
               <option value="">Todos os alunos</option>
-              {studentIds.map((sid) => (
-                <option key={sid} value={sid}>
-                  {studentEvents.find((e) => e.student_id === sid)?.name || sid} ({sid})
-                </option>
-              ))}
+              {studentKeys.map((key) => {
+                const ev = studentEvents.find((e) => studentKey(e) === key);
+                return (
+                  <option key={key} value={key}>
+                    {ev?.name || ev?.student_id}
+                    {ev?.student_id ? ` (${ev.student_id})` : ''}
+                  </option>
+                );
+              })}
             </select>
             <Button size="sm" variant="secondary" onClick={() => exportFile('students', 'csv')}>
               Exportar CSV
@@ -381,12 +405,12 @@ export const RoomView: React.FC<{ token: string; roomId: string; onError: (err: 
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }} aria-label="Log dos alunos">
             <tbody>
               {studentEvents
-                .filter((e) => !studentFilter || e.student_id === studentFilter)
+                .filter((e) => !studentFilter || studentKey(e) === studentFilter)
                 .map((e, i) => (
                   <tr key={`${e.at}-${i}`}>
                     <td style={cell}>{timeOf(e.at)}</td>
                     <td style={cell}>
-                      {e.name} <span style={muted}>{e.student_id}</span>
+                      {e.name} {e.student_id && <span style={muted}>{e.student_id}</span>}
                     </td>
                     <td style={cell}>{EVENT_LABELS[e.kind] ?? e.kind}</td>
                     <td style={cell}>{e.kind === 'join' ? <span style={muted}>{e.detail}</span> : e.detail}</td>

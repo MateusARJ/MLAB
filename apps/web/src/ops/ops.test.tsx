@@ -30,7 +30,7 @@ import { currentBase, OpsApiError } from './api';
 import { Credentials } from './Credentials';
 import { Setup } from './Setup';
 import { SessionBar, formatRemaining } from './SessionBar';
-import { RoomView, layerLabel, studentLog } from './RoomView';
+import { RoomView, layerLabel, studentLog, studentKey } from './RoomView';
 import { LogPanel } from './LogPanel';
 
 const detail = {
@@ -277,6 +277,70 @@ describe('sala (RF-5814, RF-5820 a RF-5827)', () => {
       '2025116TADS0001:disconnect',
       '2025116TADS0002:refused',
     ]);
+  });
+});
+
+// 062-entrada-sem-matricula (ADR 0016): aluno sem matrícula ao lado de quem tem, no mesmo painel.
+describe('aluno sem matrícula no painel (062/RF-6209 a RF-6211)', () => {
+  const convidada = { participant_id: 'c1', role: 'aluno', name: 'Carla Convidada', student_id: '', ip: '10.0.0.5', user_agent: 'UA', browser: 'Chrome 131', os: 'Windows 10/11', connected_at: '2026-12-15T10:00:00Z', muted: false, muted_until: '', metrics: null };
+  const eventosMistos = [
+    ...events,
+    { at: '2026-12-15T10:00:00Z', kind: 'join', actor: 'aluno', name: 'Carla Convidada', student_id: '', ip: '10.0.0.5', detail: 'UA' },
+    { at: '2026-12-15T10:02:00Z', kind: 'disconnect', actor: 'aluno', name: 'Carla Convidada', detail: 'saiu' },
+    { at: '2026-12-15T10:03:00Z', kind: 'join', actor: 'aluno', name: 'carla convidada', ip: '10.0.0.6', detail: 'UA' },
+  ] as any[];
+
+  beforeEach(() => {
+    apiMock.room.mockResolvedValue({ ...detail, participants: [...detail.participants, convidada] });
+    apiMock.audit.mockResolvedValue({ events: eventosMistos });
+  });
+
+  it('mostra só o nome, sem linha da matrícula nem "()" nas confirmações, e bane pelo IP', async () => {
+    render(<RoomView token="jwt" roomId="sala" onError={vi.fn()} />);
+    const row = await screen.findByTestId('participant-c1');
+    const celulaAluno = row.querySelector('td')!;
+    expect(celulaAluno.textContent).toBe('Carla Convidada');
+    expect(celulaAluno.querySelectorAll('div')).toHaveLength(0);
+    expect(screen.getByTestId('participant-a1').querySelector('td')).toHaveTextContent('2025116TADS0001');
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Remover' }));
+    expect(window.confirm).toHaveBeenLastCalledWith('Remover Carla Convidada da transmissão? Ele poderá entrar de novo pelo link.');
+    await waitFor(() => expect(apiMock.kick).toHaveBeenCalledWith('jwt', 'sala', 'c1', false));
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Remover e banir' }));
+    const texto = vi.mocked(window.confirm).mock.calls.at(-1)![0] as string;
+    expect(texto).not.toContain('()');
+    expect(texto).toContain('IP 10.0.0.5');
+    expect(texto).toContain('3 aluno(s)');
+    await waitFor(() => expect(apiMock.kick).toHaveBeenCalledWith('jwt', 'sala', 'c1', true));
+
+    fireEvent.click(within(screen.getByTestId('participant-a1')).getByRole('button', { name: 'Remover e banir' }));
+    expect(window.confirm).toHaveBeenLastCalledWith('Remover e banir Ana (2025116TADS0001) até o fim da aula?');
+  });
+
+  it('agrupa o log da convidada pelo nome e filtra por ela', async () => {
+    expect(studentKey({ student_id: '', name: ' Carla Convidada ' })).toBe('nome:carla convidada');
+    expect(studentKey({ student_id: '2025116tads0001', name: 'Ana' })).toBe('2025116TADS0001');
+    expect(studentLog(eventosMistos).map((r) => `${r.name}:${r.kind}`)).toEqual([
+      'Ana:join',
+      'Ana:disconnect',
+      'Bia:refused',
+      'Carla Convidada:join',
+      'Carla Convidada:disconnect',
+      'carla convidada:join',
+    ]);
+
+    render(<RoomView token="jwt" roomId="sala" onError={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Log dos alunos' }));
+    const filtro = screen.getByLabelText('Filtrar aluno') as HTMLSelectElement;
+    const opcoes = Array.from(filtro.options).map((o) => o.textContent);
+    expect(opcoes).toContain('Carla Convidada');
+    expect(opcoes).toContain('Ana (2025116TADS0001)');
+
+    fireEvent.change(filtro, { target: { value: 'nome:carla convidada' } });
+    const table = screen.getByRole('table', { name: 'Log dos alunos' });
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(table).not.toHaveTextContent('Ana');
   });
 });
 
