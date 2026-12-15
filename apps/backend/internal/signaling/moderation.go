@@ -109,7 +109,7 @@ type moderationState struct {
 	bannedIPs      map[string]bool
 	locked         bool
 
-	mutedUntil map[string]time.Time // matrícula normalizada → fim (zero = até a sala fechar)
+	mutedUntil map[string]time.Time // muteKey (matrícula ou participante) → fim (zero = até a sala fechar)
 	chatPaused bool
 	notice     string
 }
@@ -211,7 +211,7 @@ func (h *Hub) participantSnapshot(c *Client) ParticipantSnapshot {
 		UserAgent:     c.userAgent,
 		ConnectedAt:   c.connectedAt,
 	}
-	if key := studentKey(c); key != "" {
+	if key := muteKey(c); key != "" {
 		if until, ok := h.mod.mutedUntil[key]; ok {
 			p.Muted, p.MutedUntil = true, until
 		}
@@ -307,8 +307,20 @@ func (h *Hub) Unban(studentID, ip string) error {
 	return nil
 }
 
+// muteKey é a chave do silêncio de um aluno: a matrícula normalizada ou, para quem entrou sem matrícula, o próprio
+// participante (ADR 0016, 062/RF-6212), que só se repete na reconexão com o mesmo token. Vazia para o professor.
+func muteKey(c *Client) string {
+	if c.role != RoleAluno {
+		return ""
+	}
+	if key := studentKey(c); key != "" {
+		return key
+	}
+	return "participante:" + c.participantID
+}
+
 // Mute silencia o aluno no chat por d (0 = até a sala fechar). Vale pela matrícula, inclusive após reconectar
-// (058/RF-5823).
+// (058/RF-5823); sem matrícula, só para o participante (062/RF-6212).
 func (h *Hub) Mute(participantID string, d time.Duration) (ParticipantSnapshot, error) {
 	var (
 		p   ParticipantSnapshot
@@ -323,7 +335,7 @@ func (h *Hub) Mute(participantID string, d time.Duration) (ParticipantSnapshot, 
 		if d > 0 {
 			until = time.Now().Add(d).UTC()
 		}
-		key := studentKey(c)
+		key := muteKey(c)
 		h.mod.mutedUntil[key] = until
 		h.sendToStudent(key, TypeChatMuted, mutedPayload(until))
 		p = h.participantSnapshot(c)
@@ -344,7 +356,7 @@ func (h *Hub) Unmute(participantID string) (ParticipantSnapshot, error) {
 		if c, err = h.student(participantID); err != nil {
 			return
 		}
-		key := studentKey(c)
+		key := muteKey(c)
 		delete(h.mod.mutedUntil, key)
 		h.sendToStudent(key, TypeChatMuted, ChatMutedPayload{Muted: false})
 		p = h.participantSnapshot(c)
@@ -362,15 +374,20 @@ func mutedPayload(until time.Time) ChatMutedPayload {
 	return p
 }
 
+// sendToStudent envia a mensagem aos alunos conectados com a chave de silêncio informada. Chave vazia não alcança
+// ninguém (062/RF-6212).
 func (h *Hub) sendToStudent(key, msgType string, payload any) {
+	if key == "" {
+		return
+	}
 	for _, c := range h.clients {
-		if studentKey(c) == key {
+		if muteKey(c) == key {
 			c.sendJSON(msgType, payload)
 		}
 	}
 }
 
-// isMuted informa se a matrícula está silenciada agora, limpando o silêncio vencido. Só na run().
+// isMuted informa se a chave (matrícula ou participante) está silenciada agora, limpando o silêncio vencido. Só na run().
 func (h *Hub) isMuted(key string) bool {
 	until, ok := h.mod.mutedUntil[key]
 	if !ok {
@@ -479,7 +496,7 @@ func (h *Hub) sendModerationState(c *Client) {
 	if h.mod.notice != "" {
 		c.sendJSON(TypeModeratorNotice, ModeratorNoticePayload{Text: h.mod.notice})
 	}
-	if key := studentKey(c); key != "" && h.isMuted(key) {
+	if key := muteKey(c); key != "" && h.isMuted(key) {
 		c.sendJSON(TypeChatMuted, mutedPayload(h.mod.mutedUntil[key]))
 	}
 }
@@ -493,7 +510,7 @@ func (h *Hub) chatBlocked(c *Client) bool {
 		c.sendError(errCodeChatPaused, msgChatPaused)
 		return true
 	}
-	if h.isMuted(studentKey(c)) {
+	if h.isMuted(muteKey(c)) {
 		c.sendError(errCodeChatMuted, msgChatMuted)
 		return true
 	}
