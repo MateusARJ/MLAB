@@ -3167,9 +3167,12 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
                                 <div style={styles.raisedHandOrderBadge}>#{idx + 1}</div>
                                 <div style={styles.studentInfoBox}>
                                   <span style={styles.studentNameText}>{s.name}</span>
-                                  <span style={styles.studentMatriculaText}>
-                                    Matrícula: <strong>{s.student_id || 'Não informada'}</strong>
-                                  </span>
+                                  {/* Sem matrícula (ADR 0016), a linha não é renderizada (062/RF-6211). */}
+                                  {s.student_id && (
+                                    <span style={styles.studentMatriculaText}>
+                                      Matrícula: <strong>{s.student_id}</strong>
+                                    </span>
+                                  )}
                                 </div>
                                 <div style={styles.raisedHandActions}>
                                   <button
@@ -3230,9 +3233,11 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
                                     </span>
                                   )}
                                 </div>
-                                <span style={styles.studentMatriculaText}>
-                                  Matrícula: <strong>{s.student_id || 'Não informada'}</strong>
-                                </span>
+                                {s.student_id && (
+                                  <span style={styles.studentMatriculaText}>
+                                    Matrícula: <strong>{s.student_id}</strong>
+                                  </span>
+                                )}
                               </div>
                               {isRaised && (
                                 <button

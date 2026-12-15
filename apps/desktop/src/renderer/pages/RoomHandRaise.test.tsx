@@ -354,4 +354,66 @@ describe('Room Component - Feature Levantar a Mão (Desktop)', () => {
     fireEvent.click(privPinBtn);
     expect(mockPinChatMessage).toHaveBeenCalledWith('msg-priv-1', true, true, 'aluno-1');
   });
+
+  // 062-entrada-sem-matricula (ADR 0016, RF-6211): aluno sem matrícula convive com quem tem; os cards ficam só com o
+  // nome, sem "Não informada", e o chat e o seletor privado não mostram "()".
+  it('mostra o aluno sem matrícula só com o nome nos cards, no chat e no seletor privado', async () => {
+    vi.spyOn(publisherModule, 'useWebRTCPublisher').mockReturnValue({
+      isPublishing: true,
+      connectionState: 'connected',
+      error: null,
+      messages: [
+        { message_id: 'm-conv', participant_id: 'conv-1', name: 'Carla Convidada', role: 'aluno', student_id: '', content: 'Oi, sou convidada', sent_at: '2026-12-15T10:00:00Z', is_private: false },
+        { message_id: 'm-alu', participant_id: 'aluno-1', name: 'Maria Silva', role: 'aluno', student_id: '2025116TADS0001', content: 'Oi, sou aluna', sent_at: '2026-12-15T10:01:00Z', is_private: false },
+      ],
+      participants: [
+        { participant_id: 'conv-1', name: 'Carla Convidada', role: 'aluno', student_id: '', hand_raised: true, hand_raised_at: '2026-12-15T10:02:00Z' },
+        { participant_id: 'aluno-1', name: 'Maria Silva', role: 'aluno', student_id: '2025116TADS0001', hand_raised: false },
+      ] as any,
+      lastHandRaised: null,
+      dismissHandToast: mockDismissHandToast,
+      lowerStudentHand: mockLowerStudentHand,
+      isStudentChatPaused: false,
+      moderatorNotice: '',
+      sendChatMessage: vi.fn(),
+      pinChatMessage: vi.fn(),
+      sendStreamPause: vi.fn(),
+      startPublishing: vi.fn(),
+      changeStream: vi.fn(),
+      stopPublishing: vi.fn(),
+      endSession: vi.fn(),
+    });
+
+    render(<Room room={dummyRoom} onCloseRoom={vi.fn()} />);
+    const advanceBtn = screen.getByRole('button', { name: /Começar transmissão/i });
+    await waitFor(() => expect(advanceBtn).toBeEnabled());
+    fireEvent.click(advanceBtn);
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Painel/i })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /^Painel/i }));
+
+    // Aba Turma: mão levantada da convidada e lista de presentes.
+    fireEvent.click(screen.getByRole('button', { name: /Turma/i }));
+    expect(screen.getByText(/Mãos Levantadas \(1\)/i)).toBeInTheDocument();
+    expect(screen.getAllByText('Carla Convidada').length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/Não informada/i)).not.toBeInTheDocument();
+    // Só a aluna com matrícula tem a linha "Matrícula:" (uma vez, na lista de presentes).
+    expect(screen.getAllByText(/Matrícula:/i)).toHaveLength(1);
+    expect(screen.getByText('2025116TADS0001')).toBeInTheDocument();
+
+    // Chat público: nenhum "()" vazio para a convidada.
+    fireEvent.click(screen.getByRole('button', { name: /^Chat/i }));
+    await waitFor(() => expect(screen.getByText('Oi, sou convidada')).toBeInTheDocument());
+    expect(document.body.textContent).not.toContain('()');
+
+    // Aba Dúvidas: seletor com a convidada só pelo nome e a aluna com a matrícula; ao escolher a convidada, o aviso
+    // "Respondendo em privado" também fica sem "()".
+    fireEvent.click(screen.getByRole('button', { name: /Dúvidas/i }));
+    const select = await screen.findByRole('combobox');
+    const options = Array.from((select as HTMLSelectElement).options).map((o) => o.textContent?.trim());
+    expect(options).toContain('Carla Convidada');
+    expect(options).toContain('Maria Silva (2025116TADS0001)');
+    fireEvent.change(select, { target: { value: 'conv-1' } });
+    await waitFor(() => expect(screen.getByText(/Respondendo em privado para/i)).toBeInTheDocument());
+    expect(document.body.textContent).not.toContain('()');
+  });
 });
