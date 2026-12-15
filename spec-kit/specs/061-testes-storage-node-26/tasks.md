@@ -9,15 +9,15 @@ Regras:
 - um commit atômico por task, com `Ref: T610x` e `Refs #188`.
 
 ### T6101 — Storage do jsdom no setup do web
-[ ] T6101
+[x] T6101
 Allowed Paths: `apps/web/src/test/setup.ts`, `spec-kit/specs/061-testes-storage-node-26/tasks.md`
 Prohibited Paths: `apps/web/src/**` exceto `src/test/setup.ts`, `apps/web/vitest.config.ts`,
 `apps/web/package.json`, `apps/desktop/**`, `apps/backend/**`, `packages/**`
 Checks:
-- [ ] `localStorage`, `sessionStorage` e `Storage` repostos do jsdom, só quando `globalThis.jsdom` existe (RF-6101).
-- [ ] Nenhum `*.test.ts(x)` alterado (RF-6102); nenhuma dependência nova (RNF-6101).
-- [ ] `npx vitest run` em `apps/web` verde, incluindo o teste "armazenamento indisponível" (RNF-6102).
-- [ ] `npx tsc --noEmit` em `apps/web` sem erro novo.
+- [x] `localStorage`, `sessionStorage` e `Storage` repostos do jsdom, só quando `globalThis.jsdom` existe (RF-6101).
+- [x] Nenhum `*.test.ts(x)` alterado (RF-6102); nenhuma dependência nova (RNF-6101).
+- [x] `npx vitest run` em `apps/web` verde, incluindo o teste "armazenamento indisponível" (RNF-6102).
+- [x] `npx tsc --noEmit` em `apps/web` sem erro novo.
 
 ### T6102 — Storage do jsdom no setup do desktop
 [ ] T6102
