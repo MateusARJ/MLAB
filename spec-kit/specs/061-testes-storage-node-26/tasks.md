@@ -20,16 +20,16 @@ Checks:
 - [x] `npx tsc --noEmit` em `apps/web` sem erro novo.
 
 ### T6102 — Storage do jsdom no setup do desktop
-[ ] T6102
+[x] T6102
 Depends On: T6101
 Allowed Paths: `apps/desktop/src/test/setup.ts`, `spec-kit/specs/061-testes-storage-node-26/tasks.md`
 Prohibited Paths: `apps/desktop/src/**` exceto `src/test/setup.ts`, `apps/desktop/vitest.config.ts`,
 `apps/desktop/package.json`, `apps/web/**`, `apps/backend/**`, `packages/**`
 Checks:
-- [ ] Mesmo bloco da T6101 (RF-6101).
-- [ ] Nenhum `*.test.ts(x)` alterado (RF-6102); nenhuma dependência nova (RNF-6101).
-- [ ] `npx vitest run` em `apps/desktop` verde, incluindo `createCursorMaskedTrack.test.ts` (RNF-6102).
-- [ ] Typecheck do renderer do desktop sem erro novo.
+- [x] Mesmo bloco da T6101 (RF-6101).
+- [x] Nenhum `*.test.ts(x)` alterado (RF-6102); nenhuma dependência nova (RNF-6101).
+- [x] `npx vitest run` em `apps/desktop` verde, incluindo `createCursorMaskedTrack.test.ts` (RNF-6102).
+- [x] Typecheck do renderer do desktop sem erro novo.
 
 ### T6103 — Converge
 [ ] T6103
