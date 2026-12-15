@@ -3,6 +3,7 @@
  * Testes marcados com @mobile rodam também no projeto mobile (Pixel 7).
  */
 import { test, expect, joinAsStudent, expectVideoPlaying } from './fixtures';
+import { API_URL } from './constants';
 
 const MATRICULA = '2025116TADS0001';
 
@@ -230,4 +231,31 @@ test('A20 aluno recebe aviso de limite do chat sem ser desconectado', async ({ p
   // Plano da 001 (§10b): "O cliente exibe feedback visual ao receber CHAT_RATE_LIMITED".
   await expect(page.getByText(/limite|aguarde|muitas mensagens|devagar/i).first()).toBeVisible({ timeout: 5_000 });
   await expect(page).toHaveURL(/\/ao-vivo$/);
+});
+
+// 062-entrada-sem-matricula (ADR 0016, RF-6203, RF-6204, RF-6207).
+test('A62 convidado entra só com o nome quando o professor libera a entrada sem matrícula', async ({ page, prof, request }) => {
+  // Opção desligada (padrão): a página exige a matrícula e a API recusa o join sem ela, mesmo em chamada direta.
+  await page.goto(`/${prof.slug}/entrar`);
+  await page.getByLabel('Nome Completo').fill('Carla Convidada');
+  await page.getByRole('button', { name: /Entrar na aula/ }).click();
+  await expect(page).toHaveURL(/\/entrar$/);
+  const direto = await request.post(`${API_URL}/rooms/${prof.roomId}/join`, { data: { name: 'Carla Convidada', student_id: '' } });
+  expect(direto.status()).toBe(400);
+
+  // O professor libera: o campo fica opcional e a convidada entra só com o nome.
+  expect(await prof.setJoinPolicy(false)).toBe(200);
+  await page.reload();
+  await expect(page.getByLabel('Matrícula (opcional)')).toBeVisible();
+  await page.getByLabel('Nome Completo').fill('Carla Convidada');
+  await page.getByRole('button', { name: /Entrar na aula/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/${prof.slug}/ao-vivo$`));
+  await expectVideoPlaying(page);
+
+  // O chat funciona e a mensagem chega ao professor com o nome e sem matrícula.
+  await page.getByPlaceholder('Mensagem para toda a turma...').fill('ola sou convidada');
+  await page.getByPlaceholder('Mensagem para toda a turma...').press('Enter');
+  const msg = await prof.waitFor('chat-message', (p) => p.content?.includes('ola sou convidada'));
+  expect(msg.payload.name).toBe('Carla Convidada');
+  expect(msg.payload.student_id ?? '').toBe('');
 });

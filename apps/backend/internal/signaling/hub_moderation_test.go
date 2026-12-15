@@ -534,3 +534,83 @@ func TestModeracao_MotivoDasSaidas(t *testing.T) {
 		t.Errorf("a4: motivo %q", details["Aluno a4"])
 	}
 }
+
+// 062/RF-6212 (ADR 0016): sem matrícula, o silêncio vale só para o participante silenciado. Outro convidado, o aluno
+// com matrícula e o professor não são afetados nem recebem chat-muted; o painel mostra o convidado silenciado; o F5
+// (mesmo participante) mantém o silêncio.
+func TestModeracao_SilencioDeConvidadoSoParaEle(t *testing.T) {
+	hub := newHub("sala-mute-062", nil)
+	prof := modClient(hub, "prof", "", RoleProfessor, "127.0.0.1")
+	conv1 := modClient(hub, "c1", "", RoleAluno, "10.0.0.7")
+	conv2 := modClient(hub, "c2", "", RoleAluno, "10.0.0.8")
+	aluno := modClient(hub, "a1", "2025116TADS0001", RoleAluno, "10.0.0.1")
+	for _, c := range []*Client{prof, conv1, conv2, aluno} {
+		join(t, hub, c)
+	}
+	for _, c := range []*Client{prof, conv1, conv2, aluno} {
+		drain(c)
+	}
+
+	p, err := hub.Mute("c1", 0)
+	if err != nil || !p.Muted {
+		t.Fatalf("Mute do convidado = %+v, %v", p, err)
+	}
+	if msgs, _ := drain(conv1); !hasMsg(msgs, TypeChatMuted) {
+		t.Fatal("o convidado silenciado deveria receber chat-muted")
+	}
+	for _, c := range []*Client{prof, conv2, aluno} {
+		if msgs, _ := drain(c); hasMsg(msgs, TypeChatMuted) {
+			t.Fatalf("%s não deveria receber chat-muted do silêncio de outro convidado", c.participantID)
+		}
+	}
+
+	sendChat(hub, conv1, "oi")
+	if msgs, _ := drain(conv1); errorCode(msgs) != errCodeChatMuted {
+		t.Fatal("o convidado silenciado deveria receber CHAT_MUTED")
+	}
+	sendChat(hub, conv2, "posso falar")
+	if msgs, _ := drain(conv2); errorCode(msgs) != "" {
+		t.Fatal("outro convidado não pode ficar silenciado")
+	}
+
+	snap, err := hub.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sp := range snap.Participants {
+		if sp.Muted != (sp.ParticipantID == "c1") {
+			t.Fatalf("snapshot: %s muted=%v", sp.ParticipantID, sp.Muted)
+		}
+	}
+
+	// F5: o mesmo participante (mesmo token) volta silenciado.
+	hub.exec(func() { hub.onUnregister(conv1) })
+	volta := modClient(hub, "c1", "", RoleAluno, "10.0.0.7")
+	join(t, hub, volta)
+	if msgs, _ := drain(volta); !hasMsg(msgs, TypeChatMuted) {
+		t.Fatal("ao reconectar com o mesmo token, o convidado deveria continuar silenciado")
+	}
+
+	// Desfazer o silêncio de um convidado não mexe em outro silenciado.
+	if _, err := hub.Mute("c2", 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := hub.Unmute("c1"); err != nil {
+		t.Fatal(err)
+	}
+	drain(volta)
+	drain(conv2)
+	sendChat(hub, volta, "voltei")
+	if msgs, _ := drain(volta); errorCode(msgs) != "" {
+		t.Fatal("depois do Unmute a mensagem do convidado deveria passar")
+	}
+	sendChat(hub, conv2, "ainda calado")
+	if msgs, _ := drain(conv2); errorCode(msgs) != errCodeChatMuted {
+		t.Fatal("o Unmute de um convidado não pode liberar outro")
+	}
+}
+
+func hasMsg(msgs []WsMessage, typ string) bool {
+	_, ok := findMsg(msgs, typ)
+	return ok
+}

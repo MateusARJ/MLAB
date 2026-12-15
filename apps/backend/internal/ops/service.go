@@ -384,13 +384,18 @@ func (s *Service) kick(w http.ResponseWriter, r *http.Request) {
 	s.closeMedia(rm.ID, p)
 	s.record(rm.ID, AuditKick, p.Name, p.StudentID, p.IP, "")
 	if req.Ban {
-		removed, err := s.mod.Ban(rm.ID, p.StudentID, "")
+		// Aluno sem matrícula é banido pelo IP (ADR 0016, 062/RF-6209).
+		banIP, detail := "", "matrícula"
+		if strings.TrimSpace(p.StudentID) == "" {
+			banIP, detail = p.IP, "IP"
+		}
+		removed, err := s.mod.Ban(rm.ID, p.StudentID, banIP)
 		if err != nil {
 			moderationError(w, err)
 			return
 		}
 		s.closeMedia(rm.ID, removed...)
-		s.record(rm.ID, AuditBan, p.Name, p.StudentID, "", "matrícula")
+		s.record(rm.ID, AuditBan, p.Name, p.StudentID, banIP, detail)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useLocation } from 'react-router-dom';
-import { joinRoom, getRoomInfo } from '../services/api';
+import { joinRoom, getRoomInfo, type RoomInfo } from '../services/api';
 import { Button, TextInput, Alert, BrandMark, ThemeToggle, colors, typography } from '@mlab/ui';
 
 // Validação de matrícula: 7 números, 4 letras da sigla do curso e 4 números, ex.: 2025116TADS0000 (046/RF-4601).
@@ -16,7 +16,7 @@ interface JoinProps {
 export const Join: React.FC<JoinProps> = ({ onJoined }) => {
   const { roomName, professorName, slug } = useParams<{ roomName?: string; professorName?: string; slug?: string }>();
   const effectiveSlug = roomName && professorName ? `${roomName}/${professorName}` : (slug || '');
-  const [roomDetails, setRoomDetails] = useState<{ title?: string; professor_name?: string } | null>(null);
+  const [roomDetails, setRoomDetails] = useState<Partial<RoomInfo> | null>(null);
 
   // Busca os dados da sala no backend para exibir o nome exato digitado pelo professor
   useEffect(() => {
@@ -49,6 +49,10 @@ export const Join: React.FC<JoinProps> = ({ onJoined }) => {
     ? `${roomTitleDisplay || 'Aula'} (Prof. ${profDisplay})`
     : (effectiveSlug || '');
 
+  // Matrícula opcional só quando o info da sala diz que o professor liberou a entrada sem matrícula; sem info, ela é
+  // exigida (fail-closed — ADR 0016, 062/RF-6207).
+  const studentIdOptional = roomDetails?.student_id_required === false;
+
   const location = useLocation();
   const closedMessage = (location.state as any)?.closedMessage;
   const [name, setName] = useState('');
@@ -60,15 +64,20 @@ export const Join: React.FC<JoinProps> = ({ onJoined }) => {
     e.preventDefault();
     setError(null);
 
-    // RF-11: Nome Completo e Matrícula obrigatórios
-    if (!name.trim() || !studentId.trim()) {
-      setError('Por favor, informe seu Nome Completo e sua Matrícula.');
+    // RF-11: Nome Completo e Matrícula obrigatórios, salvo com a entrada sem matrícula liberada (062/RF-6207).
+    if (!name.trim() || (!studentId.trim() && !studentIdOptional)) {
+      setError(
+        studentIdOptional
+          ? 'Por favor, informe seu Nome Completo.'
+          : 'Por favor, informe seu Nome Completo e sua Matrícula.'
+      );
       return;
     }
 
-    // A sigla pode ser digitada em minúsculas; a matrícula segue em maiúsculas (046/RF-4602).
+    // A sigla pode ser digitada em minúsculas; a matrícula segue em maiúsculas (046/RF-4602). Matrícula informada é
+    // sempre validada, mesmo quando é opcional.
     const normalizedStudentId = studentId.trim().toUpperCase();
-    if (!STUDENT_ID_REGEX.test(normalizedStudentId)) {
+    if (normalizedStudentId && !STUDENT_ID_REGEX.test(normalizedStudentId)) {
       setError(STUDENT_ID_ERROR);
       return;
     }
@@ -95,6 +104,12 @@ export const Join: React.FC<JoinProps> = ({ onJoined }) => {
     } catch (err: any) {
       setLoading(false);
       setError(err.message || 'Erro ao tentar ingressar na aula.');
+      // Sem matrícula e recusado: o professor pode ter voltado a exigir a matrícula depois que a página abriu. Refaz o
+      // info; se ele falhar, volta a exigir o campo (062/RF-6207).
+      if (!normalizedStudentId) {
+        const fresh = await getRoomInfo(effectiveSlug);
+        setRoomDetails((prev) => fresh ?? { ...(prev ?? {}), student_id_required: true });
+      }
     }
   };
 
@@ -142,7 +157,7 @@ export const Join: React.FC<JoinProps> = ({ onJoined }) => {
 
             <TextInput
               id="studentId"
-              label="Matrícula"
+              label={studentIdOptional ? 'Matrícula (opcional)' : 'Matrícula'}
               type="text"
               inputMode="text"
               autoCapitalize="characters"
@@ -152,7 +167,7 @@ export const Join: React.FC<JoinProps> = ({ onJoined }) => {
               placeholder="Ex: 2025116TADS0000"
               helperText="7 números, 4 letras da sigla do curso e 4 números, como 2025116TADS0031."
               style={{ textTransform: 'uppercase', fontFamily: typography.fontMono }}
-              required
+              required={!studentIdOptional}
             />
 
             <Button

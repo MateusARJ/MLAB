@@ -32,6 +32,9 @@ type RoomCloseBroadcasterFunc func(roomID string)
 // informada (RN-04, ADR 0010 — 027/RF-2701).
 type StudentConnectedFunc func(roomID, studentID string) bool
 
+// errStudentIDRequired é a mensagem do 400 do join sem matrícula numa sala que a exige (062/RF-6203).
+const errStudentIDRequired = "A matrícula é obrigatória nesta transmissão."
+
 // errStudentIDInUse é a mensagem do 409 do join para matrícula já conectada (027/C-2703).
 const errStudentIDInUse = "Esta matrícula já está conectada nesta transmissão."
 
@@ -238,6 +241,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 func (h *Handler) RegisterProtectedRoutes(mux *http.ServeMux, mw func(http.Handler) http.Handler) {
 	mux.Handle("POST /rooms", mw(http.HandlerFunc(h.createRoom)))
 	mux.Handle("GET /rooms/{roomId}/link", mw(http.HandlerFunc(h.getLink)))
+	mux.Handle("PUT /rooms/{roomId}/join-policy", mw(http.HandlerFunc(h.setJoinPolicy)))
 	mux.Handle("POST /rooms/{roomId}/close", mw(http.HandlerFunc(h.closeRoom)))
 	mux.Handle("POST /rooms/{roomId}/files", mw(http.HandlerFunc(h.uploadFile)))
 }
@@ -411,7 +415,58 @@ func (h *Handler) handleGetRoomInfo(w http.ResponseWriter, r *http.Request, iden
 		Title:         room.Title,
 		ProfessorName: room.ProfessorName,
 		Status:        room.Status,
+		// Sem a opção liberada pelo professor, a matrícula é exigida (062/RF-6201).
+		StudentIDRequired: !room.AllowWithoutStudentID,
 	})
+}
+
+// ── PUT /rooms/{roomId}/join-policy ───────────────────────────────────────────
+
+// setJoinPolicy liga ou desliga a entrada sem matrícula; só o professor dono da sala (ADR 0016, 062/RF-6202).
+func (h *Handler) setJoinPolicy(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.ClaimsFromContext(r.Context())
+	if !ok || auth.ClaimRole(claims) != auth.RoleProfessor {
+		writeError(w, http.StatusForbidden, "apenas professores podem alterar a entrada da sala")
+		return
+	}
+
+	var req JoinPolicyRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.StudentIDRequired == nil {
+		writeError(w, http.StatusBadRequest, "student_id_required é obrigatório")
+		return
+	}
+
+	roomID := r.PathValue("roomId")
+	room, err := h.store.GetRoomByID(r.Context(), roomID)
+	if err != nil {
+		if errors.Is(err, ErrRoomNotFound) {
+			writeError(w, http.StatusNotFound, "sala não encontrada")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "erro ao buscar sala")
+		return
+	}
+	if room.OwnerID != auth.ClaimSub(claims) {
+		writeError(w, http.StatusForbidden, "você não é o dono desta sala")
+		return
+	}
+	if room.Status == StatusClosed {
+		writeError(w, http.StatusConflict, "sala já está encerrada")
+		return
+	}
+
+	if err := h.store.SetJoinPolicy(r.Context(), roomID, !*req.StudentIDRequired); err != nil {
+		switch {
+		case errors.Is(err, ErrRoomNotFound):
+			writeError(w, http.StatusNotFound, "sala não encontrada")
+		case errors.Is(err, ErrRoomClosed):
+			writeError(w, http.StatusConflict, "sala já está encerrada")
+		default:
+			writeError(w, http.StatusInternalServerError, "erro ao alterar a entrada da sala")
+		}
+		return
+	}
+	writeJSON(w, http.StatusOK, JoinPolicyResponse{StudentIDRequired: *req.StudentIDRequired})
 }
 
 // ── POST /rooms/{roomName}/{profName}/join & POST /rooms/{roomId}/join ────────
@@ -438,11 +493,13 @@ func (h *Handler) handleJoin(w http.ResponseWriter, r *http.Request, identifier 
 	req.Name = strings.TrimSpace(req.Name)
 	// A matrícula é gravada em maiúsculas: sessão única, participante e claim student_id (046/RF-4602).
 	req.StudentID = strings.ToUpper(strings.TrimSpace(req.StudentID))
-	if req.Name == "" || req.StudentID == "" {
+	if req.Name == "" {
 		writeError(w, http.StatusBadRequest, "name e student_id são obrigatórios")
 		return
 	}
-	if !studentIDRegex.MatchString(req.StudentID) {
+	// Matrícula informada é sempre validada; a obrigatoriedade depende da sala e é conferida depois da busca
+	// (062/RF-6203, RF-6204).
+	if req.StudentID != "" && !studentIDRegex.MatchString(req.StudentID) {
 		writeError(w, http.StatusBadRequest, errStudentIDFormat)
 		return
 	}
@@ -469,6 +526,13 @@ func (h *Handler) handleJoin(w http.ResponseWriter, r *http.Request, identifier 
 		return
 	}
 
+	// Sem a entrada sem matrícula liberada pelo professor, a matrícula é obrigatória, inclusive em chamada direta
+	// à API (ADR 0016, 062/RF-6203).
+	if req.StudentID == "" && !room.AllowWithoutStudentID {
+		writeError(w, http.StatusBadRequest, errStudentIDRequired)
+		return
+	}
+
 	// Painel de diagnóstico: matrícula ou IP banidos e sala trancada recusam a entrada, antes da matrícula em uso
 	// (058/RF-5822, RF-5825).
 	ip := h.resolveClientIP(r)
@@ -487,7 +551,8 @@ func (h *Handler) handleJoin(w http.ResponseWriter, r *http.Request, identifier 
 	}
 
 	// Sessão única (RN-04, ADR 0010): a matrícula com WebSocket ativo na sala recusa a nova
-	// entrada, antes da regra de sala cheia (027/RF-2701, RF-2702).
+	// entrada, antes da regra de sala cheia (027/RF-2701, RF-2702). Sem matrícula não há sessão única
+	// (ADR 0016, 062/RF-6208): a consulta ao hub devolve false para a matrícula vazia.
 	if h.studentConnected != nil && h.studentConnected(room.ID, req.StudentID) {
 		h.auditJoin(r, room.ID, "refused", req, ip, "matrícula já conectada")
 		writeError(w, http.StatusConflict, errStudentIDInUse)

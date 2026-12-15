@@ -32,6 +32,9 @@ func (f *fakeModerator) Kick(_, pid string) (signaling.ParticipantSnapshot, erro
 	if f.err != nil {
 		return signaling.ParticipantSnapshot{}, f.err
 	}
+	if pid == "c1" { // convidado sem matrícula (062)
+		return signaling.ParticipantSnapshot{ParticipantID: pid, Name: "Convidada", IP: "10.0.0.7"}, nil
+	}
 	return signaling.ParticipantSnapshot{ParticipantID: pid, Name: "Ana", StudentID: "2025116TADS0001", IP: "10.0.0.1"}, nil
 }
 func (f *fakeModerator) Ban(_, sid, ip string) ([]signaling.ParticipantSnapshot, error) {
@@ -339,5 +342,99 @@ func TestService_LogDosAlunos(t *testing.T) {
 		!strings.Contains(r.Body.String(), "entrada recusada;sala trancada") ||
 		!strings.Contains(r.Header().Get("Content-Disposition"), `filename="students-sala-`) {
 		t.Fatalf("CSV = %d %s", r.Code, r.Body.String())
+	}
+}
+
+// 062/RF-6209: "Remover e banir" de aluno sem matrícula bane o IP dele e audita o ban com detalhe "IP".
+func TestService_KickBanSemMatriculaBaneIP(t *testing.T) {
+	e := newSvcEnv(t)
+	rec := e.do("POST", "/api/rooms/sala/participants/c1/kick", map[string]bool{"ban": true})
+	if rec.Code != 204 {
+		t.Fatalf("kick+ban sem matrícula = %d %s", rec.Code, rec.Body.String())
+	}
+	if got := strings.Join(e.mod.calls, ","); got != "kick c1,ban |10.0.0.7" {
+		t.Fatalf("chamadas = %s", got)
+	}
+	var audit struct {
+		Events []AuditEvent `json:"events"`
+	}
+	_ = json.Unmarshal(e.do("GET", "/api/rooms/sala/audit", nil).Body.Bytes(), &audit)
+	if len(audit.Events) != 2 {
+		t.Fatalf("auditoria = %+v", audit.Events)
+	}
+	var ban AuditEvent
+	for _, ev := range audit.Events {
+		if ev.Kind == AuditBan {
+			ban = ev
+		}
+	}
+	if ban.Kind != AuditBan || ban.Detail != "IP" || ban.IP != "10.0.0.7" || ban.Name != "Convidada" || ban.StudentID != "" {
+		t.Fatalf("ban auditado = %+v", ban)
+	}
+}
+
+// 062/RF-6210: presença e log dos alunos agrupam pela matrícula e, sem ela, pelo nome normalizado, com a coluna da
+// matrícula vazia; alunos com e sem matrícula convivem.
+func TestService_PresencaELogSemMatricula(t *testing.T) {
+	e := newSvcEnv(t)
+	t0 := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	rec := func(min int, ev AuditEvent) {
+		ev.At = t0.Add(time.Duration(min) * time.Minute)
+		e.svc.audit.Record("sala", ev)
+	}
+	rec(0, AuditEvent{Kind: AuditJoin, Actor: "aluno", Name: "Ana", StudentID: "2025116TADS0001", IP: "10.0.0.1"})
+	rec(1, AuditEvent{Kind: AuditJoin, Actor: "aluno", Name: "Carla Convidada", IP: "10.0.0.7"})
+	rec(2, AuditEvent{Kind: AuditConnect, Actor: "aluno", Name: "Carla Convidada", IP: "10.0.0.7"})
+	rec(3, AuditEvent{Kind: AuditDisconnect, Actor: "aluno", Name: "Carla Convidada"})
+	rec(4, AuditEvent{Kind: AuditJoin, Actor: "aluno", Name: "carla convidada", IP: "10.0.0.8"}) // reentrada (outra caixa)
+	rec(5, AuditEvent{Kind: AuditJoin, Actor: "aluno", Name: "Diego", IP: "10.0.0.9"})
+	rec(6, AuditEvent{Kind: AuditKick, Actor: "ops", Name: "Diego", IP: "10.0.0.9"})
+	rec(7, AuditEvent{Kind: AuditBan, Actor: "ops", IP: "10.0.0.5", Detail: "1 removido(s)"}) // ban direto por IP, sem aluno
+
+	r := e.do("GET", "/api/rooms/sala/export?kind=presence&format=json", nil)
+	var pres []presenceRow
+	if err := json.Unmarshal(r.Body.Bytes(), &pres); err != nil {
+		t.Fatalf("presença = %s", r.Body.String())
+	}
+	byName := map[string]presenceRow{}
+	for _, p := range pres {
+		byName[strings.ToLower(strings.TrimSpace(p.Name))] = p
+	}
+	if len(pres) != 3 {
+		t.Fatalf("esperado 3 linhas (Ana, Carla, Diego), obtido %+v", pres)
+	}
+	ana, carla, diego := byName["ana"], byName["carla convidada"], byName["diego"]
+	if ana.StudentID != "2025116TADS0001" || !ana.Connected {
+		t.Fatalf("Ana = %+v", ana)
+	}
+	if carla.StudentID != "" || carla.Connections != 1 || carla.LastSeen == "" || carla.IP != "10.0.0.8" {
+		t.Fatalf("Carla (reentrada pelo nome) = %+v", carla)
+	}
+	if diego.StudentID != "" || !diego.Removed {
+		t.Fatalf("Diego (removido, sem matrícula) = %+v", diego)
+	}
+
+	r = e.do("GET", "/api/rooms/sala/export?kind=students&format=json", nil)
+	var rows []studentLogRow
+	if err := json.Unmarshal(r.Body.Bytes(), &rows); err != nil {
+		t.Fatalf("log = %s", r.Body.String())
+	}
+	got := []string{}
+	for _, x := range rows {
+		got = append(got, x.Name+":"+x.Kind)
+	}
+	want := "Ana:join,Carla Convidada:join,Carla Convidada:connect,Carla Convidada:disconnect,carla convidada:join,Diego:join,Diego:kick"
+	if strings.Join(got, ",") != want {
+		t.Fatalf("log = %v, want %s", got, want)
+	}
+	for _, x := range rows[1:] {
+		if x.StudentID != "" {
+			t.Fatalf("convidado com matrícula no log: %+v", x)
+		}
+	}
+
+	r = e.do("GET", "/api/rooms/sala/export?kind=presence&format=csv", nil)
+	if r.Code != 200 || !strings.Contains(r.Body.String(), "carla convidada;;10.0.0.8") {
+		t.Fatalf("CSV de presença sem a convidada com a matrícula vazia: %s", r.Body.String())
 	}
 }

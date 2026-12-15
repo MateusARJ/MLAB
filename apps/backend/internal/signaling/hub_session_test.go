@@ -146,3 +146,37 @@ func TestClient_CloseSemCodigoMantemFrameVazio(t *testing.T) {
 		t.Fatalf("close() não deveria definir close code (RNF-501), obtido %d", c.closeCode)
 	}
 }
+
+// 062/RF-6208 (ADR 0016): alunos sem matrícula, mesmo com o nome igual, não têm sessão única e ficam conectados juntos
+// com quem tem matrícula; a matrícula vazia nunca consta como conectada.
+func TestHub_SessaoUnica_SemMatriculaHomonimosConvivem(t *testing.T) {
+	hub := newHub("room-sessao-062", nil)
+	convidado1 := newSessionTestClient(hub, "c-1", "", RoleAluno)
+	convidado2 := newSessionTestClient(hub, "c-2", "  ", RoleAluno)
+	convidado1.name, convidado2.name = "Convidada", "Convidada"
+	aluno := newSessionTestClient(hub, "p-1", "2025116TADS0001", RoleAluno)
+
+	hub.onRegister(convidado1)
+	hub.onRegister(convidado2)
+	hub.onRegister(aluno)
+
+	for _, c := range []*Client{convidado1, convidado2, aluno} {
+		if isClosed(c) {
+			t.Fatalf("%s não deveria ser recusado", c.participantID)
+		}
+		if hub.clients[c.participantID] != c {
+			t.Fatalf("%s deveria estar registrado", c.participantID)
+		}
+	}
+	if hub.HasConnectedStudent("") || hub.HasConnectedStudent("  ") {
+		t.Fatal("matrícula vazia não deveria constar como conectada")
+	}
+	if !hub.HasConnectedStudent("2025116TADS0001") {
+		t.Fatal("a matrícula do aluno deveria seguir com sessão única")
+	}
+
+	hub.onUnregister(convidado1)
+	if hub.clients["c-2"] != convidado2 {
+		t.Fatal("a saída de um convidado não deveria afetar o homônimo")
+	}
+}

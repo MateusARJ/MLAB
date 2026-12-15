@@ -57,6 +57,27 @@ export interface RoomLinkResponse {
   short_mdns_link?: string;
 }
 
+/** Resposta de GET /rooms/{id}/info (`001/contracts/room-api.md`). */
+export interface RoomInfoResponse {
+  room_id: string;
+  slug: string;
+  title: string;
+  professor_name: string;
+  status: RoomStatus;
+  /** Se o join exige matrícula; `false` quando o professor libera a entrada sem matrícula (062, RF-6201). */
+  student_id_required: boolean;
+}
+
+/** Payload de PUT /rooms/{id}/join-policy (062, RF-6202). */
+export interface RoomJoinPolicyRequest {
+  student_id_required: boolean;
+}
+
+/** Resposta de PUT /rooms/{id}/join-policy (062, RF-6202). */
+export interface RoomJoinPolicyResponse {
+  student_id_required: boolean;
+}
+
 // ── Participant ───────────────────────────────────────────────────────────────
 
 export interface Participant {
@@ -103,6 +124,7 @@ export interface SessionResponse {
 /** Payload de POST /rooms/{id}/join (`001/contracts/room-api.md`). */
 export type JoinRoomRequest = {
   name: string;
+  /** Pode ser vazia só quando o info da sala traz `student_id_required: false` (062, RF-6204). */
   student_id: string;
 };
 

@@ -195,3 +195,98 @@ describe('Join Component (Web)', () => {
     expect(handleJoined).not.toHaveBeenCalled();
   });
 });
+
+// 062-entrada-sem-matricula (ADR 0016, RF-6207): matrícula opcional quando o professor libera.
+describe('Join — entrada sem matrícula (062)', () => {
+  const INFO = { room_id: 'room-062', slug: 'oficina/prof', title: 'Oficina', professor_name: 'Prof', status: 'publishing' };
+  const JOINED = { token: 't', room_id: 'room-062', ws_url: 'ws://x', ice_servers: [] };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (apiService.getRoomInfo as any).mockResolvedValue(null);
+  });
+
+  const renderJoin = (onJoined = vi.fn()) =>
+    render(
+      <MemoryRouter initialEntries={['/oficina/prof/entrar']}>
+        <Routes>
+          <Route path="/:roomName/:professorName/entrar" element={<Join onJoined={onJoined} />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  it('com a opção liberada, o campo vira "Matrícula (opcional)" e o aluno entra só com o nome', async () => {
+    (apiService.getRoomInfo as any).mockResolvedValue({ ...INFO, student_id_required: false });
+    (apiService.joinRoom as any).mockResolvedValueOnce(JOINED);
+    const onJoined = vi.fn();
+    renderJoin(onJoined);
+
+    const campo = await screen.findByLabelText('Matrícula (opcional)');
+    expect(campo).not.toBeRequired();
+    fireEvent.change(screen.getByLabelText(/Nome Completo/i), { target: { value: 'Carla Convidada' } });
+    fireEvent.click(screen.getByRole('button', { name: /Entrar na aula/i }));
+
+    await waitFor(() => {
+      expect(apiService.joinRoom).toHaveBeenCalledWith('oficina/prof', { name: 'Carla Convidada', student_id: '' });
+      expect(onJoined).toHaveBeenCalled();
+    });
+  });
+
+  it('com a opção liberada, matrícula preenchida continua validada e normalizada', async () => {
+    (apiService.getRoomInfo as any).mockResolvedValue({ ...INFO, student_id_required: false });
+    (apiService.joinRoom as any).mockResolvedValueOnce(JOINED);
+    renderJoin();
+
+    const campo = await screen.findByLabelText('Matrícula (opcional)');
+    fireEvent.change(screen.getByLabelText(/Nome Completo/i), { target: { value: 'Ana' } });
+    fireEvent.change(campo, { target: { value: '2025116TADS0' } });
+    fireEvent.click(screen.getByRole('button', { name: /Entrar na aula/i }));
+    expect(
+      await screen.findByText('Matrícula inválida. Use 7 números, 4 letras da sigla do curso e 4 números (ex.: 2025116TADS0000).')
+    ).toBeInTheDocument();
+    expect(apiService.joinRoom).not.toHaveBeenCalled();
+
+    fireEvent.change(campo, { target: { value: '2025116tads0001' } });
+    fireEvent.click(screen.getByRole('button', { name: /Entrar na aula/i }));
+    await waitFor(() =>
+      expect(apiService.joinRoom).toHaveBeenCalledWith('oficina/prof', { name: 'Ana', student_id: '2025116TADS0001' })
+    );
+  });
+
+  it('com a opção liberada, o nome continua obrigatório', async () => {
+    (apiService.getRoomInfo as any).mockResolvedValue({ ...INFO, student_id_required: false });
+    renderJoin();
+    await screen.findByLabelText('Matrícula (opcional)');
+    fireEvent.submit(screen.getByRole('button', { name: /Entrar na aula/i }).closest('form')!);
+    expect(await screen.findByText('Por favor, informe seu Nome Completo.')).toBeInTheDocument();
+    expect(apiService.joinRoom).not.toHaveBeenCalled();
+  });
+
+  it('sem info da sala ou com a opção desligada, a matrícula é exigida', async () => {
+    (apiService.getRoomInfo as any).mockResolvedValue({ ...INFO, student_id_required: true });
+    renderJoin();
+    await waitFor(() => expect(apiService.getRoomInfo).toHaveBeenCalled());
+    const campo = screen.getByLabelText('Matrícula');
+    expect(campo).toBeRequired();
+    fireEvent.change(screen.getByLabelText(/Nome Completo/i), { target: { value: 'Carla Convidada' } });
+    fireEvent.submit(campo.closest('form')!);
+    expect(await screen.findByText('Por favor, informe seu Nome Completo e sua Matrícula.')).toBeInTheDocument();
+    expect(apiService.joinRoom).not.toHaveBeenCalled();
+  });
+
+  it('se o professor voltar a exigir a matrícula, o join recusado refaz o info e exige o campo', async () => {
+    (apiService.getRoomInfo as any)
+      .mockResolvedValueOnce({ ...INFO, student_id_required: false })
+      .mockResolvedValueOnce({ ...INFO, student_id_required: true });
+    (apiService.joinRoom as any).mockRejectedValueOnce(new Error('A matrícula é obrigatória nesta transmissão.'));
+    renderJoin();
+
+    await screen.findByLabelText('Matrícula (opcional)');
+    fireEvent.change(screen.getByLabelText(/Nome Completo/i), { target: { value: 'Carla Convidada' } });
+    fireEvent.click(screen.getByRole('button', { name: /Entrar na aula/i }));
+
+    expect(await screen.findByText('A matrícula é obrigatória nesta transmissão.')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Matrícula')).toBeRequired();
+    expect(apiService.getRoomInfo).toHaveBeenCalledTimes(2);
+  });
+});

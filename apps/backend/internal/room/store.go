@@ -36,6 +36,9 @@ type Store interface {
 	// encerrada (035/RF-3501, RNF-3501).
 	SetSessionStatus(ctx context.Context, roomID string, status Status) error
 	DeleteRoom(ctx context.Context, roomID string) error
+	// SetJoinPolicy liga ou desliga a entrada sem matrícula da sala (062/RF-6202). Sala inexistente devolve
+	// ErrRoomNotFound; sala encerrada devolve ErrRoomClosed sem alterar nada.
+	SetJoinPolicy(ctx context.Context, roomID string, allowWithoutStudentID bool) error
 
 	// Participantes
 	AddParticipant(ctx context.Context, p *Participant) error
@@ -227,6 +230,20 @@ func (s *inMemoryStore) UpdateRoomStatus(_ context.Context, roomID string, statu
 			s.slugIndex[r.RoomSlug+"/"+r.ProfessorSlug] = r.ID
 		}
 	}
+	return nil
+}
+
+func (s *inMemoryStore) SetJoinPolicy(_ context.Context, roomID string, allowWithoutStudentID bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.rooms[roomID]
+	if !ok {
+		return ErrRoomNotFound
+	}
+	if r.Status == StatusClosed {
+		return ErrRoomClosed
+	}
+	r.AllowWithoutStudentID = allowWithoutStudentID
 	return nil
 }
 
