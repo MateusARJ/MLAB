@@ -1,6 +1,16 @@
 import { vi } from 'vitest';
 import '@testing-library/jest-dom';
 
+// Node 25+ expõe Web Storage nativo (localStorage, sessionStorage, Storage) no global. O Vitest não sobrescreve
+// globais que já existem, então o jsdom fica encoberto (localStorage do Node é undefined sem --localstorage-file).
+// Repõe os três do jsdom juntos, para vi.spyOn(Storage.prototype, ...) valer para as instâncias. Issue #188.
+const jsdomWindow = (globalThis as { jsdom?: { window: Record<string, unknown> } }).jsdom?.window;
+if (jsdomWindow) {
+  for (const key of ['localStorage', 'sessionStorage', 'Storage'] as const) {
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: jsdomWindow[key] });
+  }
+}
+
 const mockSources = [
   { id: 'screen:1', name: 'Tela Inteira 1', type: 'screen', thumbnail: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' },
   { id: 'window:2', name: 'Google Chrome', type: 'window', thumbnail: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' },
