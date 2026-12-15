@@ -12,7 +12,7 @@ import { useWebRTCPublisher } from '../hooks/useWebRTCPublisher';
 import { MODERATION_TEXT } from '@mlab/types';
 import { setAnnotationOverlayState } from '../media/createCursorMaskedTrack';
 import { getStoredToken } from '../services/auth';
-import { closeRoom } from '../services/room';
+import { closeRoom, setJoinPolicy } from '../services/room';
 import { useRoomLinks } from '../hooks/useRoomLinks';
 import type { RecoveryState } from '../hooks/useBackendRecovery';
 import { useRoomFileUploads, type UploadItem } from '../hooks/useRoomFileUploads';
@@ -112,6 +112,11 @@ function formatFileSize(bytes: number): string {
 export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle' }) => {
   // Configuração pré-transmissão
   const [wantRecord, setWantRecord] = useState<boolean>(false);
+  // Entrada sem matrícula (ADR 0016, 062/RF-6205): desligada ao abrir a sala; só pode mudar antes de começar a
+  // transmissão. O ref guarda o valor vigente para a reaplicação depois da recriação da sala (RF-6206).
+  const [allowWithoutStudentId, setAllowWithoutStudentId] = useState<boolean>(false);
+  const allowWithoutStudentIdRef = useRef<boolean>(false);
+  const [sessionStarted, setSessionStarted] = useState<boolean>(false);
   const [qualityProfile, setQualityProfile] = useState<'1080p_30' | '1080p_60'>('1080p_60');
   const [tentativeSource, setTentativeSource] = useState<CaptureSource | null>(null);
   const [selectedWindowSources, setSelectedWindowSources] = useState<CaptureSource[]>([]);
@@ -1428,6 +1433,38 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
     }
   }, [savedFilePath]);
 
+  // Liga/desliga a entrada sem matrícula no servidor; se a chamada falhar, o switch volta ao valor anterior
+  // (062/RF-6205).
+  const handleToggleAllowWithoutStudentId = useCallback(
+    async (next: boolean) => {
+      const previous = allowWithoutStudentIdRef.current;
+      allowWithoutStudentIdRef.current = next;
+      setAllowWithoutStudentId(next);
+      try {
+        await setJoinPolicy(room.id, !next);
+      } catch (err) {
+        console.warn('[MLab] Não foi possível alterar a entrada sem matrícula:', err);
+        allowWithoutStudentIdRef.current = previous;
+        setAllowWithoutStudentId(previous);
+      }
+    },
+    [room.id],
+  );
+
+  // Sala recriada depois de um reinício do backend (053): a sala nova nasce exigindo matrícula, então a opção ligada é
+  // reaplicada (062/RF-6206). Se falhar, o switch reflete o servidor (matrícula exigida).
+  const appliedJoinPolicyRoomIdRef = useRef<string>(room.id);
+  useEffect(() => {
+    if (appliedJoinPolicyRoomIdRef.current === room.id) return;
+    appliedJoinPolicyRoomIdRef.current = room.id;
+    if (!allowWithoutStudentIdRef.current) return;
+    setJoinPolicy(room.id, false).catch((err) => {
+      console.warn('[MLab] Não foi possível reaplicar a entrada sem matrícula na sala recriada:', err);
+      allowWithoutStudentIdRef.current = false;
+      setAllowWithoutStudentId(false);
+    });
+  }, [room.id]);
+
   // Avançar e Iniciar Transmissão
   const handleStartSession = useCallback(async () => {
     const sourceToUse = currentSource;
@@ -1460,6 +1497,8 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
     currentActiveWindowSourceRef.current = sourceToUse;
 
     setIsLiveSession(true);
+    // Depois de começar, a entrada sem matrícula fica fixa (062/RF-6205, C-6201).
+    setSessionStarted(true);
 
     // Sincroniza o estado de áudio (microfone e som do sistema) com base no estado atual configurado pelo professor
     if (activeStream) {
@@ -1989,6 +2028,17 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
                 <p style={styles.recordNote}>
                   Formato: <span style={styles.qualitySpec}>.webm (Alta Fidelidade em 1080p)</span>. Ao finalizar, você escolhe onde salvar o arquivo.
                 </p>
+              )}
+              {!sessionStarted && (
+                <label className="ml-switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={allowWithoutStudentId}
+                    onChange={(e) => void handleToggleAllowWithoutStudentId(e.target.checked)}
+                  />
+                  Permitir entrada sem matrícula (o aluno informa só o nome)
+                </label>
               )}
             </section>
           </div>

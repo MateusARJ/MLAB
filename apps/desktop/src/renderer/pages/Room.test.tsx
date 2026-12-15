@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest';
 import { Room } from './Room';
 import * as publisherModule from '../hooks/useWebRTCPublisher';
+import * as roomService from '../services/room';
 
 describe('Room Component (Desktop)', () => {
   const dummyRoom = {
@@ -1354,5 +1355,90 @@ describe('Room: retomada depois do reinício do backend (053)', () => {
 
     expect(startPublishing).not.toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+// 062-entrada-sem-matricula (ADR 0016): switch de entrada sem matrícula no preparo.
+describe('Room — entrada sem matrícula (062)', () => {
+  const sala = { id: 'room-062', slug: 'oficina/prof', link: 'http://mlab.local:3000' };
+  const NOME = /Permitir entrada sem matrícula \(o aluno informa só o nome\)/i;
+
+  it('fica logo abaixo da gravação, desligado, e liga a opção no servidor (RF-6205)', async () => {
+    const spy = vi.spyOn(roomService, 'setJoinPolicy').mockResolvedValue({ student_id_required: false });
+    try {
+      render(<Room room={sala} onCloseRoom={vi.fn()} />);
+      const gravar = screen.getByRole('switch', { name: /Gravar a aula neste computador/i });
+      const semMatricula = screen.getByRole('switch', { name: NOME });
+      expect(semMatricula).not.toBeChecked();
+      expect(gravar.compareDocumentPosition(semMatricula) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(semMatricula.closest('label')).toHaveClass('ml-switch');
+      expect(semMatricula.closest('section')).toBe(gravar.closest('section'));
+      expect(spy).not.toHaveBeenCalled();
+
+      fireEvent.click(semMatricula);
+      await waitFor(() => expect(spy).toHaveBeenCalledWith('room-062', false));
+      expect(semMatricula).toBeChecked();
+
+      fireEvent.click(semMatricula);
+      await waitFor(() => expect(spy).toHaveBeenLastCalledWith('room-062', true));
+      expect(semMatricula).not.toBeChecked();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('volta ao valor anterior se o servidor recusar (RF-6205)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const spy = vi.spyOn(roomService, 'setJoinPolicy').mockRejectedValue(new Error('403'));
+    try {
+      render(<Room room={sala} onCloseRoom={vi.fn()} />);
+      const semMatricula = screen.getByRole('switch', { name: NOME });
+      fireEvent.click(semMatricula);
+      await waitFor(() => expect(spy).toHaveBeenCalledWith('room-062', false));
+      await waitFor(() => expect(semMatricula).not.toBeChecked());
+    } finally {
+      spy.mockRestore();
+      warn.mockRestore();
+    }
+  });
+
+  it('reaplica a opção ligada quando a sala é recriada e não chama o servidor com ela desligada (RF-6206)', async () => {
+    const spy = vi.spyOn(roomService, 'setJoinPolicy').mockResolvedValue({ student_id_required: false });
+    try {
+      const { rerender } = render(<Room room={sala} onCloseRoom={vi.fn()} />);
+      rerender(<Room room={{ ...sala, id: 'room-062-b' }} onCloseRoom={vi.fn()} />);
+      expect(spy).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('switch', { name: NOME }));
+      await waitFor(() => expect(spy).toHaveBeenCalledWith('room-062-b', false));
+
+      rerender(<Room room={{ ...sala, id: 'room-062-c' }} onCloseRoom={vi.fn()} />);
+      await waitFor(() => expect(spy).toHaveBeenLastCalledWith('room-062-c', false));
+      expect(screen.getByRole('switch', { name: NOME })).toBeChecked();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('não aparece mais depois de começar a transmissão, nem ao trocar de tela (C-6201)', async () => {
+    const spy = vi.spyOn(roomService, 'setJoinPolicy').mockResolvedValue({ student_id_required: false });
+    try {
+      render(<Room room={sala} onCloseRoom={vi.fn()} />);
+      await waitFor(() => expect(screen.getByText('Tela Inteira 1')).toBeInTheDocument());
+      fireEvent.click(screen.getByRole('switch', { name: NOME }));
+      await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+
+      const advanceBtn = screen.getByRole('button', { name: /Começar transmissão/i });
+      await waitFor(() => expect(advanceBtn).toBeEnabled());
+      fireEvent.click(advanceBtn);
+      await waitFor(() => expect(screen.getByRole('button', { name: /Trocar tela/i })).toBeInTheDocument());
+
+      fireEvent.click(screen.getByRole('button', { name: /Trocar tela/i }));
+      await waitFor(() => expect(screen.getByRole('switch', { name: /Gravar a aula neste computador/i })).toBeInTheDocument());
+      expect(screen.queryByRole('switch', { name: NOME })).not.toBeInTheDocument();
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

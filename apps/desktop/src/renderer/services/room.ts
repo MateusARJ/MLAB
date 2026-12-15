@@ -1,4 +1,4 @@
-import { CreateRoomResponse, RoomLinkResponse } from '@mlab/types';
+import { CreateRoomResponse, RoomJoinPolicyResponse, RoomLinkResponse } from '@mlab/types';
 import { getStoredToken } from './auth';
 
 const API_BASE_URL = 'http://localhost:8080';
@@ -33,6 +33,28 @@ export async function getRoomLink(roomID: string): Promise<RoomLinkResponse> {
 
   if (!response.ok) {
     throw new Error('Falha ao obter link da sala');
+  }
+
+  return response.json();
+}
+
+/**
+ * Liga ou desliga a entrada sem matrícula na sala (PUT /rooms/{id}/join-policy — ADR 0016, 062/RF-6202).
+ * `studentIdRequired = false` libera o aluno a entrar só com o nome.
+ */
+export async function setJoinPolicy(roomID: string, studentIdRequired: boolean): Promise<RoomJoinPolicyResponse> {
+  const token = getStoredToken();
+  const response = await fetch(`${API_BASE_URL}/rooms/${roomID}/join-policy`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
+    },
+    body: JSON.stringify({ student_id_required: studentIdRequired }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Falha ao alterar a entrada da sala (${response.status})`);
   }
 
   return response.json();
