@@ -103,15 +103,15 @@ Checks:
 - [x] `npm --prefix apps/web run test:e2e` verde (ou impossibilidade registrada no converge).
 
 ### T6210 — Silêncio de aluno sem matrícula só para ele
-[ ] T6210
+[x] T6210
 Depends On: T6203
 Allowed Paths: `apps/backend/internal/signaling/moderation.go`, `apps/backend/internal/signaling/hub_moderation_test.go`
 Prohibited Paths: `apps/backend/internal/signaling/hub.go`, `apps/backend/internal/room/**`, `apps/backend/internal/ops/**`,
 `apps/desktop/**`, `apps/web/**`
 Checks:
-- [ ] Sem matrícula, o silêncio usa o participante como chave; o professor nunca recebe `chat-muted` (RF-6212).
-- [ ] Teste: dois convidados e uma aluna com matrícula; silenciar e desfazer afetam só o convidado alvo; snapshot e F5.
-- [ ] `go test ./...` em `apps/backend` verde.
+- [x] Sem matrícula, o silêncio usa o participante como chave; o professor nunca recebe `chat-muted` (RF-6212).
+- [x] Teste: dois convidados e uma aluna com matrícula; silenciar e desfazer afetam só o convidado alvo; snapshot e F5.
+- [x] `go test ./...` em `apps/backend` verde.
 
 ### T6209 — Converge e versão
 [x] T6209

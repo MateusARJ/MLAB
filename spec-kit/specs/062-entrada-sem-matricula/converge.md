@@ -21,6 +21,11 @@ Ambiente local: Windows 11, Node 26, Go 1.27.5, Vitest 2.1.9, Playwright 1.49.1 
 - T6206: 5 testes novos no `Join.test.tsx`.
 - T6207: 2 testes novos no `ops.test.tsx`.
 - T6208: cenário `A62` no `aluno.e2e.ts`.
+- T6210 (revisão do PR #202): `TestModeracao_SilencioDeConvidadoSoParaEle` falhou antes da correção (o convidado
+  silenciado não aparecia como silenciado no snapshot, porque a chave do silêncio era a matrícula vazia) e passou
+  depois da `muteKey`; `go test ./...` e `go vet ./...` verdes.
+- Revisão do PR #202 (C-6210): o congelamento da opção depois de começar a transmissão fica na interface; o servidor
+  aceita a mudança do professor dono a qualquer momento, o que mantém segura a reaplicação da RF-6206.
 - Suítes finais: `apps/web` com 123/123 testes Vitest; `apps/desktop` com 47 arquivos e 550/550 testes;
   `npx playwright test` com 17/17 cenários (13 desktop, 4 mobile); `npm run lint` verde (com o Go no PATH).
 
@@ -39,6 +44,7 @@ Ambiente local: Windows 11, Node 26, Go 1.27.5, Vitest 2.1.9, Playwright 1.49.1 
 | RF-6209 | `kick` com `ban` usa o IP sem matrícula; `TestService_KickBanSemMatriculaBaneIP`; confirmação com IP e contagem no `ops.test.tsx` |
 | RF-6210 | `alunoKey` no `export.go` e `studentKey` no `RoomView.tsx`; `TestService_PresencaELogSemMatricula`; filtro por nome no `ops.test.tsx` |
 | RF-6211 | linha da matrícula condicional no desktop e no painel; `RoomHandRaise.test.tsx` e `ops.test.tsx` |
+| RF-6212 | `muteKey` no `moderation.go` (matrícula ou participante; vazia para o professor); `TestModeracao_SilencioDeConvidadoSoParaEle` |
 | RNF-6201 | nenhuma dependência nova (`git diff main -- '**/package.json' package-lock.json` só com o bump da versão) |
 | RNF-6202 | `TestJoinSemMatricula` e `A62` chamam a API direto |
 | RNF-6203 | só texto e renderização condicional; o switch reusa `ml-switch` e nenhum estilo foi criado |
