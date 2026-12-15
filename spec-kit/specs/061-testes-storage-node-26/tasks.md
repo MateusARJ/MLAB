@@ -2,7 +2,7 @@
 
 Feature: `061-testes-storage-node-26`
 Prerequisites: spec/clarify/plan/checklist/analyze aprovados
-Status: READY
+Status: DONE
 
 Regras:
 - `npx vitest run` verde no app da task, com Node 26 local, antes de marcar `[x]`;
@@ -32,11 +32,11 @@ Checks:
 - [x] Typecheck do renderer do desktop sem erro novo.
 
 ### T6103 — Converge
-[ ] T6103
+[x] T6103
 Depends On: T6102
 Allowed Paths: `spec-kit/specs/061-testes-storage-node-26/**`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/**`, `spec-kit/docs/adrs/**`
 Checks:
-- [ ] `converge.md` com evidências e impacto de versão (nenhum, C-6102).
-- [ ] `npx turbo run test` verde com Node 26.
-- [ ] `npm run spec:check -- spec-kit/specs/061-testes-storage-node-26` com PASS.
+- [x] `converge.md` com evidências e impacto de versão (nenhum, C-6102).
+- [x] `npx turbo run test` verde com Node 26.
+- [x] `npm run spec:check -- spec-kit/specs/061-testes-storage-node-26` com PASS.

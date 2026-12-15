@@ -70,7 +70,7 @@ Nos dois `setup.ts`, logo depois dos imports, um bloco com comentário:
 - [x] Princípio V: nenhum contrato muda.
 - [x] Princípio VI: Scope Lock e paths por task.
 - [x] Princípio VII: mudança restrita ao setup dos testes.
-- [ ] Princípio VIII: converge ao final (T6103).
+- [x] Princípio VIII: converge ao final (T6103).
 
 ## 5. Decision Log
 
