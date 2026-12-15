@@ -22,6 +22,8 @@ export type Professor = {
   waitFor: (type: string, match?: (payload: any) => boolean, timeoutMs?: number) => Promise<WsMsg>;
   upload: (name: string, content: string) => Promise<{ id: string; name: string; url: string }>;
   closeRoom: () => Promise<number>;
+  /** Liga ou desliga a entrada sem matrícula (PUT /rooms/{id}/join-policy — 062); devolve o status HTTP. */
+  setJoinPolicy: (studentIdRequired: boolean) => Promise<number>;
 };
 
 async function createProfessor(request: APIRequestContext, context: BrowserContext, name: string): Promise<Professor> {
@@ -149,7 +151,14 @@ async function createProfessor(request: APIRequestContext, context: BrowserConte
     return res.status();
   };
 
-  return { token, roomId, slug, page, send, waitFor, upload, closeRoom };
+  const setJoinPolicy = async (studentIdRequired: boolean) => {
+    const res = await request.put(`${API_URL}/rooms/${roomId}/join-policy`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { student_id_required: studentIdRequired },
+    });
+    return res.status();
+  };
+  return { token, roomId, slug, page, send, waitFor, upload, closeRoom, setJoinPolicy };
 }
 
 /** Entra na sala pela interface do aluno e espera a página ao vivo. */
