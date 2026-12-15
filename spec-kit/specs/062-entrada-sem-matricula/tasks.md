@@ -102,9 +102,20 @@ Checks:
 - [x] Com a opção desligada, o envio sem matrícula é recusado.
 - [x] `npm --prefix apps/web run test:e2e` verde (ou impossibilidade registrada no converge).
 
+### T6210 — Silêncio de aluno sem matrícula só para ele
+[ ] T6210
+Depends On: T6203
+Allowed Paths: `apps/backend/internal/signaling/moderation.go`, `apps/backend/internal/signaling/hub_moderation_test.go`
+Prohibited Paths: `apps/backend/internal/signaling/hub.go`, `apps/backend/internal/room/**`, `apps/backend/internal/ops/**`,
+`apps/desktop/**`, `apps/web/**`
+Checks:
+- [ ] Sem matrícula, o silêncio usa o participante como chave; o professor nunca recebe `chat-muted` (RF-6212).
+- [ ] Teste: dois convidados e uma aluna com matrícula; silenciar e desfazer afetam só o convidado alvo; snapshot e F5.
+- [ ] `go test ./...` em `apps/backend` verde.
+
 ### T6209 — Converge e versão
 [x] T6209
-Depends On: T6201, T6202, T6203, T6204, T6205, T6206, T6207, T6208
+Depends On: T6201, T6202, T6203, T6204, T6205, T6206, T6207, T6208, T6210
 Allowed Paths: `spec-kit/specs/062-entrada-sem-matricula/**`, `package.json`, `package-lock.json`,
 `apps/*/package.json`, `packages/*/package.json`
 Prohibited Paths: `apps/**/src/**`, `apps/backend/**/*.go`, `packages/*/src/**`, `.github/**`

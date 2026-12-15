@@ -73,6 +73,7 @@ Dashboard cria a sala (matrícula exigida, padrão)
 - `apps/backend/internal/room/handler.go`, `model.go`, `store.go`, `room_test.go`
 - `apps/backend/internal/ops/service.go`, `export.go`, `service_test.go`
 - `apps/backend/internal/signaling/hub_session_test.go` (só teste)
+- `apps/backend/internal/signaling/moderation.go`, `hub_moderation_test.go` (silêncio sem matrícula, T6210)
 - `apps/desktop/src/renderer/services/room.ts`, `room.test.ts`
 - `apps/desktop/src/renderer/pages/Room.tsx`, `Room.test.tsx`, `RoomHandRaise.test.tsx`
 - `apps/web/src/services/api.ts`
@@ -84,7 +85,7 @@ Dashboard cria a sala (matrícula exigida, padrão)
 ### Prohibited Paths
 
 - `apps/backend/internal/webrtc/**`, `apps/backend/internal/auth/**`, `apps/backend/cmd/**`
-- `apps/backend/internal/signaling/*.go` exceto `hub_session_test.go`
+- `apps/backend/internal/signaling/*.go` exceto `hub_session_test.go`, `moderation.go` e `hub_moderation_test.go`
 - `apps/desktop/src/main/**`, `apps/desktop/src/renderer/hooks/**`, `apps/desktop/src/renderer/App.tsx`
 - `apps/web/src/pages/Room.tsx`, `apps/web/src/App.tsx`
 - `packages/ui/**`, `.github/**`, `spec-kit/docs/adrs/**` (já atualizadas antes das tasks)
@@ -121,4 +122,6 @@ Dashboard cria a sala (matrícula exigida, padrão)
 | 2026-12-15 | Presença por nome sem matrícula | C-6205 |
 | 2026-12-15 | Rota `PUT join-policy`; `info.student_id_required` | C-6206 |
 | 2026-12-15 | MINOR | C-6209 |
+| 2026-12-15 | Congelamento da opção só na interface | C-6210 |
+| 2026-12-15 | Silêncio sem matrícula pelo participante; `moderation.go` entra no escopo (T6210) | C-6211 |
 | 2026-12-15 | `services/room.test.ts` incluído nos paths para testar o PUT do `setJoinPolicy` (check da T6204) | T6204 |

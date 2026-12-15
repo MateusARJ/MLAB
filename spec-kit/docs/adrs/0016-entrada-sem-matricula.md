@@ -55,7 +55,9 @@ todos os alunos sem matrícula numa linha só ou os descarta.
    matrícula). O `GET /rooms/{id}/info` (e a variante por caminho) informa `student_id_required`. Só o professor dono
    da sala muda a opção, por rota protegida nova (`PUT /rooms/{roomId}/join-policy`); a autorização fica no servidor.
 2. **Vigência.** O switch fica só na tela de preparo do app do professor e vale no instante em que muda (a sala já
-   existe desde o Dashboard). Depois de iniciar a transmissão a opção fica fixa. Desligar a opção não remove quem já
+   existe desde o Dashboard). Depois de iniciar a transmissão a opção fica fixa na interface (o switch some); o
+   servidor aceita a mudança do professor dono a qualquer momento, o que mantém segura a reaplicação do item seguinte
+   (clarify C-6210 da 062). Desligar a opção não remove quem já
    entrou sem matrícula. Quando o backend embarcado reinicia e o app recria a sala (053), o app reaplica a opção.
 3. **Entrada.** Com a matrícula exigida, tudo como hoje, na UI e na API (`student_id` vazio → `400`). Com a opção
    liberada, o campo aparece como "Matrícula (opcional)"; matrícula informada continua validada no formato e

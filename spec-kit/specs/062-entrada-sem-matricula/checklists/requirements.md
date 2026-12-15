@@ -5,8 +5,8 @@ Status: APPROVED
 
 ## Completude
 
-- [x] Cada requisito (RF-6201 a RF-6211, RNF-6201 a RNF-6204) tem task (ver `analyze.md` §2).
-- [x] Ambiguidades fechadas (C-6201 a C-6209): vigência, campo opcional, homônimos, ban, presença, contrato, página
+- [x] Cada requisito (RF-6201 a RF-6212, RNF-6201 a RNF-6204) tem task (ver `analyze.md` §2).
+- [x] Ambiguidades fechadas (C-6201 a C-6211): vigência, campo opcional, homônimos, ban, presença, contrato, página
   desatualizada, #184, entrega e versão.
 - [x] Evidência registrada com arquivos e linhas (spec §2).
 - [x] Casos de `join` e da rota nova listados (spec §8) e edge cases (spec §9).

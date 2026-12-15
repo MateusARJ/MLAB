@@ -94,7 +94,8 @@ exportações funcionem para alunos com e sem matrícula na mesma sala.
 - RF-6205: no preparo do app do professor, o switch fica logo abaixo de "Gravar a aula neste computador", com o mesmo
   componente (`label.ml-switch` + `input[type=checkbox][role=switch]`), texto "Permitir entrada sem matrícula (o
   aluno informa só o nome)", desligado ao abrir a sala. Cada mudança chama a rota da RF-6202; se a chamada falhar, o
-  switch volta ao valor anterior. Depois de iniciar a transmissão, o switch não é renderizado (modo reconfigurar).
+  switch volta ao valor anterior. Depois de iniciar a transmissão, o switch não é renderizado (modo reconfigurar). O
+  congelamento é da interface: o servidor aceita a mudança do professor dono a qualquer momento (C-6210).
 - RF-6206: quando a sala é recriada depois de um reinício do backend (053), o app reaplica a opção vigente na sala
   nova.
 - RF-6207: na página de entrada do aluno, enquanto o `info` não chega ou falha, o campo Matrícula é obrigatório. Com
@@ -110,6 +111,10 @@ exportações funcionem para alunos com e sem matrícula na mesma sala.
 - RF-6211: sem matrícula, a linha ou o trecho da matrícula não é renderizado (cards de mãos levantadas e de alunos
   presentes no desktop; linha do participante e confirmações no painel), sem "Não informada", `()` vazio nem linha em
   branco.
+- RF-6212: sem matrícula, o silêncio do painel (058/RF-5823) vale só para o participante silenciado (mesmo token,
+  inclusive após o F5): outro aluno sem matrícula e o professor não ficam silenciados nem recebem `chat-muted`; o
+  painel mostra o aluno silenciado e "desfazer silêncio" libera só ele. Com matrícula, o silêncio segue a matrícula
+  como hoje.
 
 ## 7. Requisitos Não Funcionais
 
@@ -163,4 +168,4 @@ exportações funcionem para alunos com e sem matrícula na mesma sala.
 
 ## 12. Perguntas que bloqueiam a implementação
 
-- [x] Nenhuma. Respondidas em `clarify.md` (C-6201 a C-6209).
+- [x] Nenhuma. Respondidas em `clarify.md` (C-6201 a C-6211).

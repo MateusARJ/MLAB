@@ -28,6 +28,7 @@ Nenhuma entre os artefatos da feature.
 | RF-6209 | T6203, T6207 |
 | RF-6210 | T6203, T6207 |
 | RF-6211 | T6205, T6207 |
+| RF-6212 | T6210 |
 | RNF-6201 | todas (sem dependência nova) |
 | RNF-6202 | T6202 (teste de chamada direta), T6208 |
 | RNF-6203 | T6204, T6205, T6206, T6207 |
@@ -48,6 +49,8 @@ Nenhuma. Cada task lista paths contidos nos Allowed Paths do plan. O `chore(rele
 - Ordem dos erros do `join` ao buscar a sala antes da obrigatoriedade: mitigada no plan §3 e verificada pelo
   `TestJoinValidation` existente na T6202.
 - Ban por IP atinge outros alunos: confirmação com contagem (T6207).
+- Revisão do PR #202: o silêncio sem matrícula usava a chave vazia (corrigido pela T6210, C-6211); o congelamento da
+  opção fica na interface (C-6210). Artefatos revalidados depois da mudança.
 
 ## 6. Resultado
 

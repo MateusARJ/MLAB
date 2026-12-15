@@ -62,6 +62,23 @@ Decisões registradas em 2026-12-15 pelo responsável (MateusARJ), que aprovou o
 - **Impacto de versão:** **MINOR** (`docs/versionamento.md` §2): funcionalidade nova e adição compatível em contrato
   (campo novo no `info`, rota nova, `student_id` opcional só com a opção liberada).
 
+## C-6210 — Onde a opção fica fixa (revisão do PR #202)
+
+- **Contexto:** a revisão automática do PR apontou que o servidor aceita o `PUT join-policy` com a aula em andamento.
+- **Opções:** (A) congelamento só na interface; (B) `409` no servidor fora de `waiting`, com a recuperação (053)
+  recriando a sala já com a opção pelo `POST /rooms`.
+- **Resposta aprovada (2026-12-15):** **A**. Só o professor dono muda a opção, então não há brecha de autorização, e a
+  reaplicação depois de um reinício do backend (RF-6206) continua sem disputar com a reconexão do professor.
+- **Impacto em spec:** nota na RF-6205; ADR 0016 §2 esclarecida.
+
+## C-6211 — Silêncio de aluno sem matrícula (revisão do PR #202)
+
+- **Contexto:** a revisão automática do PR apontou que o silêncio é guardado pela matrícula normalizada; sem ela, a
+  chave é vazia e vale para todos os alunos sem matrícula (e o aviso `chat-muted` chega também ao professor).
+- **Resposta aprovada:** sem matrícula, o silêncio é guardado pelo participante, a identidade que a ADR 0016 define
+  para quem não tem matrícula; um novo `join` gera outro participante, sem silêncio.
+- **Impacto em spec:** RF-6212; task T6210.
+
 ## Resultado
 
-CLOSED: C-6201 a C-6209 respondidas, sem ambiguidade em aberto.
+CLOSED: C-6201 a C-6211 respondidas, sem ambiguidade em aberto.
