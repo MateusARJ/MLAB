@@ -18,6 +18,8 @@ export interface RoomInfo {
   title: string;
   professor_name: string;
   status: string;
+  /** `false` quando o professor libera a entrada sem matrícula; ausente vale como exigida (062/RF-6207). */
+  student_id_required?: boolean;
 }
 
 export interface ActiveRoomInfo {
