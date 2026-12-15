@@ -73,7 +73,7 @@ Dashboard cria a sala (matrícula exigida, padrão)
 - `apps/backend/internal/room/handler.go`, `model.go`, `store.go`, `room_test.go`
 - `apps/backend/internal/ops/service.go`, `export.go`, `service_test.go`
 - `apps/backend/internal/signaling/hub_session_test.go` (só teste)
-- `apps/desktop/src/renderer/services/room.ts`
+- `apps/desktop/src/renderer/services/room.ts`, `room.test.ts`
 - `apps/desktop/src/renderer/pages/Room.tsx`, `Room.test.tsx`, `RoomHandRaise.test.tsx`
 - `apps/web/src/services/api.ts`
 - `apps/web/src/pages/Join.tsx`, `Join.test.tsx`
@@ -121,3 +121,4 @@ Dashboard cria a sala (matrícula exigida, padrão)
 | 2026-12-15 | Presença por nome sem matrícula | C-6205 |
 | 2026-12-15 | Rota `PUT join-policy`; `info.student_id_required` | C-6206 |
 | 2026-12-15 | MINOR | C-6209 |
+| 2026-12-15 | `services/room.test.ts` incluído nos paths para testar o PUT do `setJoinPolicy` (check da T6204) | T6204 |

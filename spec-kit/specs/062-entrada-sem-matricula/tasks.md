@@ -48,8 +48,8 @@ Checks:
 ### T6204 — App do professor: switch no preparo
 [ ] T6204
 Depends On: T6202
-Allowed Paths: `apps/desktop/src/renderer/services/room.ts`, `apps/desktop/src/renderer/pages/Room.tsx`,
-`apps/desktop/src/renderer/pages/Room.test.tsx`
+Allowed Paths: `apps/desktop/src/renderer/services/room.ts`, `apps/desktop/src/renderer/services/room.test.ts`,
+`apps/desktop/src/renderer/pages/Room.tsx`, `apps/desktop/src/renderer/pages/Room.test.tsx`
 Prohibited Paths: `apps/desktop/src/main/**`, `apps/desktop/src/renderer/hooks/**`, `apps/desktop/src/renderer/App.tsx`,
 `packages/ui/**`, `apps/web/**`, `apps/backend/**`
 Checks:
