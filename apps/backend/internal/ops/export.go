@@ -154,26 +154,47 @@ var studentEventLabels = map[string]string{
 	AuditDelete:     "mensagem apagada pelo moderador",
 }
 
+// alunoKey é a chave do aluno na presença e no log: a matrícula em maiúsculas ou, para quem entrou sem matrícula, o
+// nome sem espaços nas pontas e em minúsculas (ADR 0016, 062/RF-6210). Vazia quando não há nenhum dos dois.
+func alunoKey(studentID, name string) string {
+	if k := strings.ToUpper(strings.TrimSpace(studentID)); k != "" {
+		return k
+	}
+	if n := strings.ToLower(strings.TrimSpace(name)); n != "" {
+		return "nome:" + n
+	}
+	return ""
+}
+
 // buildStudentLog filtra da auditoria os eventos de cada aluno e as ações do painel sobre ele, ordenados por aluno
-// (matrícula) e hora (RF-5841). O join leva o navegador no detalhe; os demais, o motivo.
+// (matrícula ou, sem ela, nome) e hora (RF-5841, 062/RF-6210). O join leva o navegador no detalhe; os demais, o motivo.
 func buildStudentLog(events []AuditEvent) []studentLogRow {
-	out := []studentLogRow{}
+	type keyed struct {
+		key string
+		row studentLogRow
+	}
+	list := []keyed{}
 	for _, e := range events {
 		label, ok := studentEventLabels[e.Kind]
-		if !ok || e.StudentID == "" || (e.Actor != "aluno" && e.Actor != "ops") {
+		key := alunoKey(e.StudentID, e.Name)
+		if !ok || key == "" || (e.Actor != "aluno" && e.Actor != "ops") {
 			continue
 		}
-		out = append(out, studentLogRow{
-			Name: e.Name, StudentID: strings.ToUpper(e.StudentID), At: fmtTime(e.At),
+		list = append(list, keyed{key: key, row: studentLogRow{
+			Name: e.Name, StudentID: strings.ToUpper(strings.TrimSpace(e.StudentID)), At: fmtTime(e.At),
 			Kind: e.Kind, Event: label, Detail: e.Detail, IP: e.IP,
-		})
+		}})
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].StudentID != out[j].StudentID {
-			return out[i].StudentID < out[j].StudentID
+	sort.SliceStable(list, func(i, j int) bool {
+		if list[i].key != list[j].key {
+			return list[i].key < list[j].key
 		}
-		return out[i].At < out[j].At
+		return list[i].row.At < list[j].row.At
 	})
+	out := make([]studentLogRow, 0, len(list))
+	for _, k := range list {
+		out = append(out, k.row)
+	}
 	return out
 }
 
@@ -199,15 +220,16 @@ func buildChat(snap signaling.HubSnapshot) []chatRow {
 	return out
 }
 
-// buildPresence junta, por matrícula, as entradas e saídas da auditoria e quem está conectado agora.
+// buildPresence junta, por matrícula (ou, sem ela, pelo nome — 062/RF-6210), as entradas e saídas da auditoria e quem
+// está conectado agora.
 func buildPresence(events []AuditEvent, snap signaling.HubSnapshot) []presenceRow {
 	byID := map[string]*presenceRow{}
 	order := []string{}
 	get := func(sid, name string) *presenceRow {
-		key := strings.ToUpper(strings.TrimSpace(sid))
+		key := alunoKey(sid, name)
 		row, ok := byID[key]
 		if !ok {
-			row = &presenceRow{StudentID: key}
+			row = &presenceRow{StudentID: strings.ToUpper(strings.TrimSpace(sid))}
 			byID[key] = row
 			order = append(order, key)
 		}
@@ -217,7 +239,7 @@ func buildPresence(events []AuditEvent, snap signaling.HubSnapshot) []presenceRo
 		return row
 	}
 	for _, e := range events {
-		if e.StudentID == "" || (e.Actor != "aluno" && e.Actor != "ops") {
+		if alunoKey(e.StudentID, e.Name) == "" || (e.Actor != "aluno" && e.Actor != "ops") {
 			continue
 		}
 		switch e.Kind {
@@ -236,7 +258,7 @@ func buildPresence(events []AuditEvent, snap signaling.HubSnapshot) []presenceRo
 			get(e.StudentID, e.Name).LastSeen = fmtTime(e.At)
 		case AuditKick, AuditBan:
 			if e.Actor == "ops" {
-				if row, ok := byID[strings.ToUpper(e.StudentID)]; ok {
+				if row, ok := byID[alunoKey(e.StudentID, e.Name)]; ok {
 					row.Removed = true
 				}
 			}
