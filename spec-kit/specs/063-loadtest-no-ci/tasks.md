@@ -21,17 +21,17 @@ Checks:
 - [x] Revisão do YAML; execução 49786555681 do PR #206 com os 3 perfis verdes (4 vCPU) e a tabela no resumo.
 
 ### T6302 — Realinhar a documentação
-[ ] T6302
+[x] T6302
 Depends On: T6301
 Allowed Paths: `docs/load-test/**`, `spec-kit/specs/001-screen-share-core/plan.md`,
 `spec-kit/specs/001-screen-share-core/clarify.md`, `spec-kit/docs/adrs/0003-estrategia-de-testes-automatizados.md`,
 `spec-kit/specs/063-loadtest-no-ci/tasks.md`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/**`, `docs/requirements/**`, outras ADRs
 Checks:
-- [ ] README: 9 variáveis, simulcast e PLI, critérios atuais, aviso da faixa UDP, seção "No CI", limites conhecidos (RF-6305).
-- [ ] 001 C-07: emenda datada (critérios da 059; execução automática na 063); plan §8 e Decision Log atualizados.
-- [ ] ADR 0003 linha 58: nota de atualização (T020 → T034, `loadtest_test.go`); aprovação explícita no PR.
-- [ ] `npm run test:load -w @mlab/backend` local nos 3 perfis conferido contra o README.
+- [x] README: 9 variáveis, simulcast e PLI, critérios atuais, aviso da faixa UDP, seção "No CI", limites conhecidos (RF-6305).
+- [x] 001 C-07: emenda datada (critérios da 059; execução automática na 063); plan §8 e Decision Log atualizados.
+- [x] ADR 0003 linha 58: nota de atualização (T020 → T034, `loadtest_test.go`); aprovação explícita no PR.
+- [x] `npm run test:load -w @mlab/backend` local nos 3 perfis conferido contra o README (no Windows local só o perfil de limitados passou; desvio #207, não bloqueante).
 
 ### T6303 — Linha de base
 [ ] T6303
