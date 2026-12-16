@@ -1,7 +1,7 @@
 # Converge: Teste de Carga da SFU no CI
 
 Feature: `063-loadtest-no-ci`
-Status: DONE, exceto um check pós-merge (§4)
+Status: DONE
 Branch: `ci/loadtest-automatizado`, a partir da `main` @ `b602e9d` (2.8.0). PR #206.
 
 ## 1. Evidências
@@ -41,8 +41,9 @@ Branch: `ci/loadtest-automatizado`, a partir da `main` @ `b602e9d` (2.8.0). PR #
 
 ## 4. Trabalho restante
 
-- **Pós-merge:** `workflow_dispatch` com 120 assinantes deve falhar e ainda gerar o resumo; só dá para testar com o
-  arquivo na `main`. Se falhar, abrir issue (§14).
+- **Pós-merge (feito em 2026-12-16):** `workflow_dispatch` com 120 assinantes (run 49852422242, `main` @ `5269826`): os 3
+  jobs falharam com "esperado 120 assinantes recebendo mídia" (obtido 101 a 102, limite da faixa UDP de 101 portas) e o
+  resumo saiu mesmo assim ("Conectados | 101/120").
 - Promover o job a check obrigatório depois de 10 execuções verdes seguidas, com job de guarda ou sem filtro de `paths`
   (C-6303), em decisão própria.
 - A feature de qualidade do simulcast (064) usa `docs/metrics/loadtest-2026-12.md` como "antes".

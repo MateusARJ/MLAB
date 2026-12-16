@@ -2,7 +2,7 @@
 
 Feature: `063-loadtest-no-ci`
 Prerequisites: spec/clarify/plan/checklist/analyze aprovados
-Status: DONE (exceto o check pós-merge da T6305)
+Status: DONE
 
 Regras:
 - cada task só é `[x]` depois dos checks; um commit atômico por task, com `Ref: T630x` e, quando houver, `Refs #204`/`#205`;
@@ -59,4 +59,4 @@ Prohibited Paths: `apps/**`, `packages/**`, `.github/**`, `spec-kit/docs/adrs/**
 Checks:
 - [x] `converge.md` com evidências, desvios registrados (#204, #205) e impacto de versão (nenhum, C-6305).
 - [x] `npm run spec:check -- spec-kit/specs/063-loadtest-no-ci` com PASS.
-- [ ] Depois do merge: dispatch com 120 assinantes falha e ainda gera resumo (o dispatch só existe com o arquivo na `main`).
+- [x] Depois do merge: dispatch com 120 assinantes falha e ainda gera resumo (run 49852422242: 101/120 conectados).
