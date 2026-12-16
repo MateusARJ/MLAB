@@ -107,6 +107,10 @@ Todas as ambiguidades bloqueantes foram resolvidas. A feature está liberada par
     Os demais números são registrados, não reprovados.
   - `docs/load-test/load_test.go` é apagado (não mede nada); `docs/load-test/README.md` aponta para o teste real.
 - **Impacto:** nova task T034; T020 marcada como substituída.
+- **Atualização de 2026-12-16 (063):** o critério "FPS mínimo < 25" acima foi substituído pelos da 059 (FPS mínimo dos bons
+  < 29 no perfil de 30 FPS ou < 58 no de 60 FPS, perda ≥ 2%, bons fora da camada de topo, limitados que não descem,
+  troca de camada > 2 s) e o publisher passou a enviar três camadas de simulcast. A execução automática no CI é a da
+  feature `063-loadtest-no-ci`. Lista vigente em `docs/load-test/README.md`.
 
 ---
 

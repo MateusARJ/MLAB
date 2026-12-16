@@ -208,7 +208,8 @@ Não declarar meta atingida sem medição real.
 
 Teste de carga automatizado (T034, C-07): `apps/backend/internal/webrtc/loadtest_test.go` com build tag
 `loadtest` (`npm run test:load -w @mlab/backend`). Resultados registrados em `docs/metrics/`. RTT, latência ponta
-a ponta e CPU isolada do backend seguem como medição manual.
+a ponta e CPU isolada do backend seguem como medição manual. Desde 2026-12-16 o teste também roda no GitHub Actions
+(`.github/workflows/loadtest.yml`, feature 063), com os critérios da 059 (`docs/load-test/README.md`).
 
 ## 9. Dependencies
 
@@ -366,3 +367,4 @@ Aplicado server-side no módulo `internal/chat` (valores configuráveis via ENV)
 | 2026-11-01 | LAN offline, TURN opcional, estado em memória | ADR 0005 |
 | 2026-11-01 | Login descontinuado; sessão do professor com chave de host | ADR 0006 |
 | 2026-11-01 | Teste de carga real substitui o simulado (build tag `loadtest`) | C-07, T034 |
+| 2026-12-16 | Teste de carga roda também no CI, em workflow próprio, com os critérios da 059 | 063 |
