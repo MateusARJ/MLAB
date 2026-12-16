@@ -2,7 +2,7 @@
 
 Feature: `063-loadtest-no-ci`
 Prerequisites: spec/clarify/plan/checklist/analyze aprovados
-Status: PENDING
+Status: DONE (exceto o check pós-merge da T6305)
 
 Regras:
 - cada task só é `[x]` depois dos checks; um commit atômico por task, com `Ref: T630x` e, quando houver, `Refs #204`/`#205`;
@@ -43,13 +43,13 @@ Checks:
 - [x] Perfil que falha (nenhum falhou: 15 de 15 jobs verdes; C-6301 não acionada) de forma estável registrado e tratado pela C-6301 (sem afrouxar o critério).
 
 ### T6304 — Ampliar os paths do gatilho em PR
-[ ] T6304
+[x] T6304
 Depends On: T6303
 Allowed Paths: `.github/workflows/loadtest.yml`, `spec-kit/specs/063-loadtest-no-ci/tasks.md`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/workflows/build-all.yml`
 Checks:
-- [ ] `paths` do `pull_request` ampliados para `apps/backend/internal/webrtc/**`, `apps/backend/internal/signaling/**`, `apps/backend/go.mod` e `apps/backend/go.sum`, além do workflow (RF-6304); os 3 perfis seguem verdes.
-- [ ] Só executar se a T6303 mostrar os 3 perfis estáveis no runner; senão parar e decidir (C-6301).
+- [x] `paths` do `pull_request` ampliados para `apps/backend/internal/webrtc/**`, `apps/backend/internal/signaling/**`, `apps/backend/go.mod` e `apps/backend/go.sum`, além do workflow (RF-6304); os 3 perfis seguem verdes.
+- [x] Só executar se a T6303 mostrar os 3 perfis estáveis no runner; senão parar e decidir (C-6301).
 
 ### T6305 — Converge
 [ ] T6305
@@ -57,6 +57,6 @@ Depends On: T6304
 Allowed Paths: `spec-kit/specs/063-loadtest-no-ci/**`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/**`, `spec-kit/docs/adrs/**`
 Checks:
-- [ ] `converge.md` com evidências, desvios registrados (#204, #205) e impacto de versão (nenhum, C-6305).
-- [ ] `npm run spec:check -- spec-kit/specs/063-loadtest-no-ci` com PASS.
+- [x] `converge.md` com evidências, desvios registrados (#204, #205) e impacto de versão (nenhum, C-6305).
+- [x] `npm run spec:check -- spec-kit/specs/063-loadtest-no-ci` com PASS.
 - [ ] Depois do merge: dispatch com 120 assinantes falha e ainda gera resumo (o dispatch só existe com o arquivo na `main`).
