@@ -2,7 +2,7 @@
 
 Feature: `065-diagnostico-conexao-testes-sfu`
 Prerequisites: spec/clarify/plan/checklist/analyze aprovados
-Status: PENDING
+Status: DONE
 
 Regras:
 - `go vet ./internal/webrtc/` e `go test ./internal/webrtc/` verdes antes de marcar `[x]`;
@@ -22,10 +22,10 @@ Checks:
 - [x] `go vet ./internal/webrtc/` e `go test -count=1 ./internal/webrtc/` verdes; `go.mod` e `go.sum` intactos (RNF-6502).
 
 ### T6502 — Converge
-[ ] T6502
+[x] T6502
 Depends On: T6501
 Allowed Paths: `spec-kit/specs/065-diagnostico-conexao-testes-sfu/**`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/**`, `spec-kit/docs/adrs/**`
 Checks:
-- [ ] `converge.md` com evidências e impacto de versão (nenhum, C-6502).
-- [ ] `npm run spec:check -- spec-kit/specs/065-diagnostico-conexao-testes-sfu` com PASS.
+- [x] `converge.md` com evidências e impacto de versão (nenhum, C-6502).
+- [x] `npm run spec:check -- spec-kit/specs/065-diagnostico-conexao-testes-sfu` com PASS.
