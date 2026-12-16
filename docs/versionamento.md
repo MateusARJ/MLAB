@@ -125,6 +125,11 @@ Pré-requisitos: tudo o que vai sair na release está mergeado na `main`, com `n
    O workflow usa esse arquivo como texto da release e acrescenta ao final a lista automática de PRs; sem o arquivo,
    a release sai só com a lista automática.
 
+   Na tabela **Downloads**, cada arquivo é um link direto para o asset da própria release:
+   `https://github.com/MateusARJ/MLAB/releases/download/vX.Y.Z/<arquivo>` (`MLab-Setup-X.Y.Z.exe`, `MLab-Mac-X.Y.Z.dmg` e
+   `.zip`, `MLab-Linux-X.Y.Z.AppImage` e `.deb`). `npm run releases:check` confere o texto das notas; os links só
+   passam a funcionar quando a release é publicada.
+
    Não há PR de release (ADR 0011): todo PR para a `main` já roda o build dos três sistemas
    (`.github/workflows/build-all.yml`) e é mergeado com **merge commit** (sem squash) depois dos três builds verdes.
    No PR o build só valida: os instaladores não são publicados (cota de armazenamento da conta, #112). Eles saem

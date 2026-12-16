@@ -16,6 +16,7 @@
     "bump": "node ./scripts/bump-version.mjs",
     "version:check": "node ./scripts/bump-version.mjs --check",
     "spec:check": "node ./scripts/spec-check.js",
+    "releases:check": "node ./scripts/check-release-links.mjs",
     "smoke": "node ./scripts/smoke-report.js",
     "build": "turbo run build",
     "dev": "node ./scripts/dev.js",
