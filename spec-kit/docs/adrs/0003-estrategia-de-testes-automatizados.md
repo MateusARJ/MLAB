@@ -56,3 +56,4 @@ Decidimos adotar uma estratégia de testes automatizados pragmática, co-localiz
 
 ### Mitigações
 - Para validar a escala real de 40+ espectadores simultâneos, uma suíte de testes de carga sintética separada é mantida na tarefa T020 (`docs/load-test/`), sem bloquear os testes unitários diários.
+  - *Nota de atualização (2026-12-16, feature 063):* a T020 foi substituída pela T034 (001); o teste de carga real é `apps/backend/internal/webrtc/loadtest_test.go` (build tag `loadtest`), documentado em `docs/load-test/README.md`, e roda no CI em `.github/workflows/loadtest.yml`, fora dos testes unitários diários e sem ser check obrigatório. Decisão da ADR inalterada.
