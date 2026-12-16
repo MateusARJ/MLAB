@@ -60,3 +60,13 @@ Checks:
 - [x] `converge.md` com evidências, desvios registrados (#204, #205) e impacto de versão (nenhum, C-6305).
 - [x] `npm run spec:check -- spec-kit/specs/063-loadtest-no-ci` com PASS.
 - [x] Depois do merge: dispatch com 120 assinantes falha e ainda gera resumo (run 49852422242: 101/120 conectados).
+
+### T6306 — Registrar a causa da reprovação local (#207)
+[x] T6306
+Depends On: T6303
+Allowed Paths: `docs/load-test/README.md`, `docs/metrics/loadtest-2026-12.md`, `spec-kit/specs/063-loadtest-no-ci/**`
+Prohibited Paths: `apps/**`, `packages/**`, `.github/**`, `spec-kit/docs/adrs/**`
+Checks:
+- [x] README e `docs/metrics/loadtest-2026-12.md` dizem que a reprovação local era concorrência por CPU e que com a máquina ociosa os 3 perfis passaram 6 de 6 (RF-6305).
+- [x] `converge.md` com o desvio #207 resolvido e a nova tarefa.
+- [x] `npm run spec:check -- spec-kit/specs/063-loadtest-no-ci` com PASS.

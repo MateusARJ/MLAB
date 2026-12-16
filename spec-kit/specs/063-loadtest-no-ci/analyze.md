@@ -15,7 +15,7 @@ locais, nenhum código de `apps/` alterado, sem incremento de versão.
 |---|---|
 | RF-6301, RF-6302, RF-6303 | T6301 |
 | RF-6304 | T6301 (pelo próprio arquivo), T6304 (paths finais) |
-| RF-6305 | T6302 |
+| RF-6305 | T6302, T6306 |
 | RNF-6301 | T6301, T6303 |
 | RNF-6302, RNF-6303 | T6301 |
 | RNF-6304 | T6301 a T6304 (Prohibited Paths) |
