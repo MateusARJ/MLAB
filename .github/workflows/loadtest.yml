@@ -5,6 +5,13 @@ name: Teste de carga da SFU
 # a mistura de execuções contamina o resultado. O resultado vai para o resumo do job e para o log, sem artefato (a cota
 # de armazenamento da conta é menor que um run: #80, #112, #123). Spec: spec-kit/specs/063-loadtest-no-ci.
 on:
+  # Só o próprio arquivo dispara em PR por enquanto: o GitHub só deixa disparar workflow_dispatch de um arquivo que já
+  # está na main. Os paths de webrtc/signaling entram depois da calibração (063/T6304).
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/loadtest.yml'
   workflow_dispatch:
     inputs:
       subscribers:
@@ -69,6 +76,7 @@ jobs:
       - name: Teste de carga (${{ matrix.name }})
         working-directory: apps/backend
         env:
+          # Em pull_request as entradas vêm vazias e valem os padrões.
           IN_SUBSCRIBERS: ${{ inputs.subscribers }}
           IN_FPS: ${{ inputs.fps }}
           IN_SIMULCAST: ${{ inputs.simulcast }}
