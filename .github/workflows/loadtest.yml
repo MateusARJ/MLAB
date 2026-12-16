@@ -5,12 +5,16 @@ name: Teste de carga da SFU
 # a mistura de execuções contamina o resultado. O resultado vai para o resumo do job e para o log, sem artefato (a cota
 # de armazenamento da conta é menor que um run: #80, #112, #123). Spec: spec-kit/specs/063-loadtest-no-ci.
 on:
-  # Só o próprio arquivo dispara em PR por enquanto: o GitHub só deixa disparar workflow_dispatch de um arquivo que já
-  # está na main. Os paths de webrtc/signaling entram depois da calibração (063/T6304).
+  # Roda em PR para a main que altere a SFU, a sinalização, as dependências do backend ou este arquivo (063/RF-6304).
+  # Calibrado com 5 execuções por perfil em docs/metrics/loadtest-2026-12.md. Não é check obrigatório (063/RN-6301).
   pull_request:
     branches:
       - main
     paths:
+      - 'apps/backend/internal/webrtc/**'
+      - 'apps/backend/internal/signaling/**'
+      - 'apps/backend/go.mod'
+      - 'apps/backend/go.sum'
       - '.github/workflows/loadtest.yml'
   workflow_dispatch:
     inputs:
