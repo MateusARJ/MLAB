@@ -6,7 +6,7 @@ Status: PASS
 
 ## 1. Inconsistências
 
-Nenhuma. Spec, clarify e plan concordam: workflow só em dispatch primeiro, PR depois da calibração, critérios iguais aos
+Nenhuma. Spec, clarify e plan concordam: workflow em dispatch e em PR só pelo próprio arquivo primeiro, paths de `webrtc`/`signaling` depois da calibração, critérios iguais aos
 locais, nenhum código de `apps/` alterado, sem incremento de versão.
 
 ## 2. Cobertura
@@ -14,7 +14,7 @@ locais, nenhum código de `apps/` alterado, sem incremento de versão.
 | Requisito | Task |
 |---|---|
 | RF-6301, RF-6302, RF-6303 | T6301 |
-| RF-6304 | T6304 |
+| RF-6304 | T6301 (pelo próprio arquivo), T6304 (paths finais) |
 | RF-6305 | T6302 |
 | RNF-6301 | T6301, T6303 |
 | RNF-6302, RNF-6303 | T6301 |

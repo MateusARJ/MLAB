@@ -20,7 +20,7 @@ TestLoad_SFUFanout -v -count=1 -timeout 10m ./internal/webrtc/`) com `MLAB_LOADT
 
 | Item | Decisão | Ref |
 |---|---|---|
-| Disparo inicial | só `workflow_dispatch` | C-6304 |
+| Disparo inicial | `workflow_dispatch` e `pull_request` só pelo próprio workflow | C-6304 |
 | Perfis | matriz de 3 jobs isolados (faixa UDP) | RF-6302 |
 | Critério | o do teste local | C-6301 |
 | Resultado | resumo + log, sem artefato | RF-6303 |
@@ -83,5 +83,5 @@ TestLoad_SFUFanout -v -count=1 -timeout 10m ./internal/webrtc/`) com `MLAB_LOADT
 | Data | Decisão | Ref |
 |---|---|---|
 | 2026-12-16 | Critérios do CI = critérios locais | C-6301 |
-| 2026-12-16 | Primeiro só dispatch; PR após calibrar | C-6304 |
+| 2026-12-16 | Dispatch e PR só pelo próprio arquivo na T6301; paths de webrtc/signaling após calibrar (emenda: dispatch só funciona com o arquivo na `main`) | C-6304 |
 | 2026-12-16 | Feature 063 antes da de simulcast; sem incremento; sem espelho em `docs/requirements` | C-6305 |

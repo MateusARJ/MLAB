@@ -28,7 +28,8 @@ Verificado em 2026-12-16 na `main` @ `b602e9d` (2.8.0):
 
 ### Incluído
 
-- Workflow `.github/workflows/loadtest.yml`: disparo manual e, depois da calibração, em PR para a `main`.
+- Workflow `.github/workflows/loadtest.yml`: disparo manual e em PR para a `main` (primeiro só pelo próprio arquivo; os
+  paths de `webrtc`/`signaling` entram depois da calibração).
 - Realinhamento de `docs/load-test/README.md`, da C-07 e do §8 da 001 e da nota da ADR 0003.
 - Linha de base em `docs/metrics/loadtest-2026-12.md`.
 
@@ -65,9 +66,10 @@ Como mantenedor, quero que um PR que mexe na SFU ou na sinalização rode a carg
 - RF-6303: cada job grava o resumo em `$GITHUB_STEP_SUMMARY` (conectados, FPS mín/média, perda máx, p95 de encaminhamento,
   entrada p95, 1º keyframe p95, trocas de camada, CPU, `num_cpu`) e imprime o JSON no log, sem artefato. O resumo sai
   mesmo com o teste falhando ou sem JSON.
-- RF-6304: o workflow roda em `pull_request` para a `main` quando o PR altera `apps/backend/internal/webrtc/**`,
-  `apps/backend/internal/signaling/**`, `apps/backend/go.mod`, `apps/backend/go.sum` ou o próprio workflow (entra só na
-  T6304, depois da calibração do C-6304).
+- RF-6304: o workflow roda em `pull_request` para a `main`. Desde a T6301 só quando o PR altera o próprio workflow (o
+  GitHub só dispara `workflow_dispatch` de arquivo que já está na `main`; isto permite testar na branch). Depois da
+  calibração (T6304), também quando altera `apps/backend/internal/webrtc/**`, `apps/backend/internal/signaling/**`,
+  `apps/backend/go.mod` ou `apps/backend/go.sum` (C-6304).
 - RF-6305: README, C-07, plan §8 da 001 e nota da ADR 0003 descrevem os critérios, as 9 variáveis, o simulcast/PLI, o
   aviso da faixa UDP, o CI e os limites conhecidos.
 

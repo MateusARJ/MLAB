@@ -8,16 +8,18 @@ Regras:
 - cada task só é `[x]` depois dos checks; um commit atômico por task, com `Ref: T630x` e, quando houver, `Refs #204`/`#205`;
 - branch `ci/loadtest-automatizado`; sem incremento de versão.
 
-### T6301 — Workflow `loadtest.yml` (só dispatch)
+### T6301 — Workflow `loadtest.yml` (dispatch e PR pelo próprio arquivo)
 [ ] T6301
 Allowed Paths: `.github/workflows/loadtest.yml`, `spec-kit/specs/063-loadtest-no-ci/tasks.md`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/workflows/build-all.yml`, `docs/**`
 Checks:
 - [x] `workflow_dispatch` com `subscribers`, `fps`, `simulcast`, `limited_pct` (RF-6301).
+- [ ] `pull_request` para a `main` só com `paths: .github/workflows/loadtest.yml` (RF-6304, C-6304).
 - [x] Matriz de 3 perfis, `fail-fast: false`, um job por perfil (RF-6302).
 - [x] `permissions: contents: read`, `concurrency` por ref, `timeout-minutes` (RNF-6303); só actions do `build-all.yml` (RNF-6302).
 - [x] Resumo `if: always()` com guarda de JSON ausente; sem artefato (RF-6303).
-- [ ] `actionlint` ou revisão do YAML; dispatch com os 3 perfis verdes; dispatch com 120 assinantes falha e gera resumo.
+- [ ] Revisão do YAML; execução do PR com os 3 perfis verdes e a tabela no resumo.
+- [ ] Dispatch com 120 assinantes falha e gera resumo (só depois do merge, se o dispatch não estiver disponível na branch).
 
 ### T6302 — Realinhar a documentação
 [ ] T6302
@@ -41,13 +43,13 @@ Checks:
 - [ ] `docs/metrics/loadtest-2026-12.md` com a linha de base local (bloco B da 059) e 5 execuções do runner por perfil, com `num_cpu` e FPS/p95.
 - [ ] Perfil que falha de forma estável registrado e tratado pela C-6301 (sem afrouxar o critério).
 
-### T6304 — Gatilho em PR
+### T6304 — Ampliar os paths do gatilho em PR
 [ ] T6304
 Depends On: T6303
 Allowed Paths: `.github/workflows/loadtest.yml`, `spec-kit/specs/063-loadtest-no-ci/tasks.md`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/workflows/build-all.yml`
 Checks:
-- [ ] `pull_request` para a `main` com `paths` do RF-6304; o próprio PR dispara o workflow e os 3 perfis ficam verdes.
+- [ ] `paths` do `pull_request` ampliados para `apps/backend/internal/webrtc/**`, `apps/backend/internal/signaling/**`, `apps/backend/go.mod` e `apps/backend/go.sum`, além do workflow (RF-6304); os 3 perfis seguem verdes.
 - [ ] Só executar se a T6303 mostrar os 3 perfis estáveis no runner; senão parar e decidir (C-6301).
 
 ### T6305 — Converge

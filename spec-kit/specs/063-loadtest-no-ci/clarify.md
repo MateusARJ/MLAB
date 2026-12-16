@@ -25,9 +25,12 @@ Decisões registradas em 2026-12-16, na análise do plano pedida pelo responsáv
 
 ## C-6304 — Ordem de entrega
 
-- **Opções:** (A) `pull_request` e `workflow_dispatch` juntos; (B) só dispatch, calibrar, depois PR.
-- **Resposta:** **B**. O runner pode não sustentar o perfil de 60 FPS; ligar o PR antes de calibrar geraria vermelho em
-  todo PR de webrtc/signaling. T6301 só dispatch; T6304 adiciona o PR depois das 5 execuções da T6303.
+- **Opções:** (A) `pull_request` nos paths finais e `workflow_dispatch` juntos; (B) só dispatch, calibrar, depois PR;
+  (C) `workflow_dispatch` e `pull_request` só pelo próprio workflow, ampliando os paths depois de calibrar.
+- **Resposta:** **C** (emenda de 2026-12-16; a escolha inicial era B). O runner pode não sustentar o perfil de 60 FPS, então
+  os paths de `webrtc`/`signaling` só entram depois das 5 execuções da T6303 (evita vermelho em todo PR). Mas o GitHub
+  só dispara `workflow_dispatch` de um workflow que já está na `main`; sem o gatilho de PR pelo próprio arquivo a T6301
+  não poderia ser testada antes do merge. T6301 traz os dois gatilhos (PR só pelo próprio arquivo); T6304 amplia os paths.
 - **Impacto em spec:** RF-6304.
 
 ## C-6305 — Entrega, faixa de IDs e versão
