@@ -12,8 +12,8 @@ Branch: `ci/loadtest-automatizado`, a partir da `main` @ `b602e9d` (2.8.0). PR #
   verdes). Os 3 perfis também passaram em 5 execuções seguidas (15 de 15), ver `docs/metrics/loadtest-2026-12.md`.
 - **Documentação:** `docs/load-test/README.md` com as 9 variáveis, simulcast e PLI, critérios atuais, aviso da faixa UDP,
   seção "No CI" e limites conhecidos; nota de atualização na C-07 e no plan §8 da 001 e na ADR 0003 (linha 58).
-- **Local (Windows de desenvolvimento):** o perfil de limitados passou; os de 30 e 60 FPS sem limitados reprovaram (perda
-  de 57% a 100%). Desvio #207, causa não investigada.
+- **Local (Windows de desenvolvimento):** com a máquina sob carga os perfis reprovaram de forma intermitente (desvio #207);
+  com a máquina ociosa os 3 perfis passaram 6 de 6. Causa: concorrência por CPU (T6306).
 - `npm run spec:check -- spec-kit/specs/063-loadtest-no-ci`: PASS. `npm run version:check`: 2.8.0.
 - Diff contra a `main`: só `.github/workflows/loadtest.yml`, `docs/**` e `spec-kit/**`; `apps/`, `packages/` e
   `build-all.yml` intocados.
@@ -26,7 +26,7 @@ Branch: `ci/loadtest-automatizado`, a partir da `main` @ `b602e9d` (2.8.0). PR #
 | RF-6302 | `strategy.matrix` de 3 perfis, `fail-fast: false`; runs 49786555681 e 49850378179 |
 | RF-6303 | passo "Resumo do resultado" (`if: always()`, guarda de JSON ausente); tabela vista nos 3 perfis; sem artefato |
 | RF-6304 | `pull_request` com os paths da spec; run 49850378179 disparada pelo PR |
-| RF-6305 | `docs/load-test/README.md`, 001 C-07 e plan §8, ADR 0003 |
+| RF-6305 | `docs/load-test/README.md`, 001 C-07 e plan §8, ADR 0003 (T6302); nota da causa da reprovação local (T6306) |
 | RNF-6301 | critérios iguais aos locais; nenhum afrouxado; 15 de 15 jobs verdes |
 | RNF-6302 | só `actions/checkout@v4` e `actions/setup-go@v5` (as do `build-all.yml`) e `jq` do runner |
 | RNF-6303 | `permissions: contents: read`, `concurrency` por ref, `timeout-minutes: 20` |
@@ -37,7 +37,7 @@ Branch: `ci/loadtest-automatizado`, a partir da `main` @ `b602e9d` (2.8.0). PR #
 
 - #204: entradas simultâneas de alunos serializadas na sala e no hub (A-1; não bloqueante).
 - #205: a T5913 da 059 reserva a ADR 0015, já usada (não bloqueante).
-- #207: o teste de carga reprova localmente no Windows e passa no CI (não bloqueante).
+- #207: o teste de carga reprova localmente no Windows e passa no CI (não bloqueante). Resolvida na T6306: concorrência por CPU.
 
 ## 4. Trabalho restante
 

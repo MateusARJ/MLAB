@@ -38,8 +38,8 @@ da máquina local.
 ## Observações
 
 - Nenhum perfil precisou da C-6301 (registrar e investigar): o runner de 4 vCPU sustentou 58 FPS com 40 assinantes.
-- No mesmo dia o teste reprovou em máquina Windows de desenvolvimento nos perfis sem limitados (perda de 57% a 100%),
-  causa não investigada: issue #207.
+- No mesmo dia o teste reprovou de forma intermitente em máquina Windows de desenvolvimento (i3 de 2 núcleos físicos sob
+  carga); com a máquina ociosa os 3 perfis passaram 6 de 6. Causa: concorrência por CPU (issue #207).
 - Entrada p95 e 1º keyframe p95 quase não variam entre execuções (≤ 3 ms), o que indica que dependem do ritmo de
   keyframes do publisher sintético e não da carga do runner. No perfil dos limitados o 1º keyframe p95 é de ~5,9 s;
   o teste não tem critério para esses valores.
