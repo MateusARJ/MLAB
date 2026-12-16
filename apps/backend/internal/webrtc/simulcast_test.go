@@ -176,11 +176,11 @@ func waitPCConnected(pc *webrtc.PeerConnection, timeout time.Duration) error {
 		case webrtc.PeerConnectionStateConnected:
 			return nil
 		case webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
-			return fmt.Errorf("estado %s", pc.ConnectionState())
+			return fmt.Errorf("estado %s; %s", pc.ConnectionState(), describeConnection(pc))
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	return fmt.Errorf("timeout (estado %s)", pc.ConnectionState())
+	return fmt.Errorf("timeout (estado %s); %s", pc.ConnectionState(), describeConnection(pc))
 }
 
 func waitFor(t *testing.T, timeout time.Duration, what string, cond func() bool) {
