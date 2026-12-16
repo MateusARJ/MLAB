@@ -34,13 +34,13 @@ Checks:
 - [x] `npm run test:load -w @mlab/backend` local nos 3 perfis conferido contra o README (no Windows local só o perfil de limitados passou; desvio #207, não bloqueante).
 
 ### T6303 — Linha de base
-[ ] T6303
+[x] T6303
 Depends On: T6301, T6302
 Allowed Paths: `docs/metrics/**`, `spec-kit/specs/063-loadtest-no-ci/tasks.md`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/**`
 Checks:
-- [ ] `docs/metrics/loadtest-2026-12.md` com a linha de base local (bloco B da 059) e 5 execuções do runner por perfil, com `num_cpu` e FPS/p95.
-- [ ] Perfil que falha de forma estável registrado e tratado pela C-6301 (sem afrouxar o critério).
+- [x] `docs/metrics/loadtest-2026-12.md` com a linha de base local (bloco B da 059) e 5 execuções do runner por perfil, com `num_cpu` e FPS/p95.
+- [x] Perfil que falha (nenhum falhou: 15 de 15 jobs verdes; C-6301 não acionada) de forma estável registrado e tratado pela C-6301 (sem afrouxar o critério).
 
 ### T6304 — Ampliar os paths do gatilho em PR
 [ ] T6304
