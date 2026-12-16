@@ -34,8 +34,10 @@ assinantes: acima disso alguns ficam sem porta, não conectam e o teste reprova.
 | `MLAB_LOADTEST_LIMITED_PCT` | 0 | % de assinantes com perda simulada |
 | `MLAB_LOADTEST_LOSS_PCT` | 10 | % de perda dos assinantes limitados |
 
-Em 2026-12-16 os perfis sem limitados reprovaram em máquina Windows de desenvolvimento (perda de 57% a 100%) e
-passaram no CI; a causa não foi investigada (issue #207).
+O resultado depende de a máquina estar ociosa: em 2026-12-16, num i3 de 2 núcleos físicos com muitas sessões abertas,
+os perfis reprovaram de forma intermitente (perda de 5% a 100%, CPU do processo acima de 2 núcleos); com a máquina
+ociosa os 3 perfis passaram 6 de 6 (issue #207). Para comparar, use o runner do CI e feche os outros programas antes de
+rodar localmente. A entrada p95 local (4,9 a 6,4 s) é maior que a do runner (~1 s) por causa do A-1 (issue #204).
 
 Perfis usados no CI: 30 FPS/4 Mbps; 60 FPS/6 Mbps (`FPS=60 MBPS=6`); 30 FPS com 25% de limitados (`LIMITED_PCT=25`).
 
