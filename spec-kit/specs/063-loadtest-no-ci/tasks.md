@@ -13,10 +13,10 @@ Regras:
 Allowed Paths: `.github/workflows/loadtest.yml`, `spec-kit/specs/063-loadtest-no-ci/tasks.md`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/workflows/build-all.yml`, `docs/**`
 Checks:
-- [ ] `workflow_dispatch` com `subscribers`, `fps`, `simulcast`, `limited_pct` (RF-6301).
-- [ ] Matriz de 3 perfis, `fail-fast: false`, um job por perfil (RF-6302).
-- [ ] `permissions: contents: read`, `concurrency` por ref, `timeout-minutes` (RNF-6303); só actions do `build-all.yml` (RNF-6302).
-- [ ] Resumo `if: always()` com guarda de JSON ausente; sem artefato (RF-6303).
+- [x] `workflow_dispatch` com `subscribers`, `fps`, `simulcast`, `limited_pct` (RF-6301).
+- [x] Matriz de 3 perfis, `fail-fast: false`, um job por perfil (RF-6302).
+- [x] `permissions: contents: read`, `concurrency` por ref, `timeout-minutes` (RNF-6303); só actions do `build-all.yml` (RNF-6302).
+- [x] Resumo `if: always()` com guarda de JSON ausente; sem artefato (RF-6303).
 - [ ] `actionlint` ou revisão do YAML; dispatch com os 3 perfis verdes; dispatch com 120 assinantes falha e gera resumo.
 
 ### T6302 — Realinhar a documentação

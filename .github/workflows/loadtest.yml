@@ -1,0 +1,124 @@
+name: Teste de carga da SFU
+
+# Roda o TestLoad_SFUFanout (apps/backend/internal/webrtc/loadtest_test.go, build tag loadtest) com os mesmos critérios
+# do teste local (059: RNF-5901, RNF-5903). Cada perfil tem o seu job: a faixa UDP 50000-50100 da SFU é compartilhada e
+# a mistura de execuções contamina o resultado. O resultado vai para o resumo do job e para o log, sem artefato (a cota
+# de armazenamento da conta é menor que um run: #80, #112, #123). Spec: spec-kit/specs/063-loadtest-no-ci.
+on:
+  workflow_dispatch:
+    inputs:
+      subscribers:
+        description: 'Assinantes por perfil (a faixa UDP da SFU comporta até 100)'
+        required: false
+        default: '40'
+      fps:
+        description: 'FPS alvo (vazio = o de cada perfil: 30, 60, 30)'
+        required: false
+        default: ''
+      simulcast:
+        description: 'Simulcast: 1 = três camadas, 0 = camada única'
+        required: false
+        default: '1'
+      limited_pct:
+        description: '% de assinantes com perda simulada (vazio = o de cada perfil: 0, 0, 25)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loadtest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  loadtest:
+    name: Carga ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 30 FPS / 4 Mbps
+            slug: fps30
+            fps: '30'
+            mbps: '4'
+            limited_pct: '0'
+          - name: 60 FPS / 6 Mbps
+            slug: fps60
+            fps: '60'
+            mbps: '6'
+            limited_pct: '0'
+          - name: 30 FPS com 25% limitados
+            slug: limitados25
+            fps: '30'
+            mbps: '4'
+            limited_pct: '25'
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Go (versão do go.mod)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/backend/go.mod
+          cache-dependency-path: apps/backend/go.sum
+
+      - name: Teste de carga (${{ matrix.name }})
+        working-directory: apps/backend
+        env:
+          IN_SUBSCRIBERS: ${{ inputs.subscribers }}
+          IN_FPS: ${{ inputs.fps }}
+          IN_SIMULCAST: ${{ inputs.simulcast }}
+          IN_LIMITED_PCT: ${{ inputs.limited_pct }}
+          PROFILE_FPS: ${{ matrix.fps }}
+          PROFILE_MBPS: ${{ matrix.mbps }}
+          PROFILE_LIMITED_PCT: ${{ matrix.limited_pct }}
+        run: |
+          fps="${IN_FPS:-$PROFILE_FPS}"
+          if [ "$fps" -ge 60 ]; then mbps=6; else mbps="$PROFILE_MBPS"; fi
+          export MLAB_LOADTEST_SUBSCRIBERS="${IN_SUBSCRIBERS:-40}"
+          export MLAB_LOADTEST_FPS="$fps"
+          export MLAB_LOADTEST_MBPS="$mbps"
+          export MLAB_LOADTEST_SIMULCAST="${IN_SIMULCAST:-1}"
+          export MLAB_LOADTEST_LIMITED_PCT="${IN_LIMITED_PCT:-$PROFILE_LIMITED_PCT}"
+          export MLAB_LOADTEST_OUT="$RUNNER_TEMP/loadtest-${{ matrix.slug }}.json"
+          # Mesmo comando do script test:load de apps/backend/package.json.
+          go test -tags loadtest -run TestLoad_SFUFanout -v -count=1 -timeout 10m ./internal/webrtc/
+
+      - name: Resumo do resultado
+        if: always()
+        env:
+          RESULT_FILE: ${{ runner.temp }}/loadtest-${{ matrix.slug }}.json
+          PROFILE_NAME: ${{ matrix.name }}
+        run: |
+          {
+            echo "### Carga da SFU: ${PROFILE_NAME}"
+            echo
+            if [ -f "$RESULT_FILE" ]; then
+              jq -r '
+                "| Métrica | Valor |", "|---|---|",
+                "| Conectados | \(.connected)/\(.subscribers) |",
+                "| FPS mín / média (bons) | \(.fps_min * 10 | round / 10) / \(.fps_mean * 10 | round / 10) |",
+                "| Perda máx (bons) | \(.loss_max_pct * 1000 | round / 1000)% |",
+                "| Encaminhamento p95 | \(.forward_latency_p95_ms * 10 | round / 10) ms |",
+                "| Entrada p95 | \(.join_p95_ms | round) ms |",
+                "| 1º keyframe p95 | \(.join_keyframe_p95_ms | round) ms |",
+                "| Trocas de camada (p95 / máx) | \(.switch_count) (\(.switch_p95_ms | round) / \(.switch_max_ms | round) ms) |",
+                "| Bons na camada de topo | \(.good_on_top_layer)/\(.good_subscribers) (descidas: \(.good_downward_switches)) |",
+                "| Limitados que desceram | \(.limited_moved_down)/\(.limited_subscribers) |",
+                "| CPU do processo | \(.process_cpu_cores * 100 | round / 100) núcleos (\(.process_cpu_pct_of_host * 10 | round / 10)% do host) |",
+                "| num_cpu | \(.num_cpu) |"
+              ' "$RESULT_FILE"
+              echo
+              echo "JSON completo no log do passo abaixo."
+              echo "::group::JSON do resultado"
+              cat "$RESULT_FILE"
+              echo
+              echo "::endgroup::"
+            else
+              echo "Sem resultado: o teste terminou antes de gravar o JSON (falha de conexão, pânico ou timeout). Veja o log do passo anterior."
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
