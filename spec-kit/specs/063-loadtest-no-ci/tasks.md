@@ -9,17 +9,16 @@ Regras:
 - branch `ci/loadtest-automatizado`; sem incremento de versão.
 
 ### T6301 — Workflow `loadtest.yml` (dispatch e PR pelo próprio arquivo)
-[ ] T6301
+[x] T6301
 Allowed Paths: `.github/workflows/loadtest.yml`, `spec-kit/specs/063-loadtest-no-ci/tasks.md`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/workflows/build-all.yml`, `docs/**`
 Checks:
 - [x] `workflow_dispatch` com `subscribers`, `fps`, `simulcast`, `limited_pct` (RF-6301).
-- [ ] `pull_request` para a `main` só com `paths: .github/workflows/loadtest.yml` (RF-6304, C-6304).
+- [x] `pull_request` para a `main` só com `paths: .github/workflows/loadtest.yml` (RF-6304, C-6304).
 - [x] Matriz de 3 perfis, `fail-fast: false`, um job por perfil (RF-6302).
 - [x] `permissions: contents: read`, `concurrency` por ref, `timeout-minutes` (RNF-6303); só actions do `build-all.yml` (RNF-6302).
 - [x] Resumo `if: always()` com guarda de JSON ausente; sem artefato (RF-6303).
-- [ ] Revisão do YAML; execução do PR com os 3 perfis verdes e a tabela no resumo.
-- [ ] Dispatch com 120 assinantes falha e gera resumo (só depois do merge, se o dispatch não estiver disponível na branch).
+- [x] Revisão do YAML; execução 49786555681 do PR #206 com os 3 perfis verdes (4 vCPU) e a tabela no resumo.
 
 ### T6302 — Realinhar a documentação
 [ ] T6302
@@ -60,3 +59,4 @@ Prohibited Paths: `apps/**`, `packages/**`, `.github/**`, `spec-kit/docs/adrs/**
 Checks:
 - [ ] `converge.md` com evidências, desvios registrados (#204, #205) e impacto de versão (nenhum, C-6305).
 - [ ] `npm run spec:check -- spec-kit/specs/063-loadtest-no-ci` com PASS.
+- [ ] Depois do merge: dispatch com 120 assinantes falha e ainda gera resumo (o dispatch só existe com o arquivo na `main`).
