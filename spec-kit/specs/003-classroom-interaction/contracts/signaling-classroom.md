@@ -25,6 +25,7 @@ mesmo envelope `{ "type": string, "payload": object }`).
 |---|---|---|
 | `chat-message` | `{ message_id, participant_id, name, role, student_id?, content, is_private, target_id?, sent_at, pinned? }` | público: todos; privado: remetente + destinatário(s) conforme regras acima |
 | `chat-history` | `{ messages: [chat-message payload] }` | unicast ao conectar; só mensagens públicas, máx. 200 mais recentes |
+| `private-chat-history` (066) | `{ messages: [chat-message payload] }` | unicast ao conectar, mesmo vazio, depois do `chat-history`: ao aluno, só a conversa dele; ao professor, todas, em ordem de envio; máx. 200 por conversa. O cliente une por `message_id`, sem apagar as que já tem |
 | `hand-updated` | `{ participant_id, name, student_id?, raised, raised_at? }` | todos |
 | `participants-update` | `{ count, participants: [{ participant_id, name, student_id?, role, hand_raised, hand_raised_at? }] }` | todos |
 | `chat-message-pinned` | `{ message_id, pinned, is_private, target_id? }` | público: todos; privado: professor(es) e o aluno `target_id` |

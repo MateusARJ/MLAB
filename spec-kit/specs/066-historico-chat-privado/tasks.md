@@ -10,14 +10,14 @@ Regras:
 - branch `feat/historico-chat-privado`.
 
 ### T6601 — Contrato e tipos
-[ ] T6601
+[x] T6601
 Allowed Paths: `spec-kit/specs/003-classroom-interaction/contracts/signaling-classroom.md`, `packages/types/src/index.ts`,
 `spec-kit/specs/066-historico-chat-privado/tasks.md`
 Prohibited Paths: `apps/**`, `packages/ui/**`, `.github/**`
 Checks:
-- [ ] Contrato: `private-chat-history` com payload, destinatários e limite; `chat-history` sem mudança (RF-6604).
-- [ ] `@mlab/types`: tipo do evento e `PrivateChatHistoryPayload`.
-- [ ] `npm run lint` verde.
+- [x] Contrato: `private-chat-history` com payload, destinatários e limite; `chat-history` sem mudança (RF-6604).
+- [x] `@mlab/types`: tipo do evento e `PrivateChatHistoryPayload`.
+- [x] `npm run lint` verde.
 
 ### T6602 — Backend: histórico privado no hub
 [ ] T6602
