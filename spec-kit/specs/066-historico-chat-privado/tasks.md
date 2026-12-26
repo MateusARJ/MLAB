@@ -48,7 +48,7 @@ Checks:
 - [x] Testes do web e `npm run lint` verdes.
 
 ### T6604 — Desktop: união do histórico e contador
-[ ] T6604
+[x] T6604
 Depends On: T6602
 Allowed Paths: `apps/desktop/src/renderer/hooks/useWebRTCPublisher.ts`,
 `apps/desktop/src/renderer/hooks/useWebRTCPublisher.test.ts`, `apps/desktop/src/renderer/hooks/chatHistory.ts`,
@@ -57,8 +57,8 @@ Allowed Paths: `apps/desktop/src/renderer/hooks/useWebRTCPublisher.ts`,
 Prohibited Paths: `apps/desktop/src/main/**`, `apps/desktop/src/renderer/App.tsx`, `apps/web/**`, `apps/backend/**`,
 `packages/**`
 Checks:
-- [ ] Mesmos casos da T6603, com as mensagens dos alunos como recebidas (RF-6606 a RF-6609).
-- [ ] Testes do desktop e `npm run lint` verdes.
+- [x] Mesmos casos da T6603, com as mensagens dos alunos como recebidas (RF-6606 a RF-6609).
+- [x] Testes do desktop e `npm run lint` verdes.
 
 ### T6605 — Converge e versão
 [ ] T6605

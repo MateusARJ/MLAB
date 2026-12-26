@@ -74,3 +74,29 @@ describe('useWebRTCPublisher — renegociação pedida pelo servidor (059/RF-590
     expect(sockets).toHaveLength(2);
   });
 });
+
+describe('useWebRTCPublisher — histórico do chat privado (066/RF-6606, RF-6609)', () => {
+  it('mantém as conversas privadas quando chegam os históricos', async () => {
+    const stream = new MediaStream();
+    const { result } = renderHook(() =>
+      useWebRTCPublisher({ roomId: 'sala-3', stream, token: 'tok', wsUrl: 'ws://127.0.0.1:8080/x' })
+    );
+    await act(async () => {
+      await result.current.startPublishing(stream);
+    });
+    const p1 = { message_id: 'p1', role: 'aluno', name: 'Ana', content: 'oi', is_private: true };
+    const p2 = { ...p1, message_id: 'p2' };
+    await serverSends(sockets[0], { type: 'private-chat-history', payload: { messages: [p1] } });
+    await serverSends(sockets[0], {
+      type: 'chat-history',
+      payload: { messages: [{ message_id: 'pub', role: 'aluno', name: 'Bia', content: 'x' }] },
+    });
+    await serverSends(sockets[0], { type: 'private-chat-history', payload: { messages: [p1, p2] } });
+
+    expect(result.current.messages.map((m: any) => [m.message_id, !!m.from_history])).toEqual([
+      ['pub', false],
+      ['p1', true],
+      ['p2', false],
+    ]);
+  });
+});
