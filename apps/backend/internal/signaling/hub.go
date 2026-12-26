@@ -129,10 +129,13 @@ type Hub struct {
 	// retomada; o vigia da SFU dispara uma vez só (#193).
 	videoMissingPending bool
 
-	chatHistory   []ChatRecvPayload          // mensagens públicas da turma mantidas em memória na sessão
-	sharedFiles   []FileSharedPayload        // arquivos compartilhados pelo professor mantidos em memória na sessão
-	pinnedPublic  map[string]bool            // IDs de mensagens públicas fixadas pelo professor (máx 3)
-	pinnedPrivate map[string]map[string]bool // targetID -> IDs de mensagens privadas fixadas pelo professor (máx 3)
+	chatHistory []ChatRecvPayload // mensagens públicas da turma mantidas em memória na sessão
+	// privateHistory guarda as conversas privadas por participant_id do aluno (066/RF-6601, RF-6602).
+	privateHistory map[string][]privateEntry
+	privateSeq     uint64
+	sharedFiles    []FileSharedPayload        // arquivos compartilhados pelo professor mantidos em memória na sessão
+	pinnedPublic   map[string]bool            // IDs de mensagens públicas fixadas pelo professor (máx 3)
+	pinnedPrivate  map[string]map[string]bool // targetID -> IDs de mensagens privadas fixadas pelo professor (máx 3)
 
 	register   chan *Client
 	unregister chan *Client
@@ -408,6 +411,8 @@ func (h *Hub) onRegister(c *Client) {
 			Messages: h.chatHistory,
 		})
 	}
+
+	h.sendPrivateHistory(c)
 
 	// Envia histórico de arquivos compartilhados pelo professor ao novo cliente
 	if len(h.sharedFiles) > 0 {
@@ -728,6 +733,7 @@ func (h *Hub) onChatMessage(c *Client, msg WsMessage) {
 	}
 
 	if p.IsPrivate {
+		h.storePrivate(h.conversationOf(c, p.TargetID), chatPayload)
 		data := buildMsg(TypeChatMessage, chatPayload)
 		// Envia de volta para o remetente para feedback imediato
 		c.safeSend(data)
@@ -854,6 +860,7 @@ func (h *Hub) release() {
 	h.chatLimits = nil
 	h.qualityReportAt = make(map[string]time.Time)
 	h.chatHistory = nil
+	h.privateHistory = nil
 	h.sharedFiles = nil
 	h.pinnedPublic = nil
 	h.pinnedPrivate = nil
@@ -1144,6 +1151,7 @@ func (h *Hub) onPinMessage(c *Client, msg WsMessage) {
 	} else {
 		delete(h.pinnedPrivate[scopeKey], p.MessageID)
 	}
+	h.pinPrivate(p.TargetID, p.MessageID, p.Pinned)
 
 	pinnedEvent := buildMsg(TypeChatMessagePinned, ChatMessagePinnedPayload{
 		MessageID: p.MessageID,

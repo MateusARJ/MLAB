@@ -155,6 +155,7 @@ export type WsMessageType =
   | 'participant-left'
   | 'room-closed'
   | 'chat-message'
+  | 'private-chat-history'
   | 'pin-message'
   | 'chat-message-pinned'
   | 'ice-servers'
@@ -220,6 +221,11 @@ export interface ChatMessagePayload {
   pinned?: boolean;
   /** Mensagem apagada pelo painel de diagnóstico: o conteúdo chega vazio (058/RF-5824). */
   deleted?: boolean;
+}
+
+/** Servidor → cliente, ao conectar: a própria conversa (aluno) ou todas (professor); pode vir vazio (066/RF-6604). */
+export interface PrivateChatHistoryPayload {
+  messages: ChatMessagePayload[];
 }
 
 export interface PinMessagePayload {

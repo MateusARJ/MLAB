@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { clearHandToastOnLower, clearHandToastOnParticipants, type HandToast } from './handToast';
+import { mergePrivateHistory, replacePublicHistory } from './chatHistory';
 import {
   collectSenderStats,
   collectSourceFps,
@@ -206,6 +207,8 @@ export function useWebRTCPublisher({
   >('idle');
   const [error, setError] = useState<string | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
+  // O primeiro private-chat-history é o carregamento inicial; os seguintes vêm de reconexões (066/RF-6609).
+  const privateHistoryLoadedRef = useRef(false);
   // Moderação pelo painel de diagnóstico (058/RF-5830, RF-5832): chat dos alunos pausado e aviso fixado.
   const [isStudentChatPaused, setIsStudentChatPaused] = useState<boolean>(false);
   const [moderatorNotice, setModeratorNotice] = useState<string>('');
@@ -488,7 +491,15 @@ export function useWebRTCPublisher({
             }
           } else if (msg.type === 'chat-history') {
             if (msg.payload && Array.isArray(msg.payload.messages)) {
-              setMessages(msg.payload.messages);
+              const history = msg.payload.messages;
+              setMessages((prev) => replacePublicHistory(prev, history));
+            }
+          } else if (msg.type === 'private-chat-history') {
+            if (msg.payload && Array.isArray(msg.payload.messages)) {
+              const history = msg.payload.messages;
+              const firstLoad = !privateHistoryLoadedRef.current;
+              privateHistoryLoadedRef.current = true;
+              setMessages((prev) => mergePrivateHistory(prev, history, firstLoad));
             }
           } else if (msg.type === 'chat-message-deleted') {
             // Mensagem apagada pelo moderador: some o conteúdo e a fixação (058/RF-5830).

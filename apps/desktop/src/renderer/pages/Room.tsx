@@ -9,6 +9,7 @@ import type {
 import { useScreenCapture } from '../hooks/useScreenCapture';
 import { useLocalRecorder } from '../hooks/useLocalRecorder';
 import { useWebRTCPublisher } from '../hooks/useWebRTCPublisher';
+import { countNew, countReceivedPrivate } from '../hooks/chatHistory';
 import { MODERATION_TEXT } from '@mlab/types';
 import { setAnnotationOverlayState } from '../media/createCursorMaskedTrack';
 import { getStoredToken } from '../services/auth';
@@ -542,7 +543,7 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
 
   const recoveryNotice = recoveryAlert(recovery);
 
-  const prevMessagesLength = useRef(messages.length);
+  const prevMessagesLength = useRef(countNew(messages));
   const publicChatEndRef = useRef<HTMLDivElement>(null);
   const privateChatEndRef = useRef<HTMLDivElement>(null);
 
@@ -566,11 +567,22 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
   }, [uploadedFiles.length, sidebarTab, isSidebarOpen]);
 
   useEffect(() => {
-    if (!isSidebarOpen && messages.length > prevMessagesLength.current) {
-      setUnreadCount((prev) => prev + (messages.length - prevMessagesLength.current));
+    const total = countNew(messages);
+    if (!isSidebarOpen && total > prevMessagesLength.current) {
+      const added = total - prevMessagesLength.current;
+      setUnreadCount((prev) => prev + added);
     }
-    prevMessagesLength.current = messages.length;
+    prevMessagesLength.current = total;
   }, [messages, isSidebarOpen]);
+
+  // Não lidas da aba privada: só as recebidas; zera enquanto a aba está visível (066/RF-6607, RF-6608).
+  const receivedPrivate = countReceivedPrivate(messages, 'aluno');
+  const [readPrivate, setReadPrivate] = useState<number>(0);
+  const isPrivateChatVisible = isSidebarOpen && sidebarTab === 'chat' && chatSubTab === 'private';
+  useEffect(() => {
+    if (isPrivateChatVisible) setReadPrivate(receivedPrivate);
+  }, [isPrivateChatVisible, receivedPrivate]);
+  const unreadPrivate = isPrivateChatVisible ? 0 : Math.max(0, receivedPrivate - readPrivate);
 
   // Ativa setContentProtection(true) na montagem da sala para evitar que o MLab apareça
   // nas miniaturas ou na transmissão em Tela Cheia, restaurando false apenas ao sair da sala.
@@ -2673,7 +2685,7 @@ export const Room: React.FC<RoomProps> = ({ room, onCloseRoom, recovery = 'idle'
                       title="Dúvidas privadas dos alunos"
                     >
                       <Locked size={14} /> Dúvidas
-                      {messages.filter((m: any) => m.is_private === true).length > 0 && <span style={styles.privateTabBadge}>{messages.filter((m: any) => m.is_private === true).length}</span>}
+                      {unreadPrivate > 0 && <span style={styles.privateTabBadge}>{unreadPrivate}</span>}
                     </button>
                     <button
                       type="button"

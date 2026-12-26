@@ -803,6 +803,46 @@ describe('Room Component (Desktop)', () => {
     });
   });
 
+  it('conta só as privadas recebidas dos alunos e zera ao abrir a aba Dúvidas (066/RF-6607 a RF-6609)', async () => {
+    const priv = (id: string, role: string, extra = {}) => ({ message_id: id, name: role, role, content: id, is_private: true, ...extra });
+    const state = {
+      isPublishing: true,
+      connectionState: 'connected',
+      error: null,
+      messages: [priv('h1', 'aluno', { from_history: true }), priv('minha', 'professor'), priv('r1', 'aluno'), priv('r2', 'aluno')],
+      participants: [],
+      lastHandRaised: null,
+      dismissHandToast: vi.fn(),
+      lowerStudentHand: vi.fn(),
+      isStudentChatPaused: false,
+      moderatorNotice: '',
+      sendChatMessage: vi.fn(),
+      pinChatMessage: vi.fn(),
+      sendStreamPause: vi.fn(),
+      startPublishing: vi.fn(),
+      stopPublishing: vi.fn(),
+      changeStream: vi.fn(),
+      endSession: vi.fn(),
+    };
+    vi.spyOn(publisherModule, 'useWebRTCPublisher').mockImplementation(() => ({ ...state }) as any);
+    const { rerender } = render(<Room room={dummyRoom} onCloseRoom={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText('Tela Inteira 1')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /Começar transmissão/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Trocar tela/i })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /^Painel/i }));
+
+    const tab = () => screen.getByTitle('Dúvidas privadas dos alunos');
+    expect(tab().textContent!.trim()).toBe('Dúvidas2');
+    fireEvent.click(tab());
+    expect(tab().textContent!.trim()).toBe('Dúvidas');
+
+    fireEvent.click(screen.getByTitle('Chat público da turma'));
+    expect(tab().textContent!.trim()).toBe('Dúvidas');
+    state.messages = [...state.messages, priv('r3', 'aluno'), priv('minha2', 'professor')];
+    rerender(<Room room={dummyRoom} onCloseRoom={vi.fn()} />);
+    expect(tab().textContent!.trim()).toBe('Dúvidas1');
+  });
+
   it('no chat privado, oculta o formulário de envio quando nenhum aluno está selecionado e reexibe ao selecionar um aluno', async () => {
     const mockParticipants = [
       {

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import type { ChatMutedPayload, ErrorPayload } from '@mlab/types';
 import { CLOSE_REMOVED_BY_MODERATOR, MODERATION_TEXT } from '@mlab/types';
 import { buildQualityReport, QUALITY_REPORT_INTERVAL_MS } from './qualityReport';
+import { mergePrivateHistory, replacePublicHistory } from './chatHistory';
 
 /** Texto padrão do aviso de limite do chat quando o servidor não envia mensagem (005/C-503). */
 export const CHAT_RATE_LIMITED_FALLBACK = 'Você está enviando mensagens rápido demais. Aguarde alguns segundos.';
@@ -46,6 +47,8 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
   const [isStreamPaused, setIsStreamPaused] = useState<boolean>(false);
   const [sharedFiles, setSharedFiles] = useState<any[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
+  // O primeiro private-chat-history é o carregamento inicial; os seguintes vêm de reconexões (066/RF-6609).
+  const privateHistoryLoadedRef = useRef(false);
   const [isHandRaised, setIsHandRaised] = useState<boolean>(false);
   const [chatNotice, setChatNotice] = useState<string | null>(null);
   // WebSocket da sala aberto: o chat só aceita mensagens quando verdadeiro (005/RF-506, C-506).
@@ -352,7 +355,15 @@ export function useWebRTCSubscriber(token: string, roomInfo: { room_id: string; 
           setModeratorNotice(typeof msg.payload?.text === 'string' ? msg.payload.text : '');
         } else if (msg.type === 'chat-history') {
           if (msg.payload && Array.isArray(msg.payload.messages)) {
-            setMessages(msg.payload.messages);
+            const history = msg.payload.messages;
+            setMessages((prev) => replacePublicHistory(prev, history));
+          }
+        } else if (msg.type === 'private-chat-history') {
+          if (msg.payload && Array.isArray(msg.payload.messages)) {
+            const history = msg.payload.messages;
+            const firstLoad = !privateHistoryLoadedRef.current;
+            privateHistoryLoadedRef.current = true;
+            setMessages((prev) => mergePrivateHistory(prev, history, firstLoad));
           }
         } else if (msg.type === 'stream-paused') {
           setIsStreamPaused(!!msg.payload?.paused);

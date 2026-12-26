@@ -24,6 +24,7 @@ import {
 } from '@mlab/ui';
 import React, { useRef, useEffect, useState } from 'react';
 import { useWebRTCSubscriber } from '../hooks/useWebRTCSubscriber';
+import { countNew, countReceivedPrivate } from '../hooks/chatHistory';
 import { MODERATION_TEXT } from '@mlab/types';
 import { fileDownloadPath, fileDownloadUrl } from '../services/api';
 
@@ -198,7 +199,7 @@ export const Room: React.FC<RoomProps> = ({ token, roomInfo, onLeave }) => {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isPseudoFullscreen, setIsPseudoFullscreen] = useState<boolean>(false);
   const [isFullscreenSidebarOpen, setIsFullscreenSidebarOpen] = useState<boolean>(false);
-  const prevMessagesLength = useRef(messages.length);
+  const prevMessagesLength = useRef(countNew(messages));
   const publicMessagesEndRef = useRef<HTMLDivElement>(null);
   const privateMessagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -283,11 +284,22 @@ export const Room: React.FC<RoomProps> = ({ token, roomInfo, onLeave }) => {
   }, []);
 
   useEffect(() => {
-    if (!isChatOpen && messages.length > prevMessagesLength.current) {
-      setUnreadCount((prev) => prev + (messages.length - prevMessagesLength.current));
+    const total = countNew(messages);
+    if (!isChatOpen && total > prevMessagesLength.current) {
+      const added = total - prevMessagesLength.current;
+      setUnreadCount((prev) => prev + added);
     }
-    prevMessagesLength.current = messages.length;
+    prevMessagesLength.current = total;
   }, [messages, isChatOpen]);
+
+  // Não lidas da aba privada: só as recebidas; zera enquanto a aba está visível (066/RF-6607, RF-6608).
+  const receivedPrivate = countReceivedPrivate(messages, 'professor');
+  const [readPrivate, setReadPrivate] = useState<number>(0);
+  const isPrivateChatVisible = isChatOpen && studentChatTab === 'private' && (!isMobile || mobileDrawerTab === 'chat');
+  useEffect(() => {
+    if (isPrivateChatVisible) setReadPrivate(receivedPrivate);
+  }, [isPrivateChatVisible, receivedPrivate]);
+  const unreadPrivate = isPrivateChatVisible ? 0 : Math.max(0, receivedPrivate - readPrivate);
 
   const handleToggleChat = () => {
     setIsChatOpen((prev) => {
@@ -1212,9 +1224,9 @@ export const Room: React.FC<RoomProps> = ({ token, roomInfo, onLeave }) => {
                   style={studentChatTab === 'private' ? styles.chatSubTabActivePrivate : styles.chatSubTab}
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }} aria-label="Privado com Professor"><Locked size={14} /> Professor</span>
-                  {messages.filter((m) => m.is_private).length > 0 && (
+                  {unreadPrivate > 0 && (
                     <span style={styles.tabBadge}>
-                      {messages.filter((m) => m.is_private).length}
+                      {unreadPrivate}
                     </span>
                   )}
                 </button>

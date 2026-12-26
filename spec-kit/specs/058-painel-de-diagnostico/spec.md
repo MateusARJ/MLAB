@@ -48,7 +48,8 @@ Verificado em 2026-12-04 na `main` @ `4c55dcc`:
 
 ### Não incluído
 
-- Ver ou apagar mensagens privadas (não são guardadas — 003).
+- Ver ou apagar mensagens privadas (não são guardadas — 003). **Nota (`066-historico-chat-privado`):** passam a ser guardadas em
+  memória, mas o painel continua sem acesso a elas (RN-6602 da 066).
 - FPS recebido pelo aluno (o servidor não decodifica a mídia; o navegador não envia esse dado).
 - Persistência de qualquer coisa além do arquivo de credenciais (ADR 0013 §2).
 - Vários usuários do painel, papéis dentro do painel, recuperação de senha por e-mail.
