@@ -75,6 +75,8 @@ todos os alunos sem matrícula numa linha só ou os descarta.
    (sem "Não informada", `()` vazio nem linha em branco), nos estilos atuais.
 8. **Histórico do chat privado (#184).** Quando for implementado, a conversa de aluno sem matrícula é identificada pelo
    participante e se perde num novo `join`; com matrícula, segue a proposta da #184.
+   **Emenda (2026-12-26, aprovada por MateusARJ; C-6601 da `066-historico-chat-privado`):** a conversa é do participante também
+   para quem tem matrícula. Sem login, a matrícula daria a conversa a quem entrasse com ela depois da saída do aluno.
 
 ## Consequências
 

@@ -24,6 +24,8 @@ Facilitar a interação, perguntas e respostas durante a aula sem interromper a 
 - Pelo painel de diagnóstico (`058-painel-de-diagnostico`, ADR 0013), uma mensagem pública pode ser apagada (vira
   "Mensagem apagada pelo moderador da transmissão" para todos), um aluno pode ser silenciado e o chat dos alunos pode
   ser pausado (RF-5823, RF-5824, RF-5826).
+- A conversa privada é mantida em memória para o mesmo participante, no máximo 200 mensagens por conversa, e o contador
+  da aba privada mostra só as recebidas e não lidas (`066-historico-chat-privado`, RF-6601 a RF-6610).
 
 ---
 

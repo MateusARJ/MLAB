@@ -37,7 +37,8 @@ contratos, testes e tarefas rastreáveis.
 - moderação automática além da máscara de palavrões (banimento, silenciamento). Banimento e silenciamento **manuais**
   passaram a existir pelo painel de diagnóstico (`058-painel-de-diagnostico`, ADR 0013); a moderação automática segue
   fora de escopo;
-- histórico de mensagens privadas para quem entra depois.
+- histórico de mensagens privadas para quem entra depois. **Emenda 066 (`066-historico-chat-privado`, #184):** a conversa privada passa a ser
+  mantida para o mesmo participante (atualização da página e reconexão); num novo `join` ela continua vazia.
 
 ## 3. Atores
 
@@ -97,7 +98,8 @@ contratos, testes e tarefas rastreáveis.
 **Critérios de aceitação**
 - Ao conectar, o participante recebe `chat-history` com as mensagens **públicas** da sala.
 - O histórico guarda no máximo as 200 mensagens públicas mais recentes, em memória.
-- Mensagens privadas não entram no histórico.
+- Mensagens privadas não entram no `chat-history`. **Emenda 066 (`066-historico-chat-privado`):** elas têm histórico próprio,
+  `private-chat-history`, entregue só ao aluno da conversa e ao professor.
 - O histórico é descartado quando a sala é encerrada ou o backend reinicia (ADR 0005).
 
 ### US-16 — Compartilhamento de arquivos
@@ -214,7 +216,7 @@ contratos, testes e tarefas rastreáveis.
 - RN-301: só alunos levantam a mão; o professor só abaixa.
 - RN-302: só o professor fixa mensagens; limite 3 por escopo (público; cada conversa privada).
 - RN-303: mensagem privada nunca é entregue a outro aluno.
-- RN-304: o histórico (substitui a antiga RN-18 da 001) contém só mensagens públicas, no máximo 200.
+- RN-304: o histórico (substitui a antiga RN-18 da 001) contém só mensagens públicas, no máximo 200. **Emenda 066:** as privadas ficam em histórico separado, no máximo 200 por conversa (RF-6601, RF-6604).
 - RN-305: só o professor dono da sala envia arquivos; limite de 50 MB por arquivo.
 - RN-306: matrícula no formato `^[0-9]+[A-Za-z]{1,4}[0-9]+$`. **Emenda 046 (2026-11-16, `046-formato-matricula`, C-4601):** o formato passa a ser exatamente `^[0-9]{7}[A-Za-z]{4}[0-9]{4}$` (ex.: `2025116TADS0000`), com a matrícula normalizada em maiúsculas (RF-4601, RF-4602).
 
