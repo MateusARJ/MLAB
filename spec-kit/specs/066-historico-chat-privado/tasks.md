@@ -20,7 +20,7 @@ Checks:
 - [x] `npm run lint` verde.
 
 ### T6602 — Backend: histórico privado no hub
-[ ] T6602
+[x] T6602
 Depends On: T6601
 Allowed Paths: `apps/backend/internal/signaling/hub.go`, `apps/backend/internal/signaling/message.go`,
 `apps/backend/internal/signaling/private_history.go`, `apps/backend/internal/signaling/hub_private_history_test.go`,
@@ -29,10 +29,10 @@ Prohibited Paths: `apps/backend/internal/signaling/moderation.go`, `apps/backend
 `apps/backend/internal/room/**`, `apps/backend/internal/auth/**`, `apps/backend/internal/ops/**`, `apps/web/**`,
 `apps/desktop/**`
 Checks:
-- [ ] Testes dos casos da spec §9 e de RF-6601 a RF-6605 e RF-6610.
-- [ ] Isolamento: outro aluno, e novo `join` com a mesma matrícula, não recebem a conversa (RN-6601).
-- [ ] `Snapshot` e `DeleteMessage` não alcançam privadas (RN-6602).
-- [ ] `go vet ./...` e `go test ./...` verdes.
+- [x] Testes dos casos da spec §9 e de RF-6601 a RF-6605 e RF-6610.
+- [x] Isolamento: outro aluno, e novo `join` com a mesma matrícula, não recebem a conversa (RN-6601).
+- [x] `Snapshot` e `DeleteMessage` não alcançam privadas (RN-6602).
+- [x] `go vet ./...` e `go test ./...` verdes.
 
 ### T6603 — Web: união do histórico e contador
 [ ] T6603

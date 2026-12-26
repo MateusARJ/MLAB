@@ -33,14 +33,15 @@ const (
 	TypeRoomClosed         = "room-closed"
 	TypeIceServers         = "ice-servers"
 	TypeError              = "error"
-	TypeStreamPaused       = "stream-paused"       // broadcast: transmissão pausada/retomada
-	TypeFileShared         = "file-shared"         // broadcast: novo arquivo compartilhado
-	TypeParticipantsUpdate = "participants-update" // broadcast: lista atualizada de participantes
-	TypeChatHistory        = "chat-history"        // unicast: histórico de chat público para novo participante
-	TypeFilesHistory       = "files-history"       // unicast: lista de arquivos já compartilhados para novo participante
-	TypeStreamStarted      = "stream-started"      // broadcast: professor iniciou a transmissão e a mídia está pronta
-	TypeHandUpdated        = "hand-updated"        // broadcast: status de mão levantada atualizado
-	TypeChatMessagePinned  = "chat-message-pinned" // broadcast/unicast: mensagem fixada ou desafixada pelo professor
+	TypeStreamPaused       = "stream-paused"        // broadcast: transmissão pausada/retomada
+	TypeFileShared         = "file-shared"          // broadcast: novo arquivo compartilhado
+	TypeParticipantsUpdate = "participants-update"  // broadcast: lista atualizada de participantes
+	TypeChatHistory        = "chat-history"         // unicast: histórico de chat público para novo participante
+	TypePrivateChatHistory = "private-chat-history" // unicast: conversas privadas a que o participante tem direito (066)
+	TypeFilesHistory       = "files-history"        // unicast: lista de arquivos já compartilhados para novo participante
+	TypeStreamStarted      = "stream-started"       // broadcast: professor iniciou a transmissão e a mídia está pronta
+	TypeHandUpdated        = "hand-updated"         // broadcast: status de mão levantada atualizado
+	TypeChatMessagePinned  = "chat-message-pinned"  // broadcast/unicast: mensagem fixada ou desafixada pelo professor
 
 	// TypePublisherRenegotiate é enviado só ao professor quando o vídeo dele não chega à SFU (059/RF-5905).
 	TypePublisherRenegotiate = "publisher-renegotiate"
