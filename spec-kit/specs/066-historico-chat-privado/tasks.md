@@ -2,7 +2,7 @@
 
 Feature: `066-historico-chat-privado`
 Prerequisites: spec/clarify/plan/checklist/analyze aprovados
-Status: READY
+Status: DONE
 
 Regras:
 - checks da task verdes antes de marcar `[x]`;
@@ -61,12 +61,12 @@ Checks:
 - [x] Testes do desktop e `npm run lint` verdes.
 
 ### T6605 — Converge e versão
-[ ] T6605
+[x] T6605
 Depends On: T6601, T6602, T6603, T6604
 Allowed Paths: `spec-kit/specs/066-historico-chat-privado/**`, `package.json`, `package-lock.json`,
 `apps/*/package.json`, `packages/*/package.json`
 Prohibited Paths: `apps/**/src/**`, `apps/backend/**/*.go`, `packages/*/src/**`, `.github/**`
 Checks:
-- [ ] Teste manual com um professor e dois alunos (desktop e celular), ou impossibilidade registrada.
-- [ ] `converge.md` com evidências por requisito, desvios e nível MINOR.
-- [ ] `npm run bump -- minor`, `npm run version:check` e `npm run spec:check` verdes.
+- [x] Teste manual com um professor e dois alunos (desktop e celular), ou impossibilidade registrada (converge §4).
+- [x] `converge.md` com evidências por requisito, desvios e nível MINOR.
+- [x] `npm run bump -- minor`, `npm run version:check` e `npm run spec:check` verdes.
