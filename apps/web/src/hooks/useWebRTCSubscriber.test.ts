@@ -587,6 +587,20 @@ describe('useWebRTCSubscriber Hook', () => {
       expect(result.current.messages[1]).toMatchObject({ content: 'tchau' });
     });
 
+    it('mantém a conversa privada quando chegam os históricos (066/RF-6606, RF-6609)', async () => {
+      const { result } = await renderSubscriber();
+      const p1 = { message_id: 'p1', role: 'professor', name: 'Prof', content: 'oi', is_private: true };
+      const p2 = { ...p1, message_id: 'p2' };
+      await emit('private-chat-history', { messages: [p1] });
+      await emit('chat-history', { messages: [{ message_id: 'pub', role: 'aluno', name: 'Ana', content: 'x' }] });
+      await emit('private-chat-history', { messages: [p1, p2] });
+      expect(result.current.messages.map((m: any) => [m.message_id, !!m.from_history])).toEqual([
+        ['pub', false],
+        ['p1', true],
+        ['p2', false],
+      ]);
+    });
+
     it('deve bloquear o chat com silêncio, pausa e liberar ao desfazer (RF-5831)', async () => {
       const { result } = await renderSubscriber();
       expect(result.current.chatBlockedReason).toBeNull();

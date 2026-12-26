@@ -35,17 +35,17 @@ Checks:
 - [x] `go vet ./...` e `go test ./...` verdes.
 
 ### T6603 — Web: união do histórico e contador
-[ ] T6603
+[x] T6603
 Depends On: T6602
 Allowed Paths: `apps/web/src/hooks/useWebRTCSubscriber.ts`, `apps/web/src/hooks/useWebRTCSubscriber.test.ts`,
 `apps/web/src/hooks/chatHistory.ts`, `apps/web/src/hooks/chatHistory.test.ts`, `apps/web/src/pages/Room.tsx`,
 `apps/web/src/pages/Room.test.tsx`, `spec-kit/specs/066-historico-chat-privado/tasks.md`
 Prohibited Paths: `apps/web/src/App.tsx`, `apps/web/src/ops/**`, `apps/desktop/**`, `apps/backend/**`, `packages/**`
 Checks:
-- [ ] `chat-history` não apaga privadas; `private-chat-history` não duplica (RF-6606).
-- [ ] Contador: própria não conta; recebida conta; abrir zera; primeiro histórico não conta; queda conta (RF-6607 a
+- [x] `chat-history` não apaga privadas; `private-chat-history` não duplica (RF-6606).
+- [x] Contador: própria não conta; recebida conta; abrir zera; primeiro histórico não conta; queda conta (RF-6607 a
   RF-6609).
-- [ ] Testes do web e `npm run lint` verdes.
+- [x] Testes do web e `npm run lint` verdes.
 
 ### T6604 — Desktop: união do histórico e contador
 [ ] T6604

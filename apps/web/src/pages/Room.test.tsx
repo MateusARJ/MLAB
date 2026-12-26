@@ -969,3 +969,54 @@ describe('Room — nome acessível dos botões do cabeçalho (050)', () => {
     expect(screen.getByRole('button', { name: /^Chat$/ })).toHaveAttribute('title', 'Recolher Chat');
   });
 });
+
+describe('Room — não lidas do chat privado (066)', () => {
+  const roomInfo = { room_id: 'room-066', ws_url: 'ws://localhost/x', ice_servers: [] };
+  const ui = () => <Room token="t" roomInfo={roomInfo} onLeave={vi.fn()} />;
+  const priv = (id: string, role: string, extra = {}) => ({ message_id: id, name: role, role, content: id, is_private: true, ...extra });
+  const tab = () => screen.getByLabelText('Privado com Professor').closest('button')!;
+  const original = mockSubscriberState.messages;
+
+  afterEach(() => {
+    mockSubscriberState.messages = original;
+  });
+
+  it('conta só as recebidas e novas, e zera ao abrir a aba (RF-6607 a RF-6609)', () => {
+    mockSubscriberState.messages = [
+      priv('h1', 'professor', { from_history: true }),
+      priv('minha', 'aluno'),
+      priv('r1', 'professor'),
+      priv('r2', 'professor'),
+    ];
+    const { rerender } = render(ui());
+    expect(tab()).toHaveTextContent('Professor2');
+
+    fireEvent.click(tab());
+    expect(tab().textContent!.trim()).toBe('Professor');
+    // Com a aba aberta, mensagem nova não conta, nem depois de sair dela.
+    mockSubscriberState.messages = [...mockSubscriberState.messages, priv('r3', 'professor')];
+    rerender(ui());
+    fireEvent.click(screen.getByRole('button', { name: 'Turma' }));
+    expect(tab().textContent!.trim()).toBe('Professor');
+
+    mockSubscriberState.messages = [...mockSubscriberState.messages, priv('r4', 'professor'), priv('minha2', 'aluno')];
+    rerender(ui());
+    expect(tab()).toHaveTextContent('Professor1');
+  });
+
+  it('com o chat fechado, a aba privada volta a contar e o histórico não sobe o contador geral (RF-6608, RF-6609)', () => {
+    mockSubscriberState.messages = [];
+    const { rerender } = render(ui());
+    fireEvent.click(tab());
+    fireEvent.click(screen.getByRole('button', { name: /^Chat$/i }));
+
+    mockSubscriberState.messages = [priv('h1', 'professor', { from_history: true })];
+    rerender(ui());
+    expect(screen.getByRole('button', { name: /^Chat$/i })).toBeInTheDocument();
+    expect(tab().textContent!.trim()).toBe('Professor');
+
+    mockSubscriberState.messages = [...mockSubscriberState.messages, priv('r1', 'professor')];
+    rerender(ui());
+    expect(tab()).toHaveTextContent('Professor1');
+  });
+});
