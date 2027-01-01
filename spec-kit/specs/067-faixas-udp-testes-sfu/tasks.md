@@ -2,7 +2,7 @@
 
 Feature: `067-faixas-udp-testes-sfu`
 Prerequisites: spec/clarify/plan/checklist/analyze aprovados
-Status: READY
+Status: DONE
 
 ### T6701 — Faixas fora da faixa dinâmica e falha imediata sem candidato
 [x] T6701
@@ -17,10 +17,10 @@ Checks:
 - [x] `go vet` e `go test ./...` verdes; smoke verde; `-count=20` no teste da #209 sem falha (RNF-6701).
 
 ### T6702 — Converge
-[ ] T6702
+[x] T6702
 Depends On: T6701
 Allowed Paths: `spec-kit/specs/067-faixas-udp-testes-sfu/**`
 Prohibited Paths: `apps/**`, `packages/**`, `.github/**`, `spec-kit/docs/adrs/**`
 Checks:
-- [ ] `converge.md` com evidências, desvio registrado e impacto de versão.
-- [ ] `npm run spec:check` com PASS.
+- [x] `converge.md` com evidências, desvio registrado e impacto de versão.
+- [x] `npm run spec:check` com PASS.
