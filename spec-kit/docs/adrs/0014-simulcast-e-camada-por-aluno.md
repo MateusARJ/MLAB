@@ -90,7 +90,7 @@ Opção B, simulcast com camada por aluno:
    Gate obrigatório: a camada `f` mantém ≥ 58 FPS a 60 FPS sem `qualityLimitationReason=cpu`. Se não mantiver no
    hardware de referência, a 059 cai para 2 camadas (`f` + `q`), conforme o clarify.
 6. **Codec.** Esta ADR não muda o codec padrão (VP8). A troca para H.264, que tem decodificação por hardware mais comum
-   nos alunos, é decidida em ADR própria (0015), depois de benchmark. O encaminhador já detecta keyframe de VP8 e de
+   nos alunos, é decidida em ADR própria (0018), depois de benchmark. O encaminhador já detecta keyframe de VP8 e de
    H.264.
 
 ## Consequências

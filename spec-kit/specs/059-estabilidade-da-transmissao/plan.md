@@ -20,7 +20,7 @@ O plano tem dois blocos, entregues em dois PRs (C-5909).
   - escolha de camada por GCC, RR e `quality-report`;
   - camada exibida no painel.
 
-T5905 e T5912 fecham cada PR (medição, converge e versão). Depois vem a medição VP8 × H.264 com a ADR 0015 proposta
+T5905 e T5912 fecham cada PR (medição, converge e versão). Depois vem a medição VP8 × H.264 com a ADR 0018 proposta
 (T5913, só documentação).
 
 Evidência que guia o plano: logs das aulas de 04/12 e 10/12 e o `webrtc-internals` de um aluno (spec §1, ADR 0014):
@@ -134,7 +134,7 @@ Evidência que guia o plano: logs das aulas de 04/12 e 10/12 e o `webrtc-interna
     recalcula os offsets (seq contínuo = último + 1; ts = último + 1 frame em 90 kHz pelo FPS da camada); escreve só
     pacotes da camada atual.
 - Detecção de keyframe: VP8 lendo o descritor (bit S, PID 0 e bit P = 0 do header do frame); H.264 por NAL 5 ou
-  STAP-A/FU-A com IDR, já para a ADR 0015. Funções puras em `keyframe.go` com testes de vetores.
+  STAP-A/FU-A com IDR, já para a ADR 0018. Funções puras em `keyframe.go` com testes de vetores.
 - Ao trocar o alvo, PLI só na SSRC da camada-alvo (limitador por camada, C-5906).
 - `createSubscriberOffer`: em vez de `r.videoTrack`, cria o `subscriberVideo` do aluno (entrando em `h` ou na camada
   disponível mais próxima) e faz `AddTrack` da track dele. O `trackGen` continua mudando quando o áudio aparece.
@@ -255,12 +255,12 @@ adições compatíveis em contrato (eventos e campos novos, sem remover nada). S
 - Controle de keyframes e remoção do REMB fixo.
 - Simulcast no professor, encaminhador e escolha de camada por aluno na SFU, `quality-report` do aluno.
 - Camada no painel de diagnóstico.
-- Medição VP8 × H.264 e ADR 0015 proposta (T5913).
+- Medição VP8 × H.264 e ADR 0018 proposta (T5913).
 - Contratos, tipos e espelho de requisitos correspondentes.
 
 ### OUT
 
-- Troca do codec padrão (depende da ADR 0015 aprovada).
+- Troca do codec padrão (depende da ADR 0018 aprovada).
 - SVC, transcodificação, TURN, mudança de topologia.
 - Mudança na captura de tela, na resolução ou no FPS escolhidos pelo professor.
 - Mudanças na interface do aluno ou do professor além dos logs (nenhum aviso novo na tela).
@@ -279,7 +279,7 @@ adições compatíveis em contrato (eventos e campos novos, sem remover nada). S
 - `apps/web/e2e/**`
 - `packages/types/src/index.ts`
 - `spec-kit/specs/059-estabilidade-da-transmissao/**`, `spec-kit/specs/001-screen-share-core/contracts/signaling.md`,
-  `spec-kit/specs/058-painel-de-diagnostico/contracts/ops-api.md`, `spec-kit/docs/adrs/0015-*.md`
+  `spec-kit/specs/058-painel-de-diagnostico/contracts/ops-api.md`, `spec-kit/docs/adrs/0018-*.md`
 - `docs/requirements/functionals/RF005-*.md`, `docs/requirements/functionals/RF025-*.md`,
   `docs/requirements/non-functionals/RNF009-*.md`
 - Versão: `package.json`, `package-lock.json`, `apps/*/package.json`, `packages/*/package.json` (só via
@@ -299,7 +299,7 @@ adições compatíveis em contrato (eventos e campos novos, sem remover nada). S
 
 - `github.com/pion/webrtc/v3` v3.3.0, `github.com/pion/interceptor` v0.1.29, `github.com/pion/rtp`,
   `github.com/pion/rtcp`, `github.com/pion/logging` v0.2.4 (de indireta para direta), todas já no `go.mod`.
-- ADR 0014 (aprovada). ADR 0015 só como proposta.
+- ADR 0014 (aprovada). ADR 0018 só como proposta.
 
 ### Non-Goals
 

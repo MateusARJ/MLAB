@@ -190,7 +190,7 @@ para esta comparação (sem commit), o publisher também passou a responder ao P
 |---|---|---|
 | RNF-5901 | A camada `f` mantém 1080p, o FPS e a taxa máxima de hoje (6 ou 4 Mbps), e no loadtest os alunos bons recebem 30,0 e 60,0 FPS. O p95 ficou a +4% (30 FPS) e −1% (60 FPS) da `main` na mesma máquina; como no bloco A, os números absolutos da 058 não se repetem nesta máquina nem na `main`. Falta a confirmação em aula | loadtest acima |
 | RNF-5902 | CPU do professor com 3 camadas a 60 FPS no hardware de referência (C-5908); o fallback de C-5902 está implementado e testado | validação em aula |
-| RF-5915 | T5913 (VP8 × H.264, ADR 0015 proposta), depois da validação em aula | — |
+| RF-5915 | T5913 (VP8 × H.264, ADR 0018 proposta), depois da validação em aula | — |
 | spec §11 (aula real) | roteiro de validação no cenário de C-5908 (Wi-Fi, tela cheia, 60 FPS, 15+ alunos), com o painel mostrando a camada e o motivo de cada aluno | depende do responsável |
 
 ## B3. Divergências (código ≠ spec/plan/contrato)

@@ -32,11 +32,11 @@ na ADR 0014 e no §1 do `plan.md`.
 - Simulcast: o professor publica 3 qualidades, e o servidor entrega a cada aluno a que ele aguenta (ADR 0014).
 - Relatório periódico de qualidade enviado pelo aluno ao servidor.
 - Camada de cada aluno no painel de diagnóstico (058).
-- Medição comparativa VP8 × H.264 e proposta da ADR 0015.
+- Medição comparativa VP8 × H.264 e proposta da ADR 0018.
 
 ### Não incluído
 
-- Troca do codec padrão, que depende da ADR 0015 aprovada e vira tarefa própria.
+- Troca do codec padrão, que depende da ADR 0018 aprovada e vira tarefa própria.
 - SVC (VP9/AV1), transcodificação no servidor, TURN, mudança de topologia.
 - Mudança na captura de tela (`useScreenCapture.ts`), na resolução ou no FPS escolhidos pelo professor.
 - Ajustes de rede do roteador ou do Wi-Fi da sala.
@@ -160,7 +160,7 @@ entender uma aula ruim sem adivinhar.
 
 ### Codec
 
-- RF-5915: a feature mede VP8 × H.264 no cenário de referência (C-5908) e registra o resultado numa ADR 0015 proposta.
+- RF-5915: a feature mede VP8 × H.264 no cenário de referência (C-5908) e registra o resultado numa ADR 0018 proposta.
   O codec padrão não muda nesta feature.
 
 ## 6. Requisitos Não Funcionais
