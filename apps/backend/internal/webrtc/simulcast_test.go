@@ -107,6 +107,9 @@ func (p *testPublisher) publishTo(t *testing.T, sfu *SFUService, roomID, publish
 	if err != nil {
 		t.Fatalf("HandlePublisherOffer: %v", err)
 	}
+	if err := checkHostCandidates(answer); err != nil {
+		t.Fatalf("resposta ao publisher: %v", err)
+	}
 	if err := p.pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answer}); err != nil {
 		t.Fatal(err)
 	}
@@ -204,6 +207,9 @@ func layerRIDs(room *Room) map[string]bool {
 	return out
 }
 
+// newSimulcastSFU cria uma SFU na faixa ports..ports+100. As faixas dos testes ficam entre 20000 e 32000: abaixo da
+// faixa dinâmica do Windows (49152+), onde o Hyper-V/WinNAT reserva blocos de portas, e da do Linux (32768+)
+// (067/RF-6701).
 func newSimulcastSFU(t *testing.T, ports uint16) (*SFUService, *atomic.Int32) {
 	t.Helper()
 	sfu, err := NewSFUService(Config{UDPPortMin: ports, UDPPortMax: ports + 100})
@@ -216,7 +222,7 @@ func newSimulcastSFU(t *testing.T, ports uint16) (*SFUService, *atomic.Int32) {
 }
 
 func TestSimulcast_SFUGuardaAsTresCamadas(t *testing.T) {
-	sfu, ready := newSimulcastSFU(t, 50700)
+	sfu, ready := newSimulcastSFU(t, 20700)
 	defer sfu.RoomClosed("sala-simulcast")
 
 	pub := newTestPublisher(t, "q", "h", "f")
@@ -241,7 +247,7 @@ func TestSimulcast_SFUGuardaAsTresCamadas(t *testing.T) {
 }
 
 func TestSimulcast_SemSimulcastViraCamadaUnica(t *testing.T) {
-	sfu, ready := newSimulcastSFU(t, 50820)
+	sfu, ready := newSimulcastSFU(t, 20820)
 	defer sfu.RoomClosed("sala-camada-unica")
 
 	pub := newTestPublisher(t)
@@ -260,7 +266,7 @@ func TestSimulcast_SemSimulcastViraCamadaUnica(t *testing.T) {
 }
 
 func TestSimulcast_EstimadorDeBandaPorConexaoComSalasEmParalelo(t *testing.T) {
-	sfu, _ := newSimulcastSFU(t, 50940)
+	sfu, _ := newSimulcastSFU(t, 20940)
 	const rooms, students = 4, 6
 
 	var wg sync.WaitGroup
@@ -327,6 +333,9 @@ func connectTestSubscriber(t *testing.T, sfu *SFUService, roomID, id string) *te
 	if err != nil {
 		t.Fatalf("oferta do aluno: %v", err)
 	}
+	if err := checkHostCandidates(offer); err != nil {
+		t.Fatalf("oferta do aluno: %v", err)
+	}
 	pc, err := webrtc.NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
 		t.Fatal(err)
@@ -391,7 +400,7 @@ func (s *testSubscriber) packets() []recordedPacket {
 }
 
 func TestSimulcast_AlunoRecebeUmaCamadaETrocaSemSalto(t *testing.T) {
-	sfu, _ := newSimulcastSFU(t, 51060)
+	sfu, _ := newSimulcastSFU(t, 21060)
 	defer sfu.RoomClosed("sala-troca")
 
 	pub := newTestPublisher(t, "q", "h", "f")

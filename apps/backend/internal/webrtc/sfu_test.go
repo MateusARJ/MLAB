@@ -9,8 +9,8 @@ import (
 
 func TestSFUService_Lifecycle(t *testing.T) {
 	sfu, err := NewSFUService(Config{
-		UDPPortMin: 50000,
-		UDPPortMax: 50100,
+		UDPPortMin: 20000,
+		UDPPortMax: 20100,
 	})
 	if err != nil {
 		t.Fatalf("Erro ao inicializar SFUService: %v", err)
@@ -75,8 +75,8 @@ func TestSFUService_Lifecycle(t *testing.T) {
 
 func TestSFUService_PublisherSourceChange_TrackReuse(t *testing.T) {
 	sfu, err := NewSFUService(Config{
-		UDPPortMin: 50200,
-		UDPPortMax: 50300,
+		UDPPortMin: 20200,
+		UDPPortMax: 20300,
 	})
 	if err != nil {
 		t.Fatalf("Erro ao inicializar SFUService: %v", err)

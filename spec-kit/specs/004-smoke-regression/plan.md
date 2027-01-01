@@ -21,7 +21,7 @@ Três camadas e um relatório:
 | Item | Decisão | Ref |
 |---|---|---|
 | Servidor em teste | `newServer(cfg)` extraído de `main()` | C-402 |
-| Isolamento | build tag `smoke`; faixa UDP 52000–52100 | RNF-401, RNF-402 |
+| Isolamento | build tag `smoke`; faixa UDP 22000–22100 | RNF-401, RNF-402 |
 | WebSocket em Go | `github.com/gorilla/websocket` (já no `go.mod`) | — |
 | Mídia em Go | Pion `TrackLocalStaticRTP` com VP8 sintético (padrão de `internal/webrtc/loadtest_test.go`) | — |
 | E2E | `@playwright/test`, Chromium, projetos desktop e mobile | C-401 |

@@ -34,8 +34,8 @@ import (
 const (
 	smokeHostKey      = "smoke-host-key"
 	smokeFilesMaxCnt  = 3
-	smokeUDPPortMin   = 52000
-	smokeUDPPortMax   = 52100
+	smokeUDPPortMin   = 22000
+	smokeUDPPortMax   = 22100
 	smokeValidStudent = "2025116TADS0001"
 )
 

@@ -9,8 +9,8 @@ import (
 // TestSFU_Security_RoomIsolation valida que requisições de media/offers para salas inexistentes ou nao autorizadas sao rejeitadas.
 func TestSFU_Security_RoomIsolation(t *testing.T) {
 	sfu, err := NewSFUService(Config{
-		UDPPortMin: 50000,
-		UDPPortMax: 50100,
+		UDPPortMin: 20000,
+		UDPPortMax: 20100,
 	})
 	if err != nil {
 		t.Fatalf("Erro ao inicializar SFUService: %v", err)
@@ -37,8 +37,8 @@ func TestSFU_Security_RoomIsolation(t *testing.T) {
 // TestSFU_Security_DuplicateSubscriberEviction verifica se novas tentativas de assinatura substituem com seguranca sessões anteriores do mesmo aluno.
 func TestSFU_Security_DuplicateSubscriberEviction(t *testing.T) {
 	sfu, err := NewSFUService(Config{
-		UDPPortMin: 50000,
-		UDPPortMax: 50100,
+		UDPPortMin: 20000,
+		UDPPortMax: 20100,
 	})
 	if err != nil {
 		t.Fatalf("Erro ao inicializar SFUService: %v", err)

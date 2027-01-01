@@ -1,6 +1,7 @@
 package webrtc
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -76,5 +77,29 @@ func TestWaitPCConnected_TimeoutTrazDescricao(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("erro %q não contém %q", err.Error(), want)
 		}
+	}
+}
+
+// errNoHostCandidates indica que a SFU não abriu nenhuma porta UDP da faixa do teste: a conexão nunca sairia de
+// connecting (#209).
+var errNoHostCandidates = errors.New("SDP da SFU sem candidato ICE: nenhuma porta UDP da faixa do teste pôde ser aberta " +
+	"(no Windows, veja `netsh int ipv4 show excludedportrange protocol=udp`)")
+
+// checkHostCandidates confere que o SDP da SFU traz ao menos um candidato ICE, para o teste falhar na hora e com a
+// causa, em vez de esperar o timeout da conexão (067/RF-6702).
+func checkHostCandidates(sdp string) error {
+	if !strings.Contains(sdp, "a=candidate:") {
+		return errNoHostCandidates
+	}
+	return nil
+}
+
+func TestCheckHostCandidates(t *testing.T) {
+	const sdp = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n"
+	if err := checkHostCandidates(sdp); !errors.Is(err, errNoHostCandidates) {
+		t.Errorf("SDP sem candidato: esperava errNoHostCandidates, veio %v", err)
+	}
+	if err := checkHostCandidates(sdp + "a=candidate:1 1 udp 2130706431 192.168.0.10 20000 typ host\r\n"); err != nil {
+		t.Errorf("SDP com candidato: %v", err)
 	}
 }

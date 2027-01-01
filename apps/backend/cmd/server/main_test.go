@@ -238,8 +238,8 @@ func TestCorsMiddleware_UnknownOriginGetsNoCorsHeaders(t *testing.T) {
 
 // Faixa UDP própria (o harness do smoke só existe com a build tag "smoke").
 const (
-	devTestUDPPortMin = 53000
-	devTestUDPPortMax = 53100
+	devTestUDPPortMin = 23000
+	devTestUDPPortMax = 23100
 )
 
 func newWebDirWithIndex(t *testing.T) string {

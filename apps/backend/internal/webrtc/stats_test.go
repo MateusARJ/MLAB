@@ -99,7 +99,7 @@ func TestRoom_SubscriberStatsMostraACamada(t *testing.T) {
 }
 
 func TestSFUService_SubscriberStatsSalaInexistente(t *testing.T) {
-	sfu, err := NewSFUService(Config{UDPPortMin: 50600, UDPPortMax: 50650})
+	sfu, err := NewSFUService(Config{UDPPortMin: 20600, UDPPortMax: 20650})
 	if err != nil {
 		t.Fatal(err)
 	}

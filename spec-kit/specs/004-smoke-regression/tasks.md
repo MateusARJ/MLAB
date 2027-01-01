@@ -20,7 +20,7 @@ Depends On: T401
 Allowed Paths: `apps/backend/cmd/server/smoke_test.go`, `apps/backend/cmd/server/smoke_helpers_test.go`, `apps/backend/package.json`
 Prohibited Paths: `apps/backend/internal/**`, `apps/backend/cmd/server/main.go`
 Checks:
-- [x] Build tag `smoke`; `httptest.NewServer(newServer(...))`; faixa UDP 52000–52100.
+- [x] Build tag `smoke`; `httptest.NewServer(newServer(...))`; faixa UDP 22000–22100.
 - [x] Helpers: sessão do professor, criar sala, join, WS com leitura por tipo, publisher e assinante Pion pelo WS.
 - [x] Script `test:smoke` em `apps/backend/package.json`.
 

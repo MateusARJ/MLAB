@@ -18,7 +18,7 @@ var (
 // newTestRoom cria uma sala da SFU sem publisher; as tracks são preenchidas como o OnTrack faria.
 func newTestRoom(t *testing.T) *Room {
 	t.Helper()
-	sfu, err := NewSFUService(Config{UDPPortMin: 50400, UDPPortMax: 50500})
+	sfu, err := NewSFUService(Config{UDPPortMin: 20400, UDPPortMax: 20500})
 	if err != nil {
 		t.Fatalf("Erro ao inicializar SFUService: %v", err)
 	}
