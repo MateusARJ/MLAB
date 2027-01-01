@@ -231,14 +231,14 @@ Checks:
 - [x] `converge.md` completo, com o roteiro da validação em aula (spec §11) pendente para o responsável.
 - [x] `npm run bump -- minor` e `npm run version:check`; commit `chore(release): versao X.Y.Z`.
 
-### T5913 — Medição VP8 × H.264 e ADR 0015 proposta
+### T5913 — Medição VP8 × H.264 e ADR 0018 proposta
 [ ] T5913
 Depends On: T5912 e a validação em aula
-Allowed Paths: `spec-kit/docs/adrs/0015-*.md`, `spec-kit/specs/059-estabilidade-da-transmissao/**`
+Allowed Paths: `spec-kit/docs/adrs/0018-*.md`, `spec-kit/specs/059-estabilidade-da-transmissao/**`
 Prohibited Paths: `apps/**`, `packages/**`, `package.json`, `.github/**`
 Checks:
 - [ ] RF-5915: medição no cenário de C-5908 (CPU e FPS enviado no professor; FPS decodificado, descartes e
-  `powerEfficientDecoder` em 2 a 3 PCs de aluno), registrada na ADR 0015 com `Status: PROPOSED`.
+  `powerEfficientDecoder` em 2 a 3 PCs de aluno), registrada na ADR 0018 com `Status: PROPOSED`.
 
 ## Definition of Done da feature
 

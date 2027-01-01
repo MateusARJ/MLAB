@@ -107,6 +107,9 @@ envia.
   exige 3 avaliações seguidas, porque um único evento de sobrecarga do GCC derrubava alunos com rede boa. Impacto só em `layerpolicy.go` e no teste dela (paths da T5908);
   RF-5912, RNF-5903 (os limitados descem por perda em 2 avaliações) e o contrato `ops-api.md` não mudam. Sem
   dependência nova. Resultado continua PASS.
+- Ajuste de 2027-01-01 (#205): a ADR proposta do codec passa de 0015 para 0018, porque a 0015 e a 0016 já foram usadas
+  e a 0017 está prevista para a qualidade do simulcast (064). Só muda a referência em spec, clarify, plan, tasks,
+  checklist, converge e na ADR 0014; requisitos e escopo são os mesmos. Resultado continua PASS.
 
 ## 7. Resultado
 

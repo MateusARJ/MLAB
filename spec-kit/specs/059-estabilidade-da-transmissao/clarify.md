@@ -142,7 +142,7 @@ Somente registre perguntas que possam alterar código, comportamento, contrato, 
     ao contrato.
   - **PR 2**, Bloco B (T5906 a T5911): simulcast. Também MINOR.
 
-  O benchmark do codec (T5912) vem depois, com a ADR 0015, sem incremento de versão por ser só `docs`. Cada PR leva
+  O benchmark do codec (T5913) vem depois, com a ADR 0018, sem incremento de versão por ser só `docs`. Cada PR leva
   seu `chore(release)`.
 
 ### C-5910 — Validação do `quality-report`
